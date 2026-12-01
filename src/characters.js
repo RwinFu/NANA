@@ -221,7 +221,7 @@ export function createCouple(dressColor) {
   // made here, at the two places that build them, rather than by a setting of colours alone -- a tiara is
   // geometry, not a colour, and so is a bow tie.
   const herDress = guest ? GUEST_LOOK.her.dress : dressColor;
-  const herHair = guest ? GUEST_LOOK.her.hair : HAIR;
+  const herHair = guest ? (CHAR.guestHair ?? GUEST_LOOK.her.hair) : HAIR;
   const root = new THREE.Group();
   const body = new THREE.Group(); // bobs and sways while walking
   body.scale.setScalar(PRINCESS_SCALE);

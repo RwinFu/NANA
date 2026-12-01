@@ -67,6 +67,14 @@ const LEDGES = [
   { x: 3500, y: 350, w: 170 },
 ];
 const CHECKPOINTS = [40, 905, 1190, 1830, 2000, 3245];
+// The 2-D sprites' own colours. An edition can dress them like its couple (edition.rescueLook); every key
+// falls back to the original, so the family's house and the sale edition draw exactly as before.
+const LOOK = {
+  tunic: '#2f6fb8', cape: '#b3213b', legs: '#241a36', boyHair: '#3a2316', beard: null,
+  herHair: '#60372f', herHairLine: '#855042',
+  ...(edition.rescueLook || {}),
+};
+
 const STAGE_NAMES = ['برج قلعه', 'نبرد با اژدها', 'فرار از قلعه'];
 const KEYMAP = {
   ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right',
@@ -997,7 +1005,7 @@ function drawPrincess(ctx, pr, t) {
   ctx.lineJoin = 'round';
 
   // Behind the figure: long chestnut hair, with a little delayed sway.
-  ctx.fillStyle = '#60372f';
+  ctx.fillStyle = LOOK.herHair;
   ctx.beginPath();
   ctx.moveTo(-10, -58 - lift);
   ctx.bezierCurveTo(-19, -53 - lift, -17 + hair, -30, -15 + hair, -17);
@@ -1005,7 +1013,7 @@ function drawPrincess(ctx, pr, t) {
   ctx.lineTo(4, -46 - lift);
   ctx.closePath();
   ctx.fill();
-  ctx.strokeStyle = '#855042';
+  ctx.strokeStyle = LOOK.herHairLine;
   ctx.lineWidth = 1.3;
   ctx.beginPath();
   ctx.moveTo(-11, -49 - lift);
@@ -1060,7 +1068,7 @@ function drawPrincess(ctx, pr, t) {
   // Head, fringe, expressive eye and a small rose-gold tiara.
   ctx.fillStyle = '#f7d0be';
   ctx.beginPath(); ctx.ellipse(0, -52 - lift + breath, 9.5, 10, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = '#60372f';
+  ctx.fillStyle = LOOK.herHair;
   ctx.beginPath();
   ctx.moveTo(-9, -51 - lift); ctx.quadraticCurveTo(-13, -65 - lift, 0, -64 - lift);
   ctx.quadraticCurveTo(10, -64 - lift, 9, -55 - lift);
@@ -1094,7 +1102,7 @@ function drawBoy(ctx, p, t) {
   ctx.scale(p.facing, 1);
   ctx.lineCap = 'round';
   // Cape behind
-  ctx.fillStyle = '#b3213b';
+  ctx.fillStyle = LOOK.cape;
   ctx.beginPath();
   ctx.moveTo(-4, -46);
   ctx.quadraticCurveTo(-24, -38 + Math.sin(t * 6) * 3, -30 - run * 3, -20 + Math.sin(t * 7) * 3);
@@ -1102,17 +1110,17 @@ function drawBoy(ctx, p, t) {
   ctx.closePath();
   ctx.fill();
   // Legs
-  ctx.strokeStyle = '#241a36';
+  ctx.strokeStyle = LOOK.legs;
   ctx.lineWidth = 6;
   const climbSwing = p.climb ? Math.sin(p.phase) * 0.5 : 0;
   limb(ctx, -3, -26, 25, p.climb ? climbSwing : air ? -0.45 : run * 0.7);
   limb(ctx, 3, -26, 25, p.climb ? -climbSwing : air ? 0.35 : -run * 0.7);
   // Back arm
-  ctx.strokeStyle = '#2f6fb8';
+  ctx.strokeStyle = LOOK.tunic;
   ctx.lineWidth = 5;
   limb(ctx, -5, -42, 16, p.climb ? 3.0 + Math.sin(p.phase) * 0.35 : run ? -run * 0.9 : 0.25);
   // Tunic and gold belt
-  ctx.fillStyle = '#2f6fb8';
+  ctx.fillStyle = LOOK.tunic;
   ctx.beginPath();
   ctx.moveTo(-8, -46);
   ctx.lineTo(8, -46);
@@ -1142,10 +1150,21 @@ function drawBoy(ctx, p, t) {
   ctx.beginPath();
   ctx.arc(0, -55, 10, 0, Math.PI * 2);
   ctx.fill();
-  ctx.fillStyle = '#3a2316';
+  ctx.fillStyle = LOOK.boyHair;
   ctx.beginPath();
   ctx.arc(-0.5, -56, 11, Math.PI, Math.PI * 2);
   ctx.fill();
+  if (LOOK.beard) {
+    // a short beard along the jaw and a moustache, for an edition whose boy has one
+    ctx.fillStyle = LOOK.beard;
+    // a crescent under the jaw: the outer edge is the head's own circle, the inner one sits higher
+    ctx.beginPath();
+    ctx.arc(0, -55, 10.3, Math.PI * 0.02, Math.PI * 0.98);
+    ctx.arc(1.5, -56.6, 8.9, Math.PI * 0.86, Math.PI * 0.08, true);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillRect(4.5, -51.4, 4.5, 1.3);
+  }
   ctx.fillStyle = '#2b1b33';
   ctx.beginPath();
   ctx.arc(4, -54, 1.6, 0, Math.PI * 2);

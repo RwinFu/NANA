@@ -5,13 +5,16 @@
   "type": "module",
   "scripts": {
     "dev": "vite --host 0.0.0.0",
-    "build": "vite build && npm run build:sale && node scripts/build-pages.mjs",
+    "build": "vite build && npm run build:sale && npm run build:nazi && node scripts/build-pages.mjs",
     "preview": "vite preview --host 0.0.0.0",
     "test": "node --test tests/*.test.js",
     "dev:sale": "vite --config vite.sale.config.js --host 0.0.0.0",
     "build:sale": "vite build --config vite.sale.config.js && node scripts/build-sale.mjs",
     "preview:sale": "vite preview --config vite.sale.config.js --host 0.0.0.0",
-    "check:sale": "node scripts/check-sale.mjs"
+    "check:sale": "node scripts/check-sale.mjs",
+    "dev:nazi": "vite --config vite.nazi.config.js --host 0.0.0.0",
+    "build:nazi": "vite build --config vite.nazi.config.js && node scripts/build-nazi.mjs",
+    "preview:nazi": "vite preview --config vite.nazi.config.js --host 0.0.0.0"
   },
   "dependencies": {
     "@fontsource-variable/vazirmatn": "^5.3.0",

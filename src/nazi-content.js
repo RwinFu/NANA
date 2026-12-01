@@ -1,0 +1,134 @@
+// NAZANIN — a personal edition: from Danial to Nazanin, for their anniversary.
+// Served at https://rwinfu.github.io/NANA/NAZI/ (and /NAZI/guest/ for friends).
+// This module replaces memories.js at build time (vite.nazi.config.js), so neither the original
+// personal content nor the sale edition's text enters this build.
+//
+// Photos: nazi-public/NAZI/memories/ — memory-01..18.jpg (hall), solo-01..09.jpg (her room),
+// video.mp4 + video-poster.jpg (the room's screen), all made by tools/nazi-media/prepare_nazi.py.
+import { assetUrl } from './guest.js';
+
+export const edition = {
+  id: 'nazi',
+  brand: 'خانه‌ی ما',
+  storageKey: 'nazanin-house-v1',
+  // A code-generated instrumental loop (src/audio.js); no commercial song is requested.
+  songUrl: null,
+  music: {
+    bpm: 76,
+    pattern: [0, 2, 1, 2, 3, 1, 2, 1],
+    chords: [
+      [196.00, 246.94, 293.66, 392.00], // G
+      [164.81, 196.00, 246.94, 329.63], // E minor
+      [130.81, 164.81, 196.00, 261.63], // C
+      [146.83, 185.00, 220.00, 293.66], // D
+    ],
+  },
+  fairyLines: ['سالگردمون مبارک نازنینم', 'قشنگ‌ترین اتفاق زندگیم'],
+  finaleTitle: 'سالگردمون مبارک نازنینم!',
+  postcardSubtitle: 'دانیال و نازنین · تا همیشه کنار هم',
+  postcardFile: 'khaneye-nazanin.png',
+  cats: {
+    ani: { name: 'فندق', image: 'NAZI/cats/fandogh.jpg' },
+    pastil: { name: 'میشا', image: 'NAZI/cats/misha.jpg' },
+  },
+  catAppearance: {
+    pastil: {
+      base: '#b8b5b0', stripe: '#66636a', eye: '#c5bd72', muzzle: '#eee5da',
+      folded: false, collar: true, headWidth: 1, headHeight: 0.96, cheek: 0.052, bodyWidth: 1,
+    },
+    ani: {
+      base: '#d49a59', stripe: '#96613b', eye: '#8ba99a', muzzle: '#f3e5d2',
+      folded: false, collar: false, headWidth: 1.08, headHeight: 1, cheek: 0.055, bodyWidth: 1.04,
+    },
+  },
+  // The two 3D characters, after the couple's photos:
+  //   Nazanin — light warm skin, shoulder-length light-brown hair with blonde balayage, brown eyes.
+  //   Danial  — short near-black hair, a neat full beard and moustache, his red puffer jacket from the
+  //             mountain photos over a black layer, and jeans.
+  characterPalette: {
+    skin: '#ecbf9c', skinShade: '#cf9a76', skinBlush: '#eea0a6',
+    hair: '#8a6a50', hairSheen: '#e3c9a0', hairStreak: '#dcc59d',
+    dress: '#e06f8e', dressDeep: '#ad4766', dressLight: '#f3a9bc',
+    petticoat: '#ffe8ee', lace: '#fff8f4', sash: '#ffc6d2',
+    gold: '#edc77d', pearl: '#fffaf2', shoe: '#2b2528', lip: '#c9677a',
+    coat: '#c8262f', coatLight: '#e2474d', vest: '#25252b', trousers: '#3e5a7c',
+    shirt: '#f4f1ea', belt: '#3a2a20', boyHair: '#1d1613', boyHairLight: '#3b2c25',
+    boyShoe: '#1f1e23', bowTie: '#2a2a30',
+    beard: '#241a16', freckles: false,
+    // the guest page's plain look keeps her hair colour too
+    guestHair: '#8a6a50',
+  },
+  // The same two in the 2-D rescue game: his red jacket, jeans and beard; her highlighted hair.
+  rescueLook: {
+    tunic: '#c8262f', cape: '#2a2a30', legs: '#34506f', boyHair: '#1d1613', beard: '#241a16',
+    herHair: '#8a6a50', herHairLine: '#dcc59d',
+  },
+};
+
+export const defaults = {
+  // `toName` carries the possessive mim («نازنینم»): every line that speaks to her uses it.
+  // A joint line (the postcard's «دانیال & …») uses `toNameJoint`.
+  fromName: 'دانیال',
+  toName: 'نازنینم',
+  toNameJoint: 'نازنین',
+  dedication: 'سالگردمون مبارک نازنینم؛ تک‌تک لحظه‌های کنار تو بودن، ارزش قاب گرفتن دارن.',
+  anniversaryMsg: 'سالگردمون مبارک عزیزترینم! از روزی که اومدی، همه‌چیز قشنگ‌تر شده ❤️✨',
+  avatarColor: '#ff758f',
+};
+
+export const letterParagraphs = [
+  'سلام نازنینم، مهربون‌ترین دختر دنیا،',
+  'از روزی که اومدی توی زندگیم، همه‌چیز یه رنگ و بوی دیگه گرفت. هر قابی که توی این خونه می‌بینی، یه تیکه از قشنگ‌ترین لحظه‌هاییه که کنار هم ساختیم.',
+  'از خنده‌های بی‌هوامون گرفته تا آرامشی که فقط کنار تو پیدا می‌کنم، همه‌شون باارزش‌ترین گنجینه‌ی زندگی منن.',
+  'سالگردمون مبارک نازنینم؛ قول میدم هر روز بیشتر از دیروز دوستت داشته باشم و همیشه کنارت باشم. ❤️',
+];
+
+export const memoryImage = (filename) => assetUrl(`NAZI/memories/${filename}`);
+
+const frame = (name, color, glow) => ({ name, color, glow });
+const memory = (id, title, caption, chapter, file, metal) => ({
+  id, title, caption, chapter, image: memoryImage(file), frame: metal,
+});
+
+// Eighteen hall frames and nine room frames: the original walk and room geometry are unchanged.
+// The hall is their own photos, in story order (see tools/nazi-media/prepare_nazi.py for which is which).
+export const memories = [
+  memory('sunflowers', 'آفتابگردون‌ها', 'یه بغل آفتابگردون، برای کسی که خودش آفتابه.', 'گل', 'memory-01.jpg', frame('رزگلد', '#d88a8a', '#ffb7c0')),
+  memory('autumn-park', 'پاییزِ ما', 'برگ‌ها زرد بودن و من فقط تو رو می‌دیدم.', 'پاییز', 'memory-02.jpg', frame('طلای گرم', '#c9a25b', '#ffe9b0')),
+  memory('mountain-hug', 'بالای کوه', 'یه دنیا برف و کوه جلومون بود؛ بغل تو گرم‌تر از همه‌ش.', 'کوه', 'memory-03.jpg', frame('نقره', '#b8c2d4', '#e3ecff')),
+  memory('mountain-wind', 'باد و خنده', 'باد موهات رو می‌برد و خنده‌ت دل منو.', 'کوه', 'memory-04.jpg', frame('فیروزه', '#5fb9d6', '#b8efff')),
+  memory('fog', 'توی مه', 'هوا مه‌آلود بود؛ خنده‌ی تو همه‌جا رو روشن کرده بود.', 'جاده', 'memory-05.jpg', frame('یشم', '#2c6e5a', '#9fe6c8')),
+  memory('long-road', 'جاده‌ی بی‌انتها', 'هر جاده‌ای که باشه، فقط کنار تو.', 'سفر', 'memory-06.jpg', frame('لاجورد', '#2d4f8a', '#9ec7ff')),
+  memory('motorbike', 'موتورسواری', 'یه بوس قبل از رفتن، که راه قشنگ‌تر بشه.', 'ماجراجویی', 'memory-07.jpg', frame('برنز', '#73573c', '#ffc78a')),
+  memory('billiards', 'بیلیارد', 'من شوت می‌زنم، ولی برنده همیشه تویی.', 'بازی', 'memory-08.jpg', frame('مخمل یاقوتی', '#7e1522', '#ff6b7a')),
+  memory('tilted-mirror', 'آینه‌ی کج', 'آینه کج بود؛ ولی ما درست کنار هم بودیم.', 'آینه', 'memory-09.jpg', frame('طلایی', '#d4af37', '#ffe27a')),
+  memory('night-walk', 'شب‌گردی', 'شب‌های شهر، با کاپشن‌های مشکی و دلای روشن.', 'شب', 'memory-10.jpg', frame('مس شب‌تاب', '#8a5a3c', '#ffc78a')),
+  memory('elevator', 'توی آسانسور', 'چند ثانیه‌ی کوتاه، که یه عمر یادم می‌مونه.', 'آینه', 'memory-11.jpg', frame('مروارید', '#e6e9ee', '#cfe4ff')),
+  memory('corridor-mirror', 'قابِ آینه', 'هر عکسی که تو توش باشی، عکس قشنگیه.', 'آینه', 'memory-12.jpg', frame('چوب گردو', '#6b4c30', '#ffd9a0')),
+  memory('red-light', 'نور قرمز', 'یه شب معمولی که با تو خاص شد.', 'شب', 'memory-13.jpg', frame('کوارتز صورتی', '#d699a4', '#ffc2d1')),
+  memory('spring-kiss', 'بوسه‌ی بهاری', 'آفتاب، سبزه، و تو؛ بهار کامل بود.', 'بهار', 'memory-14.jpg', frame('زمرد و مس', '#1f4738', '#ffb27a')),
+  memory('autumn-kiss', 'بوسه‌ی پاییزی', 'نزدیک‌تر از این نمیشه.', 'پاییز', 'memory-15.jpg', frame('ابریشم یاسی', '#8e6fb0', '#d9c2ff')),
+  memory('by-the-fence', 'سر به سر', 'سرمو که رو شونه‌ت می‌ذارم، دنیا آروم میشه.', 'آرامش', 'memory-16.jpg', frame('عاج صدفی', '#e8dccb', '#fff3e0')),
+  memory('moon-street', 'ماه هم بود', 'توی آسمون ماه بود؛ ولی ماهِ من کنارم بود.', 'شهر', 'memory-17.jpg', frame('کاج و طلا', '#2f5e4a', '#ffe27a')),
+  memory('forgive-us', 'نازنین، غلط کردیم!', 'یازده تا دانیال، یه خواهش: لطفاً ما رو ببخش ❤️', 'قاب آخر', 'memory-18.jpg', frame('طلای جشن', '#e6b931', '#fff085')),
+];
+
+// Her room: nine portraits of Nazanin, cropped from the couple photos.
+export const soloMemories = [
+  memory('nz-smile', 'لبخندت', 'دنیام با همین لبخند روشن میشه.', 'لبخند', 'solo-01.jpg', frame('طلای وانیلی', '#c9a25b', '#ffe9b0')),
+  memory('nz-eyes', 'نگاهت', 'یه نگاه کافیه که همه‌چی یادم بره.', 'نگاه', 'solo-02.jpg', frame('مرمر صورتی', '#d9b9a3', '#ffe0cc')),
+  memory('nz-fence', 'نازنینم', 'قشنگ‌ترین دختر دنیا.', 'پرتره', 'solo-03.jpg', frame('یاقوت', '#8a1d2f', '#ff7a8f')),
+  memory('nz-street', 'آفتاب من', 'هرجا باشی، هوا خوبه.', 'آفتاب', 'solo-04.jpg', frame('فیروزه', '#5fb9d6', '#b8efff')),
+  memory('nz-spring', 'بهارِ من', 'تو که باشی، همیشه بهاره.', 'بهار', 'solo-05.jpg', frame('یشم', '#2c6e5a', '#9fe6c8')),
+  memory('nz-laugh', 'خنده‌ی بلند', 'قشنگ‌ترین صدای دنیا، خنده‌ی توئه.', 'خنده', 'solo-06.jpg', frame('نقره ماه', '#b8c2d4', '#e3ecff')),
+  memory('nz-wind', 'دختر باد', 'عینک آفتابی، موهای رقصون، یه دنیا انرژی.', 'کوه', 'solo-07.jpg', frame('یاسی', '#8e6fb0', '#d9c2ff')),
+  memory('nz-blonde', 'دلبر', 'چطور میشه این‌قدر قشنگ بود؟', 'دلبری', 'solo-08.jpg', frame('طلای قرمز', '#b33a3a', '#ffb0a0')),
+  memory('nz-billiards', 'برنده‌ی همیشگی', 'بازی رو هم که نبری، دل منو بردی.', 'بازی', 'solo-09.jpg', frame('عاج', '#e8dccb', '#fff3e0')),
+];
+
+// The room's screen: a silent slow-zoom slideshow of their photos (tools/nazi-media/prepare_nazi.py).
+export const soloVideo = {
+  src: memoryImage('video.mp4'),
+  poster: memoryImage('video-poster.jpg'),
+};
+export const allMemories = [...memories, ...soloMemories];
