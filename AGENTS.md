@@ -18,3 +18,11 @@ npx vite --host 0.0.0.0 --port 5173
   only needed when the process itself is gone.
 - After starting it, check it actually answers (`curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:5173/`)
   rather than assuming.
+
+## Current edition in the preview
+
+The session is working on the NAZANIN edition (`NAZI.md`), so the preview runs its config:
+
+```
+npx vite --config vite.nazi.config.js --host 0.0.0.0 --port 5173
+```

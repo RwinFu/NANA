@@ -4,6 +4,7 @@
 //   dist/guest/index.html  the personal guest house, at /NANA/guest/
 //   dist/sale/             the standalone commercial edition, at /NANA/sale/
 //   dist/sale/guest/       its short visit, at /NANA/sale/guest/
+//   dist/NAZI/             Danial's house for Nazanin, at /NANA/NAZI/ (and /NANA/NAZI/guest/)
 //
 // The personal pages share one `assets/` folder. The sale edition keeps its own assets and
 // media inside dist/sale, so publishing it never replaces or mixes with the personal files.
@@ -28,3 +29,9 @@ await access(join('dist-sale', 'index.html'));
 await access(join('dist-sale', 'guest', 'index.html'));
 await cp('dist-sale', join(dist, 'sale'), { recursive: true });
 console.log('sale pages written to dist/sale/index.html and dist/sale/guest/index.html');
+
+// The NAZANIN edition: its own complete relative-path site, nested the same way at /NANA/NAZI/.
+await access(join('dist-nazi', 'index.html'));
+await access(join('dist-nazi', 'guest', 'index.html'));
+await cp('dist-nazi', join(dist, 'NAZI'), { recursive: true });
+console.log('NAZI pages written to dist/NAZI/index.html and dist/NAZI/guest/index.html');
