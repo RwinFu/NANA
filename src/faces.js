@@ -3,6 +3,7 @@
 // catch-lights) that blinks as one piece.
 import * as THREE from 'three';
 import { physMat, place, frontZ, tubeThrough } from './charmats.js';
+import { CHAR } from './charpalette.js';
 
 // Eyes close for a short moment every few seconds. Returns the open amount (1 open, about 0.08 closed).
 export function blinkFactor(t, offset, period) {
@@ -191,8 +192,11 @@ export function addBoyFace(head, skinMat) {
 
   buildMouth(head, R, -0.1, 0.8, lipMat, lipLineMat);
 
-  // freckles across the nose and cheeks
-  const freckles = [
+  // A short full beard and moustache, when the edition asks for one (CHAR.beard is its colour).
+  if (CHAR.beard) addBeard(head, R, CHAR.beard);
+
+  // freckles across the nose and cheeks (an edition can turn them off with CHAR.freckles: false)
+  const freckles = CHAR.freckles === false ? [] : [
     [-0.012, -0.03], [0.01, -0.04], [0, -0.052], [-0.024, -0.046], [0.024, -0.03],
     [-0.1, -0.04], [-0.12, -0.022], [-0.086, -0.062], [0.1, -0.05], [0.118, -0.03], [0.088, -0.07],
   ];
@@ -202,4 +206,33 @@ export function addBoyFace(head, skinMat) {
     f.scale.set(1, 1, 0.5);
   });
   return blinks;
+}
+
+// A short, neat beard: shells of a sphere just outside the skin, so it follows the jaw. Three's sphere puts
+// the front of the face at phi = PI/2 and the crown at theta = 0. Sideburns run down from the ears, the jaw
+// line joins them to the chin, and the chin piece starts under the lower lip so the mouth stays open; a
+// moustache arcs over the upper lip. Nothing here is drawn unless an edition sets CHAR.beard.
+function addBeard(head, R, color) {
+  const mat = physMat({ color, roughness: 0.9, sheen: 0.25, sheenColor: new THREE.Color('#5a4038') });
+  const front = Math.PI / 2;
+  const shell = (r, phiA, phiB, thA, thB) => {
+    const g = new THREE.SphereGeometry(r, 20, 12, front + phiA, phiB - phiA, thA, thB - thA);
+    head.add(new THREE.Mesh(g, mat));
+  };
+  const r = R + 0.004;
+  [-1, 1].forEach((side) => {
+    // sideburn: from the ear down to the jaw
+    shell(r, side < 0 ? -1.52 : 1.12, side < 0 ? -1.12 : 1.52, 1.68, 2.55);
+    // jaw: below the cheek, toward the chin
+    shell(r + 0.001, side < 0 ? -1.16 : 0.26, side < 0 ? -0.26 : 1.16, 2.0, 2.62);
+  });
+  // chin, under the lower lip
+  shell(r + 0.002, -0.3, 0.3, 2.16, 2.66);
+  // moustache: a soft arc over the upper lip
+  const y = -0.079;
+  const pts = [-0.05, -0.025, 0, 0.025, 0.05].map((x, i) => {
+    const yy = y - (i === 0 || i === 4 ? 0.012 : 0);
+    return new THREE.Vector3(x, yy, frontZ(x, yy, R) + 0.002);
+  });
+  head.add(tubeThrough(pts, 0.0085, mat, 16));
 }

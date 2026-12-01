@@ -50,3 +50,25 @@ test('the Pages build publishes the edition at /NANA/NAZI/', () => {
   assert.match(read('package.json'), /build:nazi/);
   assert.match(read('scripts/build-pages.mjs'), /join\(dist, 'NAZI'\)/);
 });
+
+test('NAZI photos are re-encoded: no EXIF (location, phone, dates) is published', () => {
+  for (const m of [...allMemories, { image: soloVideo.poster }]) {
+    const bytes = readFileSync(local(`nazi-public/${assetPath(m.image)}`));
+    assert.equal(bytes.indexOf(Buffer.from('Exif\0\0')), -1, `${m.image} still carries EXIF`);
+  }
+});
+
+test('the NAZI look: his beard and red jacket, her highlights — and nobody else changes', async () => {
+  const p = edition.characterPalette;
+  assert.match(p.beard, /^#[0-9a-f]{6}$/i);
+  assert.equal(p.freckles, false);
+  assert.match(p.hairStreak, /^#[0-9a-f]{6}$/i);
+  assert.equal(edition.rescueLook.beard, p.beard);
+  const sale = await import('../src/sale-content.js');
+  const { edition: original } = await import('../src/memories.js');
+  for (const other of [sale.edition, original]) {
+    assert.equal(other.characterPalette?.beard, undefined);
+    assert.equal(other.characterPalette?.hairStreak, undefined);
+    assert.equal(other.rescueLook, undefined);
+  }
+});

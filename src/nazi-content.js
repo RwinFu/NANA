@@ -4,7 +4,7 @@
 // personal content nor the sale edition's text enters this build.
 //
 // Photos: nazi-public/NAZI/memories/ — memory-01..18.jpg (hall), solo-01..09.jpg (her room),
-// video.mp4 + video-poster.jpg (the room's screen). Replace a file with the same name to change a frame.
+// video.mp4 + video-poster.jpg (the room's screen), all made by tools/nazi-media/prepare_nazi.py.
 import { assetUrl } from './guest.js';
 
 export const edition = {
@@ -41,17 +41,27 @@ export const edition = {
       folded: false, collar: false, headWidth: 1.08, headHeight: 1, cheek: 0.055, bodyWidth: 1.04,
     },
   },
-  // The two 3D characters. Tuned to the couple's photos: her skin/hair, his hair, and their clothes.
-  // (Until the photos are in, these are neutral defaults.)
+  // The two 3D characters, after the couple's photos:
+  //   Nazanin — light warm skin, shoulder-length light-brown hair with blonde balayage, brown eyes.
+  //   Danial  — short near-black hair, a neat full beard and moustache, his red puffer jacket from the
+  //             mountain photos over a black layer, and jeans.
   characterPalette: {
-    skin: '#eec3a0', skinShade: '#cf9b77', skinBlush: '#eda3a5',
-    hair: '#3b2620', hairSheen: '#6a4434',
+    skin: '#ecbf9c', skinShade: '#cf9a76', skinBlush: '#eea0a6',
+    hair: '#8a6a50', hairSheen: '#e3c9a0', hairStreak: '#dcc59d',
     dress: '#e06f8e', dressDeep: '#ad4766', dressLight: '#f3a9bc',
     petticoat: '#ffe8ee', lace: '#fff8f4', sash: '#ffc6d2',
-    gold: '#edc77d', pearl: '#fffaf2', shoe: '#4f3243', lip: '#c55b74',
-    coat: '#2f3f5e', coatLight: '#4b5f86', vest: '#24324c', trousers: '#262d3d',
-    shirt: '#fbf7ef', belt: '#6e4a33', boyHair: '#231916', boyHairLight: '#4a3630',
-    boyShoe: '#211f27', bowTie: '#d97f93',
+    gold: '#edc77d', pearl: '#fffaf2', shoe: '#2b2528', lip: '#c9677a',
+    coat: '#c8262f', coatLight: '#e2474d', vest: '#25252b', trousers: '#3e5a7c',
+    shirt: '#f4f1ea', belt: '#3a2a20', boyHair: '#1d1613', boyHairLight: '#3b2c25',
+    boyShoe: '#1f1e23', bowTie: '#2a2a30',
+    beard: '#241a16', freckles: false,
+    // the guest page's plain look keeps her hair colour too
+    guestHair: '#8a6a50',
+  },
+  // The same two in the 2-D rescue game: his red jacket, jeans and beard; her highlighted hair.
+  rescueLook: {
+    tunic: '#c8262f', cape: '#2a2a30', legs: '#34506f', boyHair: '#1d1613', beard: '#241a16',
+    herHair: '#8a6a50', herHairLine: '#dcc59d',
   },
 };
 
@@ -81,42 +91,42 @@ const memory = (id, title, caption, chapter, file, metal) => ({
 });
 
 // Eighteen hall frames and nine room frames: the original walk and room geometry are unchanged.
-// Titles are written to fit any photo; they get personal once the real photos are in place.
+// The hall is their own photos, in story order (see tools/nazi-media/prepare_nazi.py for which is which).
 export const memories = [
-  memory('nz-01', 'شروع قصه‌مون', 'از همون اول معلوم بود این یکی فرق داره.', 'شروع', 'memory-01.jpg', frame('رزگلد', '#d88a8a', '#ffb7c0')),
-  memory('nz-02', 'من و تو', 'یه قاب، دو تا لبخند، یه دنیا حرف.', 'آشنایی', 'memory-02.jpg', frame('طلایی', '#d4af37', '#ffe27a')),
-  memory('nz-03', 'سورپرایز', 'قشنگ‌ترین هدیه، دیدنِ خنده‌ی توئه.', 'هدیه', 'memory-03.jpg', frame('چوب گردو', '#6b4c30', '#ffd9a0')),
-  memory('nz-04', 'گل برای گلم', 'یه گل، برای قشنگ‌ترین گلِ دنیا.', 'گل', 'memory-04.jpg', frame('مخمل یاقوتی', '#7e1522', '#ff6b7a')),
-  memory('nz-05', 'روزای معمولی', 'با تو حتی معمولی‌ترین روزا هم خاصن.', 'روزمره', 'memory-05.jpg', frame('بلوط روشن', '#9e7346', '#ffe2b8')),
-  memory('nz-06', 'جزئیات', 'من عاشق همین چیزای کوچیکِ توام.', 'جزئیات', 'memory-06.jpg', frame('مروارید', '#e6e9ee', '#cfe4ff')),
-  memory('nz-07', 'خنده‌هامون', 'خنده‌ای که از تو شروع میشه و به من می‌رسه.', 'لبخند', 'memory-07.jpg', frame('طلای جشن', '#e6b931', '#fff085')),
-  memory('nz-08', 'دست تو دست', 'دستات که تو دستمه، هیچی کم ندارم.', 'کنار هم', 'memory-08.jpg', frame('کوارتز صورتی', '#d699a4', '#ffc2d1')),
-  memory('nz-09', 'از نزدیک', 'هرچی نزدیک‌تر، قشنگ‌تر.', 'قاب نزدیک', 'memory-09.jpg', frame('برنز', '#73573c', '#d9c2ff')),
-  memory('nz-10', 'یه روز خوب', 'از اون روزایی که دلم می‌خواد تکرار بشه.', 'خاطره', 'memory-10.jpg', frame('زمرد و مس', '#1f4738', '#ffb27a')),
-  memory('nz-11', 'یادگاری', 'بعضی لحظه‌ها رو باید قاب گرفت.', 'یادگاری', 'memory-11.jpg', frame('مس شب‌تاب', '#8a5a3c', '#ffc78a')),
-  memory('nz-12', 'سیاه و سفید', 'وقتی تو هستی، رنگ لازم نیست.', 'قاب کلاسیک', 'memory-12.jpg', frame('نقره', '#b8c2d4', '#e3ecff')),
-  memory('nz-13', 'با هم', 'هرجا باشه، فقط با تو.', 'سفر', 'memory-13.jpg', frame('ابریشم یاسی', '#8e6fb0', '#d9c2ff')),
-  memory('nz-14', 'آرامش', 'کنار تو آروم‌ترین آدم دنیام.', 'آرامش', 'memory-14.jpg', frame('عاج صدفی', '#e8dccb', '#fff3e0')),
-  memory('nz-15', 'خنده‌ی بی‌هوا', 'هیچ‌کدوممون یادمون نیست شوخی از کجا شروع شد.', 'شادی', 'memory-15.jpg', frame('کاج و طلا', '#2f5e4a', '#ffe27a')),
-  memory('nz-16', 'نورِ آخرِ روز', 'خورشید میره؛ گرمای این لحظه می‌مونه.', 'غروب', 'memory-16.jpg', frame('طلای گرم', '#c9a25b', '#ffe9b0')),
-  memory('nz-17', 'قول', 'قول میدم همیشه کنارت بمونم.', 'قول', 'memory-17.jpg', frame('چوب روشن', '#a0785a', '#ffd9b0')),
-  memory('nz-18', 'تا همیشه', 'این تازه شروع قصه‌ی ماست.', 'قاب آخر', 'memory-18.jpg', frame('لاجورد', '#2d4f8a', '#9ec7ff')),
+  memory('sunflowers', 'آفتابگردون‌ها', 'یه بغل آفتابگردون، برای کسی که خودش آفتابه.', 'گل', 'memory-01.jpg', frame('رزگلد', '#d88a8a', '#ffb7c0')),
+  memory('autumn-park', 'پاییزِ ما', 'برگ‌ها زرد بودن و من فقط تو رو می‌دیدم.', 'پاییز', 'memory-02.jpg', frame('طلای گرم', '#c9a25b', '#ffe9b0')),
+  memory('mountain-hug', 'بالای کوه', 'یه دنیا برف و کوه جلومون بود؛ بغل تو گرم‌تر از همه‌ش.', 'کوه', 'memory-03.jpg', frame('نقره', '#b8c2d4', '#e3ecff')),
+  memory('mountain-wind', 'باد و خنده', 'باد موهات رو می‌برد و خنده‌ت دل منو.', 'کوه', 'memory-04.jpg', frame('فیروزه', '#5fb9d6', '#b8efff')),
+  memory('fog', 'توی مه', 'هوا مه‌آلود بود؛ خنده‌ی تو همه‌جا رو روشن کرده بود.', 'جاده', 'memory-05.jpg', frame('یشم', '#2c6e5a', '#9fe6c8')),
+  memory('long-road', 'جاده‌ی بی‌انتها', 'هر جاده‌ای که باشه، فقط کنار تو.', 'سفر', 'memory-06.jpg', frame('لاجورد', '#2d4f8a', '#9ec7ff')),
+  memory('motorbike', 'موتورسواری', 'یه بوس قبل از رفتن، که راه قشنگ‌تر بشه.', 'ماجراجویی', 'memory-07.jpg', frame('برنز', '#73573c', '#ffc78a')),
+  memory('billiards', 'بیلیارد', 'من شوت می‌زنم، ولی برنده همیشه تویی.', 'بازی', 'memory-08.jpg', frame('مخمل یاقوتی', '#7e1522', '#ff6b7a')),
+  memory('tilted-mirror', 'آینه‌ی کج', 'آینه کج بود؛ ولی ما درست کنار هم بودیم.', 'آینه', 'memory-09.jpg', frame('طلایی', '#d4af37', '#ffe27a')),
+  memory('night-walk', 'شب‌گردی', 'شب‌های شهر، با کاپشن‌های مشکی و دلای روشن.', 'شب', 'memory-10.jpg', frame('مس شب‌تاب', '#8a5a3c', '#ffc78a')),
+  memory('elevator', 'توی آسانسور', 'چند ثانیه‌ی کوتاه، که یه عمر یادم می‌مونه.', 'آینه', 'memory-11.jpg', frame('مروارید', '#e6e9ee', '#cfe4ff')),
+  memory('corridor-mirror', 'قابِ آینه', 'هر عکسی که تو توش باشی، عکس قشنگیه.', 'آینه', 'memory-12.jpg', frame('چوب گردو', '#6b4c30', '#ffd9a0')),
+  memory('red-light', 'نور قرمز', 'یه شب معمولی که با تو خاص شد.', 'شب', 'memory-13.jpg', frame('کوارتز صورتی', '#d699a4', '#ffc2d1')),
+  memory('spring-kiss', 'بوسه‌ی بهاری', 'آفتاب، سبزه، و تو؛ بهار کامل بود.', 'بهار', 'memory-14.jpg', frame('زمرد و مس', '#1f4738', '#ffb27a')),
+  memory('autumn-kiss', 'بوسه‌ی پاییزی', 'نزدیک‌تر از این نمیشه.', 'پاییز', 'memory-15.jpg', frame('ابریشم یاسی', '#8e6fb0', '#d9c2ff')),
+  memory('by-the-fence', 'سر به سر', 'سرمو که رو شونه‌ت می‌ذارم، دنیا آروم میشه.', 'آرامش', 'memory-16.jpg', frame('عاج صدفی', '#e8dccb', '#fff3e0')),
+  memory('moon-street', 'ماه هم بود', 'توی آسمون ماه بود؛ ولی ماهِ من کنارم بود.', 'شهر', 'memory-17.jpg', frame('کاج و طلا', '#2f5e4a', '#ffe27a')),
+  memory('forgive-us', 'نازنین، غلط کردیم!', 'یازده تا دانیال، یه خواهش: لطفاً ما رو ببخش ❤️', 'قاب آخر', 'memory-18.jpg', frame('طلای جشن', '#e6b931', '#fff085')),
 ];
 
-// Her room: nine frames of Nazanin alone.
+// Her room: nine portraits of Nazanin, cropped from the couple photos.
 export const soloMemories = [
-  memory('nz-solo-01', 'نازنینم', 'قشنگ‌ترین دختر دنیا.', 'پرتره', 'solo-01.jpg', frame('طلای وانیلی', '#c9a25b', '#ffe9b0')),
-  memory('nz-solo-02', 'لبخندت', 'دنیام با همین لبخند روشن میشه.', 'لبخند', 'solo-02.jpg', frame('یشم', '#2c6e5a', '#9fe6c8')),
-  memory('nz-solo-03', 'نگاهت', 'یه نگاه کافیه که همه‌چی یادم بره.', 'نگاه', 'solo-03.jpg', frame('مرمر صورتی', '#d9b9a3', '#ffe0cc')),
-  memory('nz-solo-04', 'پرنسس من', 'همیشه و همه‌جا.', 'پرنسس', 'solo-04.jpg', frame('یاسی', '#8e6fb0', '#d9c2ff')),
-  memory('nz-solo-05', 'دلبر', 'چطور میشه این‌قدر قشنگ بود؟', 'دلبری', 'solo-05.jpg', frame('یاقوت', '#8a1d2f', '#ff7a8f')),
-  memory('nz-solo-06', 'آفتاب من', 'هرجا باشی، هوا خوبه.', 'آفتاب', 'solo-06.jpg', frame('فیروزه', '#5fb9d6', '#b8efff')),
-  memory('nz-solo-07', 'ماهِ من', 'شبام با تو روشنه.', 'ماه', 'solo-07.jpg', frame('نقره ماه', '#b8c2d4', '#e3ecff')),
-  memory('nz-solo-08', 'خودِ خودت', 'همین‌جوری که هستی، کاملی.', 'خودت', 'solo-08.jpg', frame('طلای قرمز', '#b33a3a', '#ffb0a0')),
-  memory('nz-solo-09', 'عشقم', 'تموم دلیلِ لبخندای من.', 'عشق', 'solo-09.jpg', frame('عاج', '#e8dccb', '#fff3e0')),
+  memory('nz-smile', 'لبخندت', 'دنیام با همین لبخند روشن میشه.', 'لبخند', 'solo-01.jpg', frame('طلای وانیلی', '#c9a25b', '#ffe9b0')),
+  memory('nz-eyes', 'نگاهت', 'یه نگاه کافیه که همه‌چی یادم بره.', 'نگاه', 'solo-02.jpg', frame('مرمر صورتی', '#d9b9a3', '#ffe0cc')),
+  memory('nz-fence', 'نازنینم', 'قشنگ‌ترین دختر دنیا.', 'پرتره', 'solo-03.jpg', frame('یاقوت', '#8a1d2f', '#ff7a8f')),
+  memory('nz-street', 'آفتاب من', 'هرجا باشی، هوا خوبه.', 'آفتاب', 'solo-04.jpg', frame('فیروزه', '#5fb9d6', '#b8efff')),
+  memory('nz-spring', 'بهارِ من', 'تو که باشی، همیشه بهاره.', 'بهار', 'solo-05.jpg', frame('یشم', '#2c6e5a', '#9fe6c8')),
+  memory('nz-laugh', 'خنده‌ی بلند', 'قشنگ‌ترین صدای دنیا، خنده‌ی توئه.', 'خنده', 'solo-06.jpg', frame('نقره ماه', '#b8c2d4', '#e3ecff')),
+  memory('nz-wind', 'دختر باد', 'عینک آفتابی، موهای رقصون، یه دنیا انرژی.', 'کوه', 'solo-07.jpg', frame('یاسی', '#8e6fb0', '#d9c2ff')),
+  memory('nz-blonde', 'دلبر', 'چطور میشه این‌قدر قشنگ بود؟', 'دلبری', 'solo-08.jpg', frame('طلای قرمز', '#b33a3a', '#ffb0a0')),
+  memory('nz-billiards', 'برنده‌ی همیشگی', 'بازی رو هم که نبری، دل منو بردی.', 'بازی', 'solo-09.jpg', frame('عاج', '#e8dccb', '#fff3e0')),
 ];
 
-// The room's screen. Placeholder until a clip of the two of them is added.
+// The room's screen: a silent slow-zoom slideshow of their photos (tools/nazi-media/prepare_nazi.py).
 export const soloVideo = {
   src: memoryImage('video.mp4'),
   poster: memoryImage('video-poster.jpg'),

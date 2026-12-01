@@ -5,6 +5,7 @@
 // curls over the rest of his head, in two browns.
 import * as THREE from 'three';
 import { physMat } from './charmats.js';
+import { CHAR } from './charpalette.js';
 
 // A point on a sphere of radius r. theta is the angle from the crown (0 at the top), and A is the
 // angle around the head from the front (0 is the front, positive is toward +x, the side).
@@ -20,7 +21,8 @@ function jit(i, j) {
 // Princess hair detail: bangs, side locks and a crown sheen. `hairMat` is her hair material.
 export function addPrincessHairDetail(head, hairMat, headR) {
   const shineMat = physMat({
-    color: '#7a4640', roughness: 0.25, clearcoat: 0.8, clearcoatRoughness: 0.15, sheen: 0.4, sheenColor: new THREE.Color('#ffb0a0'),
+    // An edition can colour these strands (CHAR.hairStreak): blonde highlights instead of a lighter brown.
+    color: CHAR.hairStreak ?? '#7a4640', roughness: 0.25, clearcoat: 0.8, clearcoatRoughness: 0.15, sheen: 0.4, sheenColor: new THREE.Color('#ffb0a0'),
   });
 
   // bangs: nine strands from the hairline, sweeping across the forehead above the brows
