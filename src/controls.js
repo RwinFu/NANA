@@ -34,10 +34,33 @@ const MOVE_KEYS = {
   KeyD: [1, 0], ArrowRight: [1, 0],
 };
 
+// The motorbike, while it stands parked: { x, z, heading } or null (while it is being ridden, or in an edition
+// without one). It is solid -- the couple walk round it, and so does the camera.
+let parkedBike = null;
+export function setParkedBike(p) {
+  parkedBike = p ? { ...p } : null;
+}
+function inParkedBike(x, y, z, margin) {
+  if (!parkedBike || y > 1.1) return false;
+  const dx = x - parkedBike.x;
+  const dz = z - parkedBike.z;
+  const c = Math.cos(parkedBike.heading);
+  const s = Math.sin(parkedBike.heading);
+  const along = dx * s + dz * c; // forward is (sin h, cos h)
+  const across = dx * c - dz * s;
+  return Math.abs(along + 0.03) < 1.0 + margin && Math.abs(across) < 0.32 + margin;
+}
+
+// Where the bike may not go although the walk may: through the castle's front door. The hall is for walking.
+export function bikeBlocked(x, z) {
+  return Math.abs(x) < LAYOUT.doorHalfWidth + 0.6 && z < 1.3;
+}
+
 // Solid geometry, shared by the player and the camera.
 // Walls are thin boxes; the door is an opening in the facade.
 export function isSolid(x, y, z, margin = PLAYER_RADIUS) {
   if (isCastleSolid(x, y, z, margin)) return true;
+  if (inParkedBike(x, y, z, margin)) return true;
   const hall = LAYOUT.hallHalfWidth;
   const len = LAYOUT.hallLength;
   // House facade with a door opening at x in [-1.5, 1.5]
@@ -148,6 +171,10 @@ export function createControls({ camera, canvas, player, playerModel, isBlocked,
   let pinchDistance = 0;
   let downAt = null;
   let benchSeated = false;
+  // On the motorbike: the ride (src/ride.js) owns where they are and which way they face; the stick and the keys
+  // become throttle, brake and steering, and the camera rides behind. null on foot.
+  let ride = null;
+  let onHorn = null;
   // While the gift film is running the player's movement is ignored: the film is framed against her throat
   // and her front, frame by frame, and a few seconds of walking in any direction would take her out of it.
   // The camera and the look controls stay live -- it is a cutscene, not a lockout of the whole game.
@@ -171,7 +198,8 @@ export function createControls({ camera, canvas, player, playerModel, isBlocked,
     if (event.code === 'ShiftLeft' || event.code === 'ShiftRight') running = true;
     if (event.code === 'Space') {
       event.preventDefault();
-      if (!event.repeat) jumpBuf = JUMP_BUFFER;
+      if (ride) { if (!event.repeat) onHorn?.(); }
+      else if (!event.repeat) jumpBuf = JUMP_BUFFER;
     }
   }
   function onKeyUp(event) {
@@ -293,6 +321,7 @@ export function createControls({ camera, canvas, player, playerModel, isBlocked,
   }
 
   function jump() {
+    if (ride) { onHorn?.(); return; } // on the bike the jump button is the horn
     if (isBlocked() || benchSeated || filmRunning) return;
     jumpBuf = JUMP_BUFFER;
   }
@@ -313,8 +342,34 @@ export function createControls({ camera, canvas, player, playerModel, isBlocked,
     }
   }
 
+  // Riding: up/down are throttle and brake, left/right steer (relative to the bike, not to the camera, the way a
+  // handlebar works). The ride integrates the bike; the couple's position and facing are copied from it.
+  function updateRide(dt, ix, iy) {
+    const st = ride.state;
+    ride.step(dt, { throttle: Math.max(0, iy), brake: Math.max(0, -iy), steer: ix }, (x, z) => isSolid(x, 0, z, 0.12) || bikeBlocked(x, z));
+    pos.set(st.x, 0, st.z);
+    heading = st.heading;
+    moving = false;
+    // the camera comes round behind the bike once it is moving, unless the player has just turned it themselves
+    if (Math.abs(st.speed) > 0.8 && performance.now() - lastDragAt > 1500 && !dragging) {
+      const behind = st.heading + Math.PI;
+      yaw = lerpAngle(yaw, behind, Math.min(1, dt * (1.2 + Math.abs(st.speed) * 0.12)));
+      pitch += (0.3 - pitch) * Math.min(1, dt * 1.5);
+    }
+  }
+
   function update(dt) {
     const [ix, iy] = isBlocked() || benchSeated || filmRunning ? [0, 0] : computeMoveInput();
+    if (ride) {
+      updateRide(dt, ix, iy);
+      player.position.set(pos.x, 0, pos.z);
+      if (playerModel?.setFacing) playerModel.setFacing(heading);
+      else if (playerModel) playerModel.rotation.y = heading;
+      distance += (targetDistance - distance) * Math.min(1, dt * 8);
+      lookAt.lerp(new THREE.Vector3(pos.x, 1.45, pos.z), Math.min(1, dt * 10));
+      placeCamera(dt);
+      return;
+    }
     if (benchSeated) {
       pos.lerp(benchSeat, 1 - Math.exp(-dt * 5));
       heading = lerpAngle(heading, Math.PI, 1 - Math.exp(-dt * 5));
@@ -452,6 +507,25 @@ export function createControls({ camera, canvas, player, playerModel, isBlocked,
       running = false;
       joystick.x = joystick.y = 0;
       jumpBuf = 0;
+    },
+    // ride: the object from createRide, or null to get off at `stepOff` ({ x, z }), facing the way the bike does
+    setRide(value, stepOff = null) {
+      ride = value;
+      keys.clear();
+      running = false;
+      joystick.x = joystick.y = 0;
+      jumpY = jumpVy = jumpBuf = 0;
+      if (value) {
+        targetDistance = Math.max(targetDistance, 6.4);
+      } else if (stepOff) {
+        pos.set(stepOff.x, 0, stepOff.z);
+      }
+    },
+    get riding() {
+      return !!ride;
+    },
+    set onHorn(fn) {
+      onHorn = fn;
     },
     setBenchSeated(value) {
       benchSeated = value;

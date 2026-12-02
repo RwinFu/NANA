@@ -1398,3 +1398,36 @@ dialog.video-sheet .video-frame {
   margin: 0;
   font: inherit;
 }
+
+/* The motorbike's dash (src/bike-hud.js), only while riding */
+.bike-hud {
+  position: fixed;
+  /* bottom left, out of the toast's way at the top; on a touch screen the joystick is there, so it sits above it */
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 22px);
+  left: 18px;
+  display: grid;
+  grid-template-columns: auto auto;
+  align-items: center;
+  gap: 4px 14px;
+  padding: 8px 16px 8px 18px;
+  border-radius: 16px;
+  background: rgba(20, 22, 26, 0.78);
+  color: #f3f6e8;
+  box-shadow: 0 6px 22px rgba(0, 0, 0, 0.28);
+  pointer-events: none;
+  direction: rtl;
+  z-index: 5;
+}
+.bike-hud[hidden] { display: none; }
+.bike-hud-speed { display: flex; align-items: baseline; gap: 6px; direction: ltr; }
+.bike-hud-speed b { font-size: 30px; font-weight: 900; min-width: 2.2ch; text-align: end; color: #d4ec3a; }
+.bike-hud-speed small { font-size: 12px; opacity: 0.75; }
+.bike-hud-side { display: grid; gap: 6px; }
+.bike-hud-gear { font-size: 13px; font-weight: 800; }
+.bike-hud-rev { display: block; width: 92px; height: 6px; border-radius: 3px; background: rgba(255, 255, 255, 0.16); overflow: hidden; direction: ltr; }
+.bike-hud-rev i { display: block; height: 100%; width: 0; background: #bfd62a; transition: width 0.08s linear; }
+.bike-hud-rev i.hot { background: #ff5a4a; }
+.bike-hud-name { grid-column: 1 / -1; font-size: 10px; letter-spacing: 0.08em; opacity: 0.55; text-align: center; direction: ltr; }
+@media (pointer: coarse) {
+  .bike-hud { bottom: auto; top: calc(env(safe-area-inset-top, 0px) + 70px); left: 12px; transform: scale(0.85); transform-origin: top left; }
+}

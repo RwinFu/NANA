@@ -20,8 +20,12 @@ const PANTS = CHAR.trousers;
 const SHOE = CHAR.boyShoe;
 const ARM_R = 0.07;
 // The princess is a small figure: her whole body is scaled down, so she is shorter than the boy
-// and every part keeps the same proportions.
-const PRINCESS_SCALE = 0.68;
+// and every part keeps the same proportions. An edition made for two real people can bring her closer to his
+// height (edition.likeness.her.scale).
+const PRINCESS_SCALE = HER_LIKE?.scale ?? 0.68;
+// Sitting, her folded skirt rests 0.79 of her own height units above her feet; this is how far her body drops
+// to put that on the bench's seat (0.447 m), whatever her scale. At 0.68 it is the 0.09 it always was.
+const SIT_DROP = 0.79 * PRINCESS_SCALE - 0.447;
 // The boy walks beside her on her right side (her -x), a little behind, and follows her
 const FOLLOW_SIDE = 0.95;
 const FOLLOW_BACK = 0.45; // standing still: a step behind her
@@ -592,6 +596,7 @@ export function createCouple(dressColor) {
 
   const reachLocal = new THREE.Vector3();
   const hangLocal = new THREE.Vector3();
+  const shoulderNow = new THREE.Vector3();
   // Place the inner arm from the boy's shoulder to his hand (in boy-local space). The hand hangs
   // by his side and swings with the stride, or reaches for her hand while they hold hands.
   function stretchInnerArm(hold, s, walk) {
@@ -601,10 +606,21 @@ export function createCouple(dressColor) {
     boy.worldToLocal(reachLocal.copy(handWorld));
     hangLocal.set(innerShoulder.x, innerShoulder.y - 0.56, -0.28 * s * walk);
     handLocal.copy(hangLocal).lerp(reachLocal, hold);
-    dir.copy(handLocal).sub(innerShoulder);
+    const shoulder = shoulderNow.copy(innerShoulder);
+    if (rideAmount > 0.001 && lastBike) {
+      // on the bike: from his leaned shoulder to the left grip
+      boyBody.updateMatrix();
+      shoulder.applyMatrix4(boyBody.matrix);
+      lastBike.grips[1].getWorldPosition(handWorld);
+      boy.worldToLocal(reachLocal.copy(handWorld));
+      handLocal.lerp(reachLocal, rideAmount);
+    } else {
+      freeArm.scale.y = 1;
+    }
+    dir.copy(handLocal).sub(shoulder);
     const len = dir.length();
     if (len < 1e-4) return;
-    mid.copy(innerShoulder).add(handLocal).multiplyScalar(0.5);
+    mid.copy(shoulder).add(handLocal).multiplyScalar(0.5);
     innerArm.position.copy(mid);
     innerArm.quaternion.setFromUnitVectors(up, dir.divideScalar(len));
     innerArm.scale.set(1, len, 1);
@@ -678,6 +694,9 @@ export function createCouple(dressColor) {
   // ----- hand holding and dances -----
   let sitting = false;
   let sitAmount = 0;
+  // On the motorbike (src/motorbike.js): { bike, lean } while riding, null on foot. rideAmount eases 0..1.
+  let ride = null;
+  let rideAmount = 0;
   let holding = false; // the player asked him to hold her hand
   let holdAmount = 0; // eased: 0 hand down, 1 hands joined
   let danceId = -1; // -1 no dance, otherwise an index into DANCE_NAMES
@@ -833,6 +852,8 @@ const TURN_ACCEL = 60; // radians/second squared: the ramp at the start and the 
     const air = airAmount;
 
     sitAmount += ((sitting ? 1 : 0) - sitAmount) * (1 - Math.exp(-dt * 4));
+    rideAmount += ((ride ? 1 : 0) - rideAmount) * (1 - Math.exp(-dt * 7));
+    if (ride) { danceId = -1; holding = false; }
     // Walking ends a dance; a dance holds hands
     if (moving) danceId = -1;
     const dancing = danceId >= 0;
@@ -871,7 +892,11 @@ const TURN_ACCEL = 60; // radians/second squared: the ramp at the start and the 
     headLead = clamp(headLead, -0.34, 0.34);
     // and what she is wearing swings out sideways while she turns
     turnSwing += (clamp(-(turnDelta / Math.max(step, 1e-4)) * 0.055, -0.24, 0.24) - turnSwing) * Math.min(1, step * 4);
+    // on the bike the frame's heading is the facing, exactly: the bike turns, the riders do not swing round on it
+    if (ride) { turnYaw = facingYaw; turnVel = 0; headLead = 0; turnSwing = 0; }
     root.rotation.y = turnYaw;
+    // ...and they lean with it, about the line where the tyres touch the ground (the root is on the ground)
+    root.rotation.z = (ride?.lean ?? 0) * rideAmount;
     // a short step under her, so a turn has feet in it (a quarter of a stride, only while she is turning)
     phase += turning * step * 2.0;
 
@@ -891,7 +916,7 @@ const TURN_ACCEL = 60; // radians/second squared: the ramp at the start and the 
     turn += (m.turn - turn) * ease;
 
     // After a few seconds standing still, the boy waves his free hand
-    idleTime = moving || dancing || sitting ? 0 : idleTime + dt;
+    idleTime = moving || dancing || sitting || ride ? 0 : idleTime + dt;
     waveAmount += ((idleTime > 5 ? 1 : 0) - waveAmount) * Math.min(1, dt * 4);
     const idle = 1 - amount;
     const d = danceAmount;
@@ -904,7 +929,7 @@ const TURN_ACCEL = 60; // radians/second squared: the ramp at the start and the 
 
     // He glances at her while he walks beside her, and keeps looking at her when he stands
     const toPrincess = Math.atan2(rootPos.x - boyWorld.x, rootPos.z - boyWorld.z) - boyYaw;
-    const lookWant = clamp(toPrincess, -0.5, 0.5) * (1 - 0.5 * amount) * (1 - d);
+    const lookWant = clamp(toPrincess, -0.5, 0.5) * (1 - 0.5 * amount) * (1 - d) * (1 - rideAmount);
     lookYaw += (lookWant - lookYaw) * Math.min(1, dt * 3);
     // He glances at her, idles, and leads his own turn with his head -- all in one place, after lookYaw is
     // current. (This used to be split: the glance set here, the head lead set earlier in followPrincess from
@@ -913,10 +938,12 @@ const TURN_ACCEL = 60; // radians/second squared: the ramp at the start and the 
 
     // Princess: body bobs twice per stride and sways; her feet step under the skirt
     bodice.scale.y = 1 + 0.012 * Math.sin(t * 1.9) * idle;
-    body.position.y = Math.abs(s) * 0.04 * amount * walk + Math.sin(t * 1.6) * 0.01 * idle + bounce - sitAmount * 0.09;
+    body.position.y = Math.abs(s) * 0.04 * amount * walk + Math.sin(t * 1.6) * 0.01 * idle + bounce - sitAmount * SIT_DROP;
     // Fold only the skirt at its waist; the upper body keeps its natural proportions.
-    skirtPose.scale.y = 1 - 0.72 * sitAmount;
-    skirtPose.scale.z = 1 + 0.15 * sitAmount;
+    const seated = Math.max(sitAmount, rideAmount);
+    skirtPose.scale.y = 1 - 0.72 * seated + 0.2 * rideAmount; // on the bike it hangs a little over the seat's sides
+    skirtPose.scale.z = 1 + 0.15 * seated - 0.4 * rideAmount; // ...and is gathered in, front to back and across
+    skirtPose.scale.x = 1 - 0.38 * rideAmount;
     body.rotation.y = spinAngle + turn * d - headLead * 0.55;
     body.rotation.z = s * 0.025 * amount * walk + m.roll * d + turnSwing * 0.12;
     skirt.rotation.z = s * 0.05 * amount * walk + m.roll * d * 0.6 + turnSwing * 0.7;
@@ -926,8 +953,8 @@ const TURN_ACCEL = 60; // radians/second squared: the ramp at the start and the 
       const fi = fd + i * Math.PI;
       feet[i].position.set(
         x,
-        THREE.MathUtils.lerp(0.06 + Math.max(0, Math.cos(fw)) * 0.07 * amount * walk + Math.max(0, Math.cos(fi)) * 0.07 * m.feetAmp * d + 0.05 * air, 0.30, sitAmount),
-        THREE.MathUtils.lerp(0.12 + Math.sin(fw) * 0.14 * amount * walk + Math.sin(fi) * 0.14 * m.feetAmp * d, 0.55, sitAmount),
+        THREE.MathUtils.lerp(0.06 + Math.max(0, Math.cos(fw)) * 0.07 * amount * walk + Math.max(0, Math.cos(fi)) * 0.07 * m.feetAmp * d + 0.05 * air, 0.30, seated),
+        THREE.MathUtils.lerp(0.12 + Math.sin(fw) * 0.14 * amount * walk + Math.sin(fi) * 0.14 * m.feetAmp * d, 0.55, seated),
       );
     });
     // Her arm on his side: hangs by default, reaches for his hand when holding, and takes the dance pose. With
@@ -970,8 +997,76 @@ const TURN_ACCEL = 60; // radians/second squared: the ramp at the start and the 
       b.mesh.scale.y = b.base * bOpen;
     });
 
+    // what only the ride turns, put back for the walk (rideNow sets them again while riding)
+    body.rotation.x = 0;
+    boyBody.rotation.x = 0;
+    boyBody.position.z = 0;
+    freeArm.rotation.y = 0;
+    if (rideAmount > 0.001) rideNow(rideAmount);
     stretchInnerArm(holdAmount, s, amount * walk);
   }
+
+  // ---- riding ---------------------------------------------------------------------------------------------
+  // He sits on the rider's seat leaning a little toward the bars, his legs round the tank and down to the pegs,
+  // his hands on the grips (they turn with the steering). She sits on the pillion behind him, her folded skirt
+  // over the seat, leaning in with her arms round his waist. Everything is blended by `k`, so getting on and
+  // off eases rather than snaps.
+  const RIDE_FORWARD = 0.3; // his lean toward the bars, radians
+  const BOY_HIP = 0.62; // the hip joints in his body's own space
+  const gripWorld = new THREE.Vector3();
+  const gripLocal = new THREE.Vector3();
+  const seatLocal = new THREE.Vector3();
+  const armDown = new THREE.Vector3(0, -1, 0);
+  const armDir = new THREE.Vector3();
+  const armQ = new THREE.Quaternion();
+  const FREE_SHOULDER = new THREE.Vector3(-0.34, 1.35, 0);
+  function rideNow(k) {
+    const bike = ride?.bike ?? lastBike;
+    if (!bike) return;
+    lastBike = bike;
+    const lerp = THREE.MathUtils.lerp;
+    const P = bike.seats.pillion;
+    const Rd = bike.seats.rider;
+    // her: hips on the pillion (her folded skirt's underside is 0.79 of her height units up), leaning in
+    body.position.set(lerp(body.position.x, P.x, k), lerp(body.position.y, P.y + 0.01 - 0.79 * PRINCESS_SCALE, k), lerp(body.position.z, P.z, k));
+    body.rotation.x = 0.14 * k;
+    arms[0].rotation.set(lerp(arms[0].rotation.x, -1.3, k), 0, lerp(arms[0].rotation.z, 0.42, k));
+    arms[1].rotation.set(lerp(arms[1].rotation.x, -1.3, k), 0, lerp(arms[1].rotation.z, -0.42, k));
+    head.rotation.z = lerp(head.rotation.z, 0.12, k);
+    // him: the seat under his hips, his own facing the bike's
+    seatLocal.set(Rd.x, Rd.y + 0.04 - BOY_HIP, Rd.z);
+    boy.position.lerp(seatLocal, k);
+    boy.rotation.y = lerp(boy.rotation.y, 0, k);
+    if (k > 0.5) {
+      boyYaw = turnYaw;
+      boyVel = 0;
+      root.updateMatrixWorld(true);
+      boy.getWorldPosition(boyWorld);
+      boyWorld.y = rootPos.y;
+    }
+    // lean forward from the hips: turn the body, then move it so the hips stay where they were
+    const a = RIDE_FORWARD * k;
+    boyBody.rotation.x = a;
+    boyBody.position.y += BOY_HIP * (1 - Math.cos(a));
+    boyBody.position.z = -BOY_HIP * Math.sin(a);
+    // legs: thighs forward and splayed round the tank, shins back down to the pegs
+    legs.forEach((hip, i) => {
+      const side = i === 0 ? -1 : 1;
+      hip.rotation.set(lerp(hip.rotation.x, -0.95 - a, k), 0, lerp(hip.rotation.z, side * 0.24, k));
+      shins[i].rotation.x = lerp(shins[i].rotation.x, 1.25, k);
+    });
+    // his right hand on the right grip: the free arm, aimed from its shoulder and stretched to reach
+    root.updateMatrixWorld(true);
+    bike.grips[0].getWorldPosition(gripWorld);
+    boyBody.worldToLocal(gripLocal.copy(gripWorld));
+    armDir.copy(gripLocal).sub(FREE_SHOULDER);
+    const reach = armDir.length();
+    armQ.setFromUnitVectors(armDown, armDir.normalize());
+    freeArm.quaternion.slerp(armQ, k);
+    freeArm.scale.y = lerp(1, clamp(reach / 0.56, 0.8, 1.45), k);
+    freeArm.position.copy(FREE_SHOULDER);
+  }
+  let lastBike = null;
 
   // The environment map (set once by the main scene) gives the materials real reflections
   function setEnvironment(texture) {
@@ -1054,6 +1149,12 @@ const TURN_ACCEL = 60; // radians/second squared: the ramp at the start and the 
     return danceName();
   }
 
+  // `r` is { bike, lean } every frame while riding (bike: the object from createMotorbike), or null to get off
+  function setRide(r) {
+    ride = r && r.bike ? r : null;
+    if (ride) { sitting = false; danceId = -1; holding = false; spinAngle = 0; }
+  }
+
   function setSitting(value) {
     sitting = value;
     if (value) { danceId = -1; spinAngle = 0; }
@@ -1064,7 +1165,7 @@ const TURN_ACCEL = 60; // radians/second squared: the ramp at the start and the 
   }
 
   return {
-    root, animate, setSitting, setDress, setEnvironment, measure, feet, stride: () => phase, toggleHolding, isHolding, nextDance, danceName,
+    root, animate, setSitting, setRide, riding: () => rideAmount > 0.5, setDress, setEnvironment, measure, feet, stride: () => phase, toggleHolding, isHolding, nextDance, danceName,
     // The game owns where she is really pointed; the model eases its own facing towards it so turns are animated
     // rather than snapped. `setFacing` is called every frame from the walk controls with the true heading.
     setFacing(yaw) { facingYaw = yaw; },

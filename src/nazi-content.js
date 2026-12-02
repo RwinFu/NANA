@@ -66,11 +66,21 @@ export const edition = {
       part: 0.012, length: 0.46,
       brow: '#36251d', iris: '#4a2a18', lip: '#c47079', skinShade: '#e7b493', lid: '#c39080',
       mole: [0.021, -0.05], earring: '#d6dae0',
+      // her height next to his: a little shorter than him, as in the photos (the storybook princess is 0.68)
+      scale: 0.8,
     },
     him: {
       // a skin fade with volume on top, a neat full beard and moustache, thick straight brows
       hair: '#1d1613', beard: '#221915', brow: '#1b1310', iris: '#2b1a12', lip: '#b06e6c', skinShade: '#e0a888',
     },
+  },
+  // Their motorbike, parked in the garden: a lime-green Benelli 180S like the one in the photo, built at 1:1 from
+  // its spec sheet (src/motorbike.js, src/ride.js). He rides, she sits behind him.
+  motorbike: {
+    model: 'Benelli 180S',
+    color: '#bfd62a',
+    // on the grass beside the path, a few steps from where the walk starts, pointing back toward the castle
+    park: { x: 3.6, z: 16.2, heading: Math.PI * 0.82 },
   },
   // The same two in the 2-D rescue game: his red jacket, jeans and beard; her highlighted hair.
   rescueLook: {

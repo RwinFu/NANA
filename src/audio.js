@@ -22,6 +22,7 @@ const SONG_URL = edition.songUrl ? assetUrl(edition.songUrl) : null;
 
 export function createAudio() {
   let ctx = null;
+  let engineNodes = null; // the motorbike's engine, while it runs
   let master = null;
   let sfx = null;
   let musicOn = true;
@@ -297,6 +298,77 @@ export function createAudio() {
       for (let i = 0; i < 4; i += 1) {
         noiseBurst(t + i * 0.075, 0.075, 1800 + (i % 2) * 900, 0.035, 0.9);
       }
+    },
+    // The motorbike's engine: a single-cylinder thump that follows the real rpm (src/ride.js). Called every frame
+    // while riding with on = true, and once with on = false to fade it out. A four-stroke single fires once every
+    // two turns, so the beat is rpm / 120 per second; a sawtooth an octave above gives it the rasp, and a lowpass
+    // that opens with the throttle gives it the bark.
+    engine(on, rpm = 1500, throttle = 0) {
+      const context = ctx;
+      if (!context) return;
+      if (!engineNodes) {
+        if (!on) return;
+        const fire = context.createOscillator();
+        fire.type = 'sawtooth';
+        const body = context.createOscillator();
+        body.type = 'square';
+        const thump = context.createOscillator(); // the firing pulse, as an amplitude wobble
+        thump.type = 'sine';
+        const thumpDepth = context.createGain();
+        thumpDepth.gain.value = 0.5;
+        const filter = context.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.Q.value = 3;
+        const pulse = context.createGain();
+        pulse.gain.value = 0.5;
+        const level = context.createGain();
+        level.gain.value = 0;
+        fire.connect(filter);
+        body.connect(filter);
+        filter.connect(pulse);
+        thump.connect(thumpDepth);
+        thumpDepth.connect(pulse.gain);
+        pulse.connect(level);
+        level.connect(sfx);
+        fire.start();
+        body.start();
+        thump.start();
+        engineNodes = { fire, body, thump, filter, level };
+      }
+      const n = engineNodes;
+      const now = context.currentTime;
+      const beat = Math.max(8, rpm / 120);
+      n.thump.frequency.setTargetAtTime(beat, now, 0.03);
+      n.fire.frequency.setTargetAtTime(beat * 2, now, 0.03);
+      n.body.frequency.setTargetAtTime(beat, now, 0.03);
+      n.filter.frequency.setTargetAtTime(260 + throttle * 1400 + rpm * 0.08, now, 0.05);
+      n.level.gain.setTargetAtTime(on ? 0.05 + throttle * 0.05 : 0, now, on ? 0.08 : 0.25);
+      if (!on) {
+        const nodes = n;
+        engineNodes = null;
+        setTimeout(() => { try { nodes.fire.stop(); nodes.body.stop(); nodes.thump.stop(); } catch { /* already stopped */ } }, 1500);
+      }
+    },
+    // two notes at once, the way a small bike's horn sounds
+    horn() {
+      const context = ensureContext();
+      if (!context) return;
+      if (context.state === 'suspended') context.resume();
+      const t = context.currentTime;
+      [415, 520].forEach((f) => {
+        const osc = context.createOscillator();
+        const gain = context.createGain();
+        osc.type = 'square';
+        osc.frequency.value = f;
+        gain.gain.setValueAtTime(0.0001, t);
+        gain.gain.exponentialRampToValueAtTime(0.06, t + 0.02);
+        gain.gain.setValueAtTime(0.06, t + 0.32);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.4);
+        osc.connect(gain);
+        gain.connect(sfx);
+        osc.start(t);
+        osc.stop(t + 0.42);
+      });
     },
     fanfare() {
       const context = ensureContext();

@@ -13,7 +13,10 @@ import { createFrameCost } from './frame-cost.js';
 import { buildWorld, LAYOUT } from './world.js';
 import { createCouple } from './characters.js';
 import { createEnvelope } from './envelope.js';
-import { createControls, isSolid } from './controls.js';
+import { createControls, isSolid, setParkedBike } from './controls.js';
+import { createMotorbike } from './motorbike.js';
+import { createRide } from './ride.js';
+import { createBikeHud } from './bike-hud.js';
 import { createAudio } from './audio.js';
 import { createFx } from './fx.js';
 import { createTrail } from './trail.js';
@@ -231,6 +234,11 @@ let decor = null;
 let trail = null;
 let houseSparkles = null;
 let footprints = null;
+// the motorbike (edition.motorbike): set up with the world, so declared with it -- see the section below
+let motorbike = null; // the model (src/motorbike.js)
+let ride = null; // its motion (src/ride.js): parked or ridden, it is always where the ride says
+let bikeHud = null;
+let riding = false;
 let envelope = null;
 let controls = null;
 // Her bouquet, and how many roses she has bought. These belong up here with the other scene refs:
@@ -396,6 +404,19 @@ if (renderer) {
   if (necklace) hero.dressSpace.add(necklace.worn);
   // Start in the garden, not at the origin: the origin is the middle of the door, and the couple sank into it before the walk began
   hero.root.position.copy(LAYOUT.spawn);
+  // Their motorbike, parked in the garden (only an edition that has one, and only in the family's house: a
+  // guest walks in alone, and the bike is for two). Built before the environment map is handed out, so its
+  // paint and chrome get the same reflections as the characters.
+  if (edition.motorbike && !house.person) {
+    const park = edition.motorbike.park;
+    motorbike = createMotorbike({ color: edition.motorbike.color });
+    ride = createRide({ x: park.x, z: park.z, heading: park.heading });
+    motorbike.setStand(true);
+    motorbike.pose(ride.state);
+    scene.add(motorbike.group);
+    setParkedBike(ride.state);
+    bikeHud = createBikeHud(ride.spec);
+  }
   // A soft studio reflection for the characters' glossy parts (hair, eyes, gold, shoes)
   const pmrem = new THREE.PMREMGenerator(renderer);
   hero.setEnvironment(pmrem.fromScene(new RoomEnvironment(), 0.04).texture);
@@ -431,6 +452,7 @@ if (renderer) {
     isBlocked: () => !started || anyDialogOpen(),
     onTapFrame: tapFrame,
   });
+  controls.onHorn = () => audio.horn();
 
   // Compile every shader now, while the loading screen is still up. Left to itself, three.js compiles a
   // material the first time it is *drawn*, which is why the game hitches when the couple first reach the
@@ -727,6 +749,67 @@ function nearestFrame() {
 function nearEnvelope() {
   const { x, z } = LAYOUT.envelope;
   return !!controls && controls.isNear(x, z, ENVELOPE_RADIUS);
+}
+
+// ---------- the motorbike -------------------------------------------------
+const BIKE_RADIUS = 2.0;
+function nearBike() {
+  if (!motorbike || !controls || riding) return false;
+  return controls.isNear(ride.state.x, ride.state.z, BIKE_RADIUS);
+}
+// Where they step off: beside the bike on its stand side (its left), or the other side, or behind it
+function stepOffSpot() {
+  const st = ride.state;
+  const fx = Math.sin(st.heading);
+  const fz = Math.cos(st.heading);
+  const spots = [[fz, -fx, 1.1], [-fz, fx, 1.1], [-fx, -fz, 1.6], [fx, fz, 1.7]];
+  for (const [dx, dz, d] of spots) {
+    const x = st.x + dx * d;
+    const z = st.z + dz * d;
+    if (!isSolid(x, 0, z) && !isSolid(x + dx * 0.95, 0, z + dz * 0.95)) return { x, z };
+  }
+  return { x: st.x + fz * 1.1, z: st.z - fx * 1.1 };
+}
+function toggleRide() {
+  if (!motorbike || !controls || !hero) return;
+  if (!riding) {
+    if (gift || benchSeated) return;
+    if (hero.isHolding()) hero.toggleHolding(); // (setRide ends a dance in progress)
+    riding = true;
+    setParkedBike(null);
+    motorbike.setStand(false);
+    controls.setRide(ride);
+    bikeHud?.show(true);
+    audio.chime(392);
+    toast(coarse
+      ? 'سوار شدیم 🏍️ جوی‌استیک: بالا گاز، پایین ترمز، چپ و راست فرمون — دکمه‌ی پرش بوق می‌زنه'
+      : 'سوار شدیم 🏍️ W گاز · S ترمز · A و D فرمون · Space بوق', 5200);
+  } else {
+    if (Math.abs(ride.state.speed) > 1.2) { toast('اول وایسا، بعد پیاده شو 🙂', 1800); return; }
+    riding = false;
+    ride.state.speed = 0;
+    ride.state.steer = 0;
+    ride.state.lean = 0;
+    const spot = stepOffSpot();
+    controls.setRide(null, spot);
+    hero.root.position.set(spot.x, 0, spot.z);
+    motorbike.setStand(true);
+    setParkedBike(ride.state);
+    bikeHud?.show(false);
+    audio.engine(false);
+    toast('موتور رو پارک کردیم ✨', 2000);
+  }
+  updatePrompt();
+}
+function updateBike(dt) {
+  if (!motorbike) return;
+  motorbike.pose(ride.state, dt);
+  motorbike.group.updateMatrixWorld(true);
+  hero.setRide(riding ? { bike: motorbike, lean: ride.state.lean } : null);
+  if (riding) {
+    bikeHud?.update(ride);
+    audio.engine(true, ride.state.rpm, ride.state.throttle);
+  }
 }
 
 let benchSeated = false;
@@ -1141,7 +1224,10 @@ function updatePrompt() {
     return;
   }
   nearFrame = nearestFrame();
-  if (benchSeated || controls.isNear(GARDEN_BENCH.x, GARDEN_BENCH.z, 2.5)) {
+  if (riding || nearBike()) {
+    promptTarget = { type: 'bike' };
+    dom.promptLabel.textContent = riding ? 'پیاده شدن' : 'سوار موتور بشیم 🏍️';
+  } else if (benchSeated || controls.isNear(GARDEN_BENCH.x, GARDEN_BENCH.z, 2.5)) {
     promptTarget = { type: 'bench' };
     dom.promptLabel.textContent = benchSeated ? 'بلند شدن' : 'کنار هم بشینیم';
   } else if (nearFlowerShop()) {
@@ -1167,7 +1253,9 @@ function updatePrompt() {
 
 function interact() {
   if (!promptTarget) return;
-  if (promptTarget.type === 'bench') {
+  if (promptTarget.type === 'bike') {
+    toggleRide();
+  } else if (promptTarget.type === 'bench') {
     toggleBench();
   } else if (promptTarget.type === 'frame') {
     openMemory(promptTarget.index);
@@ -1220,6 +1308,7 @@ function syncCoupleUi() {
 function toggleHold() {
   if (!hero) return;
   if (house.person) { toast('اینجا تنها قدم می‌زنی ✨', 2200); return; }
+  if (riding) { toast('دستاش به فرمونه 🏍️', 2000); return; }
   const on = hero.toggleHolding();
   toast(on ? 'دستش را گرفت' : 'دستش را رها کرد', 2200);
   syncCoupleUi();
@@ -1229,6 +1318,7 @@ function cycleDance() {
   if (!hero) return;
   if (house.person) { toast('رقص دو نفره است؛ اینجا تنهایی ✨', 2200); return; }
   if (benchSeated) { toast('برای رقص اول از نیمکت بلند شو ✨'); return; }
+  if (riding) { toast('برای رقص اول از موتور پیاده شو ✨'); return; }
   const name = hero.nextDance();
   toast(name ? `رقص «${name}»` : 'رقص تمام شد', 2600);
   syncCoupleUi();
@@ -1504,6 +1594,7 @@ function frame() {
     // The present's camera. While the film owns the view, the follow camera still updates underneath it
     // (so its own easing never jumps when the film hands back) but the camera is placed by the film.
     if (!letterView || letterView.phase === 'out') controls.update(dt);
+    updateBike(dt);
     if (gift) recordWalkPose();
     placeGiftCamera(dt);
     // The letter's own clock is behind the camera's: it only starts when onOpened fires, so the wax
@@ -1637,5 +1728,5 @@ if (house.rescue) {
 if (import.meta.env.DEV) {
   // `scene`, `renderer` and `world` are here for measurements taken from outside the page (the same
   // reason the rest of this hook exists): a frame-rate change has to be proved, not assumed.
-  window.__home = { audio, controls, camera, isSolid, store, openMemory, openFinale, start: () => dom.setup.requestSubmit(), hero: () => hero, cats: () => cats, footprints: () => footprints, scene: () => scene, renderer: () => renderer, world: () => world };
+  window.__home = { audio, controls, camera, isSolid, store, openMemory, openFinale, start: () => dom.setup.requestSubmit(), hero: () => hero, cats: () => cats, footprints: () => footprints, scene: () => scene, renderer: () => renderer, world: () => world, ride: () => ride, motorbike: () => motorbike, toggleRide, riding: () => riding };
 }
