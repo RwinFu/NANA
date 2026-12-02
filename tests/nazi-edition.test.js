@@ -115,3 +115,12 @@ test('on a phone the stick is on the left and the right thumb turns the view', (
   // the rescue game's thumb buttons are bigger on touch screens
   assert.match(css, /@media \(pointer: coarse\) \{\s*\.rescue-touch[^]*?\.rescue-touch button \{ width: 88px; height: 88px;/);
 });
+
+test('no present in this house: no box, no necklace when she walks out of the castle', () => {
+  assert.equal(edition.present, false);
+  const main = read('src/main.js');
+  // the box and the necklace are only built when the edition has a present
+  assert.match(main, /if \(house\.present && edition\.present !== false\) \{\s*(\/\/[^\n]*\n\s*)*giftBox = createGiftBox/);
+  // and with no necklace the walk out of the door never starts the film
+  assert.match(main, /function beginGift\(\) \{\s*if \(!introFairy \|\| !necklace \|\| !giftBox\) return;/);
+});

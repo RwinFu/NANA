@@ -386,7 +386,9 @@ if (renderer) {
   // The present's own props: the box the fairy carries, and the necklace inside it. The necklace is built
   // once and lives on her neck afterwards, so there is one necklace and not one per scene. A guest has no
   // present and no fairy (see src/guest.js), so neither is built -- and nothing downstream can show them.
-  if (house.present) {
+  // An edition can leave the present out (edition.present === false): the fairy still flies the intro, but she
+  // never comes back with a box, and there is no necklace to put on -- nothing below is built, so nothing shows.
+  if (house.present && edition.present !== false) {
     giftBox = createGiftBox((o) => o);
     giftBox.visible = false;
     scene.add(giftBox.group);

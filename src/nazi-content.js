@@ -84,6 +84,9 @@ export const edition = {
   },
   // The mouse turns the view as it moves, no button held: one click on the scene captures it, Esc lets it go.
   mouseLook: true,
+  // No present in this house: the fairy does not come back with a box when she walks out of the castle, and
+  // there is no necklace (src/main.js reads this next to house.present).
+  present: false,
   // On a phone: the joystick under the left thumb, the right thumb drags the view round.
   stickLeft: true,
 
