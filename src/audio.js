@@ -647,6 +647,23 @@ export function createAudio() {
         w += len + 0.04 + Math.random() * 0.06;
       }
     },
+    // a handful of seeds scattered on the ground: a quick dry patter
+    seeds() {
+      const context = ensureContext();
+      if (!context) return;
+      if (context.state === 'suspended') context.resume();
+      const t = context.currentTime;
+      noiseBurst(t, 0.18, 1200, 0.08, 0.7); // the throw
+      for (let k = 0; k < 16; k += 1) noiseBurst(t + 0.42 + Math.random() * 0.4, 0.018, 3800 + Math.random() * 3000, 0.06 + Math.random() * 0.05, 2);
+    },
+    // a beak picking up a seed
+    peck() {
+      const context = ensureContext();
+      if (!context) return;
+      if (context.state === 'suspended') context.resume();
+      const t = context.currentTime;
+      noiseBurst(t, 0.022, 3200 + Math.random() * 1200, 0.07, 3);
+    },
     fanfare() {
       const context = ensureContext();
       if (!context) return;

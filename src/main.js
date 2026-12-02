@@ -450,6 +450,7 @@ if (renderer) {
       audio,
       data: edition.birds,
       say: (el, text) => setEmojiText(el, text, edition.surprise?.emojiBase ?? ''),
+      hearts: (x, y, z) => world.burstHearts(new THREE.Vector3(x, y, z), 3),
       onStart() {
         releaseLook();
         controls?.setJoystick(0, 0, false);
@@ -1559,7 +1560,10 @@ window.addEventListener('keydown', (event) => {
   }
   if (letterView || glitch) return; // the letter (or the surprise) has the screen: keys wait until it has let go
   if (event.target instanceof HTMLElement && event.target.closest('input, textarea, select')) return;
-  if (event.code === 'KeyE') {
+  if (event.code === 'KeyF' && benchSeated && birds?.with) {
+    event.preventDefault();
+    birds.feed(); // a handful of seeds for Joli and Boomer
+  } else if (event.code === 'KeyE') {
     event.preventDefault();
     interact();
   } else if (event.code === 'KeyG') {
@@ -1886,8 +1890,12 @@ function placeBirds(dt) {
   const c = {
     x, z,
     yaw: hero.drawnFacing?.() ?? hero.root.rotation.y,
-    headY: y + birdHeadY + (riding ? 0.35 : 0),
+    // on the bike her head is higher; sitting on the bench, lower
+    headY: y + birdHeadY + (riding ? 0.35 : 0) - (benchSeated ? 0.42 : 0),
     riding,
+    seated: benchSeated,
+    // where the seeds go when she feeds them: the ground in front of the bench (it faces the castle, -z)
+    feedSpot: benchSeated ? { x: GARDEN_BENCH.x, y: 0, z: GARDEN_BENCH.z - 1.0 } : null,
     away,
     busy,
     quiet: !!letterView || !!glitch || anyDialogOpen(),
@@ -1906,6 +1914,7 @@ function placeBirds(dt) {
   const room = LAYOUT.room;
   if (x < room.x1 - 0.3 && x > room.x0 && z > room.z0 && z < room.z1) birds.event('room');
   if (riding) birds.event('ride');
+  if (benchSeated) birds.event('bench');
   if (cats?.group.visible && cats.group.children.some((cat) => cat.visible && cat.getWorldPosition(birdCatPos).distanceTo(hero.root.position) < 2.2)) {
     birds.event('cats');
   }
@@ -2079,5 +2088,5 @@ if (house.rescue) {
 if (import.meta.env.DEV) {
   // `scene`, `renderer` and `world` are here for measurements taken from outside the page (the same
   // reason the rest of this hook exists): a frame-rate change has to be proved, not assumed.
-  window.__home = { audio, controls, camera, isSolid, store, openMemory, openFinale, start: () => dom.setup.requestSubmit(), hero: () => hero, cats: () => cats, footprints: () => footprints, scene: () => scene, renderer: () => renderer, world: () => world, ride: () => ride, motorbike: () => motorbike, toggleRide, riding: () => riding, surprise: startGlitch, surpriseTick: (dt) => checkSurprise(dt), birds: () => birds, birdsTick: (dt) => placeBirds(dt) };
+  window.__home = { audio, controls, camera, isSolid, store, openMemory, openFinale, start: () => dom.setup.requestSubmit(), hero: () => hero, cats: () => cats, footprints: () => footprints, scene: () => scene, renderer: () => renderer, world: () => world, ride: () => ride, motorbike: () => motorbike, toggleRide, riding: () => riding, surprise: startGlitch, surpriseTick: (dt) => checkSurprise(dt), birds: () => birds, birdsTick: (dt) => placeBirds(dt), bench: () => toggleBench() };
 }

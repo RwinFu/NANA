@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import {
+  FEED, feedHeaps, feedStand, throwSeeds, seedAt,
   SHOW, showEnd, aliveAt, darkAt, cameraBlend, lineAt, whisperAt, trackEntry, showPose, companionSlot, perch, shotAt, DOOR,
 } from '../src/birds.js';
 import { splitEmoji } from '../src/surprise.js';
@@ -21,11 +22,20 @@ test('Joli is grey and Boomer is white (a lutino), both with yellow faces and or
     assert.match(b[k].look.face, /^#f[5-8]d/, `${k}: yellow face`);
     assert.match(b[k].look.cheek, /^#f[0-2]8/, `${k}: orange cheeks`);
   }
-  assert.ok(b.lines.length >= 3 && b.chatter.length >= 6);
+  assert.ok(b.chatter.length >= 6);
+});
+
+test('the film says very little: their names and that they have come down from the sky to visit', () => {
+  assert.equal(b.title, 'جولی و بومر');
+  assert.match(b.subtitle, /از آسمون/);
+  assert.match(b.subtitle, /سر بزنن/);
+  assert.equal(b.whispers.length, 0, 'no whispers');
+  assert.equal(b.lines.length, 0, 'no subtitles');
+  assert.ok(showEnd(b.lines.length) + SHOW.out < 13, 'about twelve seconds, and it can be skipped');
 });
 
 test('every word they say is theirs, and its emoji are pictures shipped with the edition', () => {
-  const all = [...b.whispers, ...b.lines, ...b.chatter, ...Object.values(b.moments).flat()];
+  const all = [{ who: 'joli', text: b.subtitle }, ...b.whispers, ...b.lines, ...b.chatter, ...Object.values(b.moments).flat(), ...b.feed.thanks];
   const pictograph = /\p{Extended_Pictographic}/u;
   for (const line of all) {
     assert.ok(['joli', 'boomer'].includes(line.who), line.text);
@@ -35,7 +45,7 @@ test('every word they say is theirs, and its emoji are pictures shipped with the
     }
   }
   // she is «نازنینم» when they speak to her by name with the mim, and no year is counted
-  assert.ok(b.lines.some((l) => l.text.includes('نازنینم')));
+  assert.ok(all.some((l) => l.text.includes('نازنینم')));
   assert.ok(all.every((l) => !/\d|[۰-۹]/.test(l.text)), 'no numbers, no year');
 });
 
@@ -60,10 +70,13 @@ test('the film: spirits first, the flash, then alive, the title, the lines, and 
   assert.ok(SHOW.whispers.every((w) => w > SHOW.enter && w + SHOW.whisperFor < SHOW.revive));
   assert.equal(whisperAt(SHOW.whispers[1] + 0.5), 1);
   assert.ok(SHOW.titleIn > SHOW.revive && SHOW.talk >= SHOW.titleOut);
-  const end = showEnd(b.lines.length);
-  assert.equal(lineAt(SHOW.talk, b.lines.length), 0);
-  assert.equal(lineAt(end - 0.01, b.lines.length), b.lines.length - 1);
-  assert.equal(lineAt(end, b.lines.length), -1);
+  // (an edition could give them lines to say in the film; this one has none)
+  const n = 3;
+  const end = showEnd(n);
+  assert.equal(lineAt(SHOW.talk, n), 0);
+  assert.equal(lineAt(end - 0.01, n), n - 1);
+  assert.equal(lineAt(end, n), -1);
+  assert.equal(lineAt(SHOW.talk + 1, 0), -1);
   assert.equal(cameraBlend(0, end), 0);
   assert.equal(cameraBlend(5, end), 1);
   assert.equal(cameraBlend(end + SHOW.out, end), 0);
@@ -113,4 +126,44 @@ test('wired in: only in her own house, controls handed to the film and back, ski
   assert.match(read('src/style.css'), /\.bird-show\.is-film \.bird-bar \{ transform: none; \}/);
   const audio = read('src/audio.js');
   for (const fx of ['duck', 'spirits', 'whisper', 'revive', 'chirp']) assert.match(audio, new RegExp(`\\n    ${fx}\\(`));
+});
+
+test('on the bench she can feed them: seeds arc from her hand into two heaps, and each bird stands at its own facing her', () => {
+  const spot = { x: -14, y: 0, z: 10.4 }; // the ground in front of the bench, which faces -z
+  const hand = { x: -14, y: 0.65, z: 11.15 };
+  let seed = 1;
+  const rand = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  const seeds = throwSeeds(hand, spot, rand);
+  assert.equal(seeds.length, FEED.seeds * 2);
+  const heaps = feedHeaps(spot);
+  for (const s of seeds) {
+    const start = seedAt(s, 0);
+    assert.ok(Math.abs(start.y - hand.y) < 0.01 && !start.landed, 'from her hand');
+    const mid = seedAt(s, s.delay + FEED.flight / 2);
+    assert.ok(mid.y > hand.y, 'thrown up in an arc');
+    const end = seedAt(s, 2);
+    assert.ok(end.landed && end.y < 0.02, 'on the ground');
+    assert.ok(Math.hypot(end.x - heaps[s.heap].x, end.z - heaps[s.heap].z) <= FEED.heap + 1e-9, 'round its heap');
+  }
+  for (const i of [0, 1]) {
+    const st = feedStand(i, spot);
+    assert.ok(st.z < heaps[i].z, 'beyond the heap, on the far side from the bench: it faces her while it eats');
+    assert.ok(Math.abs(st.y - FEED.standY) < 1e-9, 'standing on the ground');
+  }
+  assert.ok(Math.abs(feedStand(0, spot).x - feedStand(1, spot).x) > 0.5, 'side by side, not on top of each other');
+});
+
+test('feeding is wired in: a button and F on the bench, seeds and pecks you can hear, a thank-you after', () => {
+  const main = read('src/main.js');
+  assert.match(main, /seated: benchSeated,/);
+  assert.match(main, /feedSpot: benchSeated \? \{ x: GARDEN_BENCH\.x, y: 0, z: GARDEN_BENCH\.z - 1\.0 \} : null,/);
+  assert.match(main, /event\.code === 'KeyF' && benchSeated && birds\?\.with[\s\S]{0,80}birds\.feed\(\)/);
+  assert.match(main, /event\('bench'\)/);
+  const birds = read('src/birds.js');
+  assert.match(birds, /ui\.feed\.addEventListener\('click', \(\) => feedNow\(\)\)/);
+  assert.match(birds, /const canFeed = company && !feeding && !!c\.seated/);
+  assert.match(birds, /queue\.unshift\(data\.feed\.thanks/);
+  const audio = read('src/audio.js');
+  for (const fx of ['seeds', 'peck']) assert.match(audio, new RegExp(`\\n    ${fx}\\(`));
+  assert.match(b.feed.button, /دون/);
 });

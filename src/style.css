@@ -1673,3 +1673,15 @@ dialog.surprise-sheet img.emoji { display: inline-block; width: 1.15em; height: 
 .bird-bubble.is-on { opacity: 1; transform: none; }
 .bird-bubble[hidden] { display: none; }
 @media (prefers-reduced-motion: reduce) { .bird-flash.is-on { animation-duration: 0.5s; } }
+/* the seed button, on the bench with them: just above the bench's own prompt, so both are under the thumb */
+.bird-feed {
+  position: absolute; left: 50%; bottom: calc(max(18px, env(safe-area-inset-bottom)) + 74px); translate: -50% 0;
+  pointer-events: auto; padding: 11px 22px; border: 0; border-radius: 999px; cursor: pointer;
+  font: 700 clamp(15px, 2.2vw, 18px)/1 'Vazirmatn Variable', system-ui, sans-serif; color: #4a2c12;
+  background: linear-gradient(180deg, #ffe9a6, #ffc957); box-shadow: 0 6px 18px rgba(120, 70, 10, 0.35), inset 0 -2px 0 rgba(150, 90, 20, 0.35);
+  animation: bird-feed-in 0.5s cubic-bezier(.3, 1.6, .5, 1);
+}
+.bird-feed:active { transform: scale(0.95); }
+.bird-feed[hidden] { display: none; }
+@keyframes bird-feed-in { from { opacity: 0; transform: translateY(10px) scale(0.8); } to { opacity: 1; transform: none; } }
+@media (pointer: fine) { .bird-feed::after { content: ' (F)'; font-weight: 500; opacity: 0.7; } }

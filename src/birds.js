@@ -144,6 +144,53 @@ export function companionSlot(i, c, t) {
   };
 }
 
+// ---------- feeding them on the bench ---------------------------------------------------------------------------
+// `spot` is the ground in front of the bench ({ x, z, y }). The seeds land in two little heaps, one per bird, and each
+// bird stands just beyond its heap facing the bench -- so while it pecks it is looking at her.
+export const FEED = { seeds: 10, flight: 0.55, heap: 0.12, standY: 0.12, maxTime: 14, peckEvery: [0.12, 0.5], peckFor: 0.28 };
+
+export function feedHeaps(spot) {
+  return [-1, 1].map((side) => ({ x: spot.x + side * 0.38, y: spot.y, z: spot.z }));
+}
+
+/** Where bird `i` stands to eat from its heap. */
+export function feedStand(i, spot) {
+  const heap = feedHeaps(spot)[i];
+  return { x: heap.x, y: heap.y + FEED.standY, z: heap.z - 0.16 };
+}
+
+/** The handful: `FEED.seeds` per heap, thrown from `hand` one after another, each landing round its heap. */
+export function throwSeeds(hand, spot, rand = Math.random) {
+  const seeds = [];
+  feedHeaps(spot).forEach((heap, h) => {
+    for (let k = 0; k < FEED.seeds; k += 1) {
+      const a = rand() * Math.PI * 2;
+      const r = Math.sqrt(rand()) * FEED.heap;
+      seeds.push({
+        heap: h,
+        from: { ...hand },
+        to: { x: heap.x + Math.cos(a) * r, y: heap.y + 0.006, z: heap.z + Math.sin(a) * r * 0.8 },
+        delay: (k + h * 0.5) * 0.012,
+        spin: rand() * Math.PI * 2,
+        light: rand() < 0.45, // pale millet among the dark sunflower seeds
+        eaten: false,
+      });
+    }
+  });
+  return seeds;
+}
+
+/** Where a seed is `t` seconds after the throw: an arc from her hand to the ground. */
+export function seedAt(seed, t) {
+  const k = clamp01((t - seed.delay) / FEED.flight);
+  return {
+    x: lerp(seed.from.x, seed.to.x, k),
+    y: lerp(seed.from.y, seed.to.y, k) + 0.45 * Math.sin(Math.PI * k),
+    z: lerp(seed.from.z, seed.to.z, k),
+    landed: k >= 1,
+  };
+}
+
 // The film's camera: keyframes of where it stands round her (angle from the hall's axis, distance, height over her
 // head) and how high it looks. It stands on the hall side, so it sees her face and the open door behind her.
 const SHOTS = [
@@ -320,8 +367,24 @@ export function createCockatiel(look) {
     side.rotation.y = s * 0.18;
     tail.add(side);
   }
-  // little pink feet, tucked up
+  // little pink feet, tucked up in flight; legs that come down when they stand on the ground
   for (const s of [-1, 1]) sphere(0.008, look.feet, [s * 0.016, -0.05, 0.012]);
+  const legs = new THREE.Group();
+  legs.position.set(0, -0.046, 0.012);
+  model.add(legs);
+  for (const s of [-1, 1]) {
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.0035, 0.004, 0.034, 6), mat(look.feet));
+    leg.position.set(s * 0.016, -0.017, 0);
+    legs.add(leg);
+    for (const toe of [-0.5, 0, 0.5]) {
+      const t = new THREE.Mesh(new THREE.CylinderGeometry(0.0022, 0.0022, 0.016, 5), mat(look.feet));
+      t.rotation.x = Math.PI / 2;
+      t.rotation.y = toe;
+      t.position.set(s * 0.016 + Math.sin(toe) * 0.006, -0.034, Math.cos(toe) * 0.006);
+      legs.add(t);
+    }
+  }
+  legs.scale.y = 0.001;
 
   // a halo: they have come back from somewhere
   const halo = new THREE.Mesh(
@@ -365,27 +428,34 @@ export function createCockatiel(look) {
   let yaw = 0;
   let pitch = 0;
   let roll = 0;
-  function pose(dt, { speed = 0, faceYaw = null, turn = 0, rate = 1, hop = 0 }) {
-    flap += dt * (speed > 2 ? 19 : 24) * rate;
+  // `fold` 0 flying .. 1 standing with its wings folded; `peck` 0 .. 1 how far it is bent down to the ground
+  function pose(dt, { speed = 0, faceYaw = null, turn = 0, rate = 1, hop = 0, fold = 0, peck = 0 }) {
+    flap += dt * (speed > 2 ? 19 : 24) * rate * (1 - fold * 0.95);
     const beat = 0.5 + 0.5 * Math.sin(flap);
     // up is +z rotation for the right wing; the left one is mirrored by its pivot's scale, so it turns the other way
     const lag = 0.5 + 0.5 * Math.sin(flap - 0.9);
     for (const w of wings) {
-      w.pivot.rotation.z = w.side * lerp(-0.7, 0.75, beat); // the left pivot is mirrored (scale.x -1), so it turns the other way
-      w.hand.rotation.z = lerp(-0.45, 0.35, lag);
+      // folded: swept back along the body and lowered a little (the left pivot is mirrored, scale.x -1, so its
+      // angles turn the other way)
+      w.pivot.rotation.z = w.side * lerp(lerp(-0.7, 0.75, beat), -0.32, fold);
+      w.pivot.rotation.y = w.side * 1.38 * fold;
+      w.hand.rotation.z = lerp(lerp(-0.45, 0.35, lag), 0.05, fold);
+      w.hand.rotation.y = 0.35 * fold;
     }
+    legs.scale.y = Math.max(0.001, fold);
     if (faceYaw !== null) {
       let d = faceYaw - yaw;
       d = Math.atan2(Math.sin(d), Math.cos(d));
       yaw += d * (1 - Math.exp(-dt * 6));
     }
-    const wantPitch = lerp(-0.5, -0.1, Math.min(1, speed / 3)); // upright when hovering, level when flying
-    pitch += (wantPitch - pitch) * (1 - Math.exp(-dt * 5));
+    // upright when hovering, level when flying; standing, upright too, and bent right down to peck
+    const wantPitch = lerp(lerp(-0.5, -0.1, Math.min(1, speed / 3)), -0.42, fold) + 1.15 * peck;
+    pitch += (wantPitch - pitch) * (1 - Math.exp(-dt * (peck > 0 ? 18 : 5)));
     roll += (Math.max(-0.6, Math.min(0.6, turn * 0.25)) - roll) * (1 - Math.exp(-dt * 5));
     model.rotation.set(pitch, 0, roll);
     group.rotation.y = yaw;
     crest.rotation.x = 0.12 * Math.sin(flap * 0.25);
-    model.position.y = 0.012 * Math.sin(flap) + hop;
+    model.position.y = 0.012 * Math.sin(flap) * (1 - fold) + hop;
   }
 
   setAlive(0);
@@ -456,25 +526,28 @@ function buildOverlay(data) {
   const titleName = el('h2', '', title);
   const titleSub = el('p', '', title);
   titleName.textContent = data.title;
-  titleSub.textContent = data.subtitle;
+  titleSub.dataset.text = data.subtitle;
   const sub = el('p', 'bird-sub', root);
   const skip = el('button', 'bird-skip', root);
   skip.type = 'button';
   skip.textContent = `${data.skip} ›`;
+  const feed = el('button', 'bird-feed', root);
+  feed.type = 'button';
+  feed.hidden = true;
   const bubbles = [0, 1].map((i) => {
     const b = el('div', `bird-bubble bird-bubble-${i}`, root);
     b.hidden = true;
     return b;
   });
   document.body.append(root);
-  return { root, flash, whisper, title, sub, skip, bubbles };
+  return { root, flash, whisper, title, sub, skip, feed, bubbles };
 }
 
 /**
  * The two birds, their film and their company. `data` is edition.birds; `say(el, text)` fills an element with text
  * whose emoji are pictures (setEmojiText); `onStart`/`onEnd` hand the walk's controls over to the film and back.
  */
-export function createBirds({ scene, renderer, audio, data, say, onStart, onEnd }) {
+export function createBirds({ scene, renderer, audio, data, say, hearts, onStart, onEnd }) {
   const keys = ['joli', 'boomer'];
   const birds = keys.map((key) => {
     const bird = createCockatiel(data[key].look);
@@ -485,6 +558,9 @@ export function createBirds({ scene, renderer, audio, data, say, onStart, onEnd 
   const sparks = createSparks(260);
   scene.add(sparks.points);
   const ui = buildOverlay(data);
+  const sub = ui.title.querySelector('p');
+  say(sub, sub.dataset.text);
+  if (data.feed) say(ui.feed, data.feed.button);
   const end = showEnd(data.lines.length);
   let armed = false;
   let film = null; // { t, line, whisper, revived, titleOn } while the film runs
@@ -505,6 +581,7 @@ export function createBirds({ scene, renderer, audio, data, say, onStart, onEnd 
   let emitAcc = 0;
 
   ui.skip.addEventListener('click', () => skip());
+  ui.feed.addEventListener('click', () => feedNow());
 
   function sayIn(el, line) {
     el.replaceChildren();
@@ -604,7 +681,7 @@ export function createBirds({ scene, renderer, audio, data, say, onStart, onEnd 
     const w = whisperAt(t);
     if (w !== f.whisper) {
       f.whisper = w;
-      if (w >= 0) {
+      if (w >= 0 && data.whispers?.[w]) {
         say(ui.whisper, data.whispers[w].text);
         ui.whisper.classList.add('is-on');
         audio?.whisper?.(w);
@@ -638,7 +715,137 @@ export function createBirds({ scene, renderer, audio, data, say, onStart, onEnd 
     if (t >= end + SHOW.out) finish();
   }
 
+  // ---- feeding (on the bench) ----
+  let feeding = null; // { t, spot, seeds, standing: [bool, bool], peck: [{ start, next }], hearts }
+  let seedMesh = null;
+  let lastC = null;
+  const seedMatrix = new THREE.Matrix4();
+  const seedQuat = new THREE.Quaternion();
+  const seedEuler = new THREE.Euler();
+  const seedScale = new THREE.Vector3();
+  const seedPos = new THREE.Vector3();
+  const seedDark = new THREE.Color('#3b3431');
+  const seedLight = new THREE.Color('#eadcb8');
+
+  function ensureSeeds() {
+    if (seedMesh) return seedMesh;
+    seedMesh = new THREE.InstancedMesh(
+      new THREE.SphereGeometry(1, 8, 6),
+      new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.6 }),
+      FEED.seeds * 2,
+    );
+    seedMesh.frustumCulled = false;
+    seedMesh.visible = false;
+    scene.add(seedMesh);
+    return seedMesh;
+  }
+
+  function feedNow() {
+    const c = lastC;
+    if (!company || feeding || !c?.seated || !c.feedSpot || !data.feed) return false;
+    const mesh = ensureSeeds();
+    const hand = { x: c.x, y: c.headY - 0.55, z: c.z - 0.25 };
+    feeding = {
+      t: 0,
+      spot: c.feedSpot,
+      seeds: throwSeeds(hand, c.feedSpot),
+      standing: [false, false],
+      peck: [{ start: -9, next: 0.3 }, { start: -9, next: 0.6 }],
+      hearts: 2.2,
+    };
+    feeding.seeds.forEach((seed, k) => mesh.setColorAt(k, seed.light ? seedLight : seedDark));
+    mesh.instanceColor.needsUpdate = true;
+    mesh.visible = true;
+    birds.forEach((b) => { b.loop = null; });
+    ui.feed.hidden = true;
+    audio?.seeds?.();
+    window.setTimeout(() => audio?.chirp?.(1, 3), 350);
+    window.setTimeout(() => audio?.chirp?.(0, 2), 700);
+    return true;
+  }
+
+  function endFeed(thank) {
+    feeding = null;
+    if (seedMesh) seedMesh.visible = false;
+    if (thank && data.feed?.thanks?.length) {
+      queue.unshift(data.feed.thanks[Math.floor(Math.random() * data.feed.thanks.length)]);
+      queue.after = 0;
+    }
+    nextChatter = clock + 25;
+    nextLoop = clock + 8;
+  }
+
+  function updateFeed(dt, c) {
+    const F = feeding;
+    F.t += dt;
+    if (!c.seated) { endFeed(false); return false; }
+    // the seeds: in the air, on the ground, or eaten
+    F.seeds.forEach((seed, k) => {
+      const p = seedAt(seed, F.t);
+      seedPos.set(p.x, p.y, p.z);
+      seedEuler.set(p.landed ? 0 : F.t * 9, seed.spin, p.landed ? Math.PI / 2 : F.t * 7);
+      seedQuat.setFromEuler(seedEuler);
+      if (seed.eaten) seedScale.set(0.0001, 0.0001, 0.0001);
+      else if (seed.light) seedScale.set(0.007, 0.007, 0.009);
+      else seedScale.set(0.008, 0.0055, 0.016);
+      seedMatrix.compose(seedPos, seedQuat, seedScale);
+      seedMesh.setMatrixAt(k, seedMatrix);
+    });
+    seedMesh.instanceMatrix.needsUpdate = true;
+    // the birds: down to their heaps, then peck
+    const result = [];
+    birds.forEach((b, i) => {
+      b.prev.copy(b.pos);
+      const stand = feedStand(i, F.spot);
+      tmp.set(stand.x, stand.y, stand.z);
+      const dist = b.pos.distanceTo(tmp);
+      if (!F.standing[i]) {
+        // fly down: over the heap first, then drop onto it
+        const over = Math.min(0.5, dist * 0.6);
+        tmp.y += over;
+        b.pos.lerp(tmp, 1 - Math.exp(-dt * (F.t < 0.4 ? 2 : 4.5)));
+        if (dist < 0.05) { F.standing[i] = true; b.pos.set(stand.x, stand.y, stand.z); }
+        result.push({ fold: clamp01(1 - dist / 0.4), peck: 0, face: null });
+        return;
+      }
+      b.pos.set(stand.x, stand.y, stand.z);
+      const pk = F.peck[i];
+      const left = F.seeds.filter((seed) => seed.heap === i && !seed.eaten);
+      let peck = 0;
+      if (F.t - pk.start < FEED.peckFor) peck = Math.sin(Math.PI * (F.t - pk.start) / FEED.peckFor);
+      else if (left.length && F.t > pk.next) {
+        pk.start = F.t;
+        pk.next = F.t + FEED.peckFor + lerp(FEED.peckEvery[0], FEED.peckEvery[1], Math.random());
+        pk.ate = false;
+      }
+      // at the bottom of the peck: one seed gone, a tiny crack
+      if (peck > 0.9 && !pk.ate && left.length) {
+        pk.ate = true;
+        left[Math.floor(Math.random() * left.length)].eaten = true;
+        audio?.peck?.();
+      }
+      // looking at her between pecks
+      result.push({ fold: 1, peck, face: Math.atan2(c.x - b.pos.x, c.z - b.pos.z) });
+    });
+    if (F.standing[0] && F.standing[1]) {
+      F.hearts -= dt;
+      if (F.hearts <= 0) {
+        F.hearts = 2.6 + Math.random() * 1.5;
+        const b = birds[Math.random() < 0.5 ? 0 : 1];
+        hearts?.(b.pos.x, b.pos.y + 0.25, b.pos.z);
+        audio?.chirp?.(birds.indexOf(b), 2);
+      }
+    }
+    const allEaten = F.seeds.every((seed) => seed.eaten);
+    if (allEaten || F.t > FEED.maxTime) endFeed(true);
+    return result;
+  }
+
   function updateCompany(dt, c) {
+    if (feeding) {
+      const poses = updateFeed(dt, c);
+      if (poses) { updateBubbles(c); return poses; }
+    }
     const follow = 1 - Math.exp(-dt * (c.riding ? 9 : 3.6));
     birds.forEach((b, i) => {
       b.prev.copy(b.pos);
@@ -664,6 +871,11 @@ export function createBirds({ scene, renderer, audio, data, say, onStart, onEnd 
       b.loop = { t: 0, base: Math.atan2(b.pos.z - c.z, b.pos.x - c.x) };
       nextLoop = clock + 10 + Math.random() * 8;
     }
+    updateBubbles(c);
+    return null;
+  }
+
+  function updateBubbles(c) {
     // words: what just happened first, otherwise now and then something
     if (bubble && clock > bubble.until) {
       ui.bubbles[bubble.i].classList.remove('is-on');
@@ -691,25 +903,32 @@ export function createBirds({ scene, renderer, audio, data, say, onStart, onEnd 
     /** Every frame. `c`: { x, z, yaw, headY, riding, quiet, busy } -- where she is and what is going on. */
     update(dt, c) {
       clock += dt;
+      lastC = c;
       if (!film && !company) {
         const entry = trackEntry(armed, c.x, c.z);
         armed = entry.armed;
         if (entry.fire && !c.busy) start();
         else if (entry.fire) armed = true; // try again once she is free
       }
+      let poses = null;
       if (film) updateFilm(dt, c);
-      else if (company) updateCompany(dt, c);
+      else if (company) poses = updateCompany(dt, c);
+      // the seed button: on the bench, with them, and nothing else on the screen
+      const canFeed = company && !feeding && !!c.seated && !!c.feedSpot && !c.quiet && !!data.feed;
+      if (ui.feed.hidden === canFeed) ui.feed.hidden = !canFeed;
       if (!film && !company) { sparks.update(dt); return; }
       // the birds' pose: facing where they fly, or her (the camera) while hovering
       emitAcc += dt;
       const emitEvery = film && !film.revived ? 1 / 45 : 1 / 14;
       const emitting = emitAcc >= emitEvery;
       if (emitting) emitAcc = 0;
-      birds.forEach((b) => {
+      birds.forEach((b, i) => {
         tmp.subVectors(b.pos, b.prev);
         const speed = dt > 0 ? tmp.length() / dt : 0;
+        const fp = poses?.[i];
         let faceYaw = null;
-        if (speed > 0.35) faceYaw = Math.atan2(tmp.x, tmp.z);
+        if (fp?.face != null) faceYaw = fp.face;
+        else if (speed > 0.35) faceYaw = Math.atan2(tmp.x, tmp.z);
         else {
           // hovering: they look at whoever is watching -- the film's camera during the film, the walking one after
           const eye = film ? shotAt(film.t, c).pos : c.cameraPos;
@@ -718,9 +937,12 @@ export function createBirds({ scene, renderer, audio, data, say, onStart, onEnd 
         const before = b.bird.yaw;
         b.hop = Math.max(0, (b.hop || 0) - dt);
         b.bird.group.position.copy(b.pos);
-        b.bird.pose(dt, { speed, faceYaw, turn: dt > 0 ? (b.bird.yaw - before) / dt : 0, hop: 0.05 * Math.abs(Math.sin((b.hop || 0) * 12)) });
+        b.bird.pose(dt, {
+          speed, faceYaw, turn: dt > 0 ? (b.bird.yaw - before) / dt : 0, hop: 0.05 * Math.abs(Math.sin((b.hop || 0) * 12)),
+          fold: fp?.fold ?? 0, peck: fp?.peck ?? 0,
+        });
         const ghost = film && !film.revived;
-        if (emitting && (ghost || speed > 0.6 || (film && film.t < SHOW.perch))) {
+        if (emitting && !fp?.fold && (ghost || speed > 0.6 || (film && film.t < SHOW.perch))) {
           sparks.emit(b.pos.x, b.pos.y, b.pos.z, ghost ? sparkGhost : sparkGold, { v: 0.15, life: ghost ? 1.3 : 0.9 });
         }
         b.bird.group.visible = !(film && film.t < SHOW.enter);
@@ -757,8 +979,11 @@ export function createBirds({ scene, renderer, audio, data, say, onStart, onEnd 
       queue.push(...data.moments[name]);
     },
     skip,
+    /** Throw them a handful of seeds (on the bench). True if it did. */
+    feed: () => feedNow(),
+    get feeding() { return !!feeding; },
     // for checks from outside the page (the dev hook)
-    debug: () => ({ film: film && { ...film }, company, positions: birds.map((b) => b.pos.toArray().map((v) => +v.toFixed(2))) }),
+    debug: () => ({ film: film && { ...film }, company, feeding: feeding && { t: +feeding.t.toFixed(2), standing: feeding.standing, left: feeding.seeds.filter((x) => !x.eaten).length }, positions: birds.map((b) => b.pos.toArray().map((v) => +v.toFixed(2))) }),
     startNow: () => { if (!film && !company) start(); },
   };
 }

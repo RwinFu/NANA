@@ -135,8 +135,8 @@ edition.surprise = {
 
 // Joli and Boomer: Nazanin's two cockatiels, who have died. The first time she walks in through the castle's front
 // door (every visit), the hall goes dark, the two of them come back as spirits, circle her, light up and are alive
-// again, say a few words, and then stay with her for the rest of the visit -- on her shoulders, round the house, on
-// the bike. src/birds.js has the film and the birds; the look is from her description:
+// again -- "come down from the sky to visit" -- and then stay with her for the rest of the visit: beside her head,
+// round the house, on the bike, and on the garden bench she can feed them. src/birds.js has the film and the birds; the look is from her description:
 //   Joli   -- grey (a "normal grey" cockatiel): yellow face, orange cheeks, white bars on the wings
 //   Boomer -- white (a lutino): cream-white with a yellow face and crest, orange cheeks, red eyes
 edition.birds = {
@@ -158,20 +158,11 @@ edition.birds = {
       beak: '#ead0b0', eye: '#7c1322', feet: '#f0c4b8',
     },
   },
-  // words whispered in the dark, before she can see who it is
-  whispers: [
-    { who: 'joli', text: 'نازنین…' },
-    { who: 'boomer', text: 'ما رو یادته؟' },
-  ],
+  // The film says very little: their names, and why they are here. No whispers, no subtitles.
+  whispers: [],
   title: 'جولی و بومر',
-  subtitle: 'یه بار دیگه، کنار تو',
-  // what they say once they are back (the film's subtitles)
-  lines: [
-    { who: 'joli', text: 'نازنینم! ما برگشتیم… 🥹' },
-    { who: 'boomer', text: 'فکر کردی ولت می‌کنیم؟ عمراً! 😤' },
-    { who: 'joli', text: 'اون بالا همه‌ش حواسمون بهت بود 💛' },
-    { who: 'boomer', text: 'سالگردتون مبارک! از این به بعد همه‌جا باهاتیم 🪶' },
-  ],
+  subtitle: 'از آسمون اومدن که بهمون سر بزنن 🪶',
+  lines: [],
   // afterwards, now and then, in a bubble over whoever is talking
   chatter: [
     { who: 'joli', text: 'سرمو بخارون… لطفاً؟ 🥺' },
@@ -192,6 +183,19 @@ edition.birds = {
     forgiven: [{ who: 'boomer', text: 'ما از اول می‌دونستیم می‌بخشیشون 😏' }],
     letter: [{ who: 'joli', text: 'دانیال قشنگ نوشته بود… ولی ما بیشتر دوستت داریم 😏' }],
     ride: [{ who: 'boomer', text: 'یواش‌تر! پرامون ریخت! 😳' }, { who: 'joli', text: 'ما خودمون بال داریم‌ها، ولی باشه 😅' }],
+    // the first time she sits on the bench with them
+    bench: [{ who: 'boomer', text: 'گشنمونه… دون داری؟ 🥺' }],
+  },
+  // On the garden bench she can feed them: a button (or F) throws a handful of seeds on the ground in front of the
+  // bench, they land, fold their wings and peck them up one by one, and say thank you (src/birds.js, feed).
+  feed: {
+    button: 'دون بده 🌻',
+    thanks: [
+      { who: 'joli', text: 'مرسی نازنینم! خیلی چسبید 🌻' },
+      { who: 'boomer', text: 'هنوزم بهترین تخمه‌ها رو تو میدی 😍' },
+      { who: 'joli', text: 'دقیقاً مثل قدیما… 💛' },
+      { who: 'boomer', text: 'یه مشت دیگه؟ فقط یکی! 🥺' },
+    ],
   },
   skip: 'رد کردن',
 };
