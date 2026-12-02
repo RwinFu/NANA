@@ -129,6 +129,8 @@ edition.surprise = {
   ok: 'باشه، بخشیدمتون 🫠',
   no: 'نمی‌بخشم 😤',
   after: 'آشتی کردیم ❤️ حالا برو سراغ نامه‌ت…',
+  // the emoji are pictures (src/surprise.js, EMOJI), so they show on phones whose font has no 🫠
+  emojiBase: assetUrl('NAZI/emoji/'),
 };
 
 const frame = (name, color, glow) => ({ name, color, glow });

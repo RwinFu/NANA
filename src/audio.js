@@ -412,6 +412,70 @@ export function createAudio() {
         beep.stop(t + w + 0.035);
       }
     },
+    // The "نمی‌بخشم" button's sounds (src/main.js, dodgeNo): a laser zap, an error buzz, a whoosh, a crack
+    zap() {
+      const context = ensureContext();
+      if (!context) return;
+      if (context.state === 'suspended') context.resume();
+      const t = context.currentTime;
+      const osc = context.createOscillator();
+      const gain = context.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(1800, t);
+      osc.frequency.exponentialRampToValueAtTime(90, t + 0.22);
+      gain.gain.setValueAtTime(0.08, t);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.25);
+      osc.connect(gain); gain.connect(sfx);
+      osc.start(t); osc.stop(t + 0.26);
+      noiseBurst(t, 0.12, 3000, 0.12, 0.8);
+    },
+    denied() {
+      const context = ensureContext();
+      if (!context) return;
+      if (context.state === 'suspended') context.resume();
+      const t = context.currentTime;
+      [0, 0.17].forEach((w) => {
+        const osc = context.createOscillator();
+        const gain = context.createGain();
+        osc.type = 'square';
+        osc.frequency.value = 140;
+        gain.gain.setValueAtTime(0.0001, t + w);
+        gain.gain.exponentialRampToValueAtTime(0.09, t + w + 0.01);
+        gain.gain.setValueAtTime(0.09, t + w + 0.12);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t + w + 0.14);
+        osc.connect(gain); gain.connect(sfx);
+        osc.start(t + w); osc.stop(t + w + 0.15);
+      });
+    },
+    whoosh() {
+      const context = ensureContext();
+      if (!context) return;
+      if (context.state === 'suspended') context.resume();
+      const t = context.currentTime;
+      const src = context.createBufferSource();
+      src.buffer = noiseBuffer();
+      const band = context.createBiquadFilter();
+      band.type = 'bandpass';
+      band.Q.value = 2;
+      band.frequency.setValueAtTime(300, t);
+      band.frequency.exponentialRampToValueAtTime(4000, t + 0.35);
+      const gain = context.createGain();
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.exponentialRampToValueAtTime(0.35, t + 0.12);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.4);
+      src.connect(band); band.connect(gain); gain.connect(sfx);
+      src.start(t, 0, 0.42); src.stop(t + 0.42);
+    },
+    crack() {
+      const context = ensureContext();
+      if (!context) return;
+      if (context.state === 'suspended') context.resume();
+      const t = context.currentTime;
+      noiseBurst(t, 0.05, 5200, 0.4, 0.7);
+      noiseBurst(t + 0.04, 0.09, 2400, 0.3, 1);
+      noiseBurst(t + 0.1, 0.18, 700, 0.22, 1.2);
+      [2600, 3400, 2100].forEach((f, i) => tone(f, t + 0.05 + i * 0.05, 0.12, 0.05, sfx));
+    },
     // a cartoon "boing" and a two-note giggle: something silly is about to happen
     boing() {
       const context = ensureContext();

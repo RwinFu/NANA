@@ -111,6 +111,11 @@ test('the apology is a surprise at the end of the hall, big, and not one of the 
   assert.doesNotMatch(s.ok, /😂/);
   // and the frames viewer is just the frames again
   assert.doesNotMatch(main, /stepMemory/);
+  // when it spins away it lands upright (it stays there for the cracked and «می‌بخشم» goes)
+  const spin = main.match(/step\.fx === 'tiny' \? (\d+)/);
+  assert.ok(spin && Number(spin[1]) % 360 === 0, 'the button would be left upside down');
+  // the emoji are written as pictures, not left to the font
+  assert.match(main, /setEmojiText\(\$\('#surprise-ok'\), s\.ok, s\.emojiBase\)/);
   const css = read('src/style.css');
   assert.match(css, /dialog\.surprise-sheet\b/);
   assert.match(css, /\.glitch \{/);

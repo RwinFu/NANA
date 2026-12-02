@@ -31,7 +31,7 @@ import {
   GIFT_SECONDS, giftReady, giftBeat, necklacePose, NECK_POSE, GIFT_LINES, GIFT_AFTER,
 } from './gift.js';
 import { giftCamera, giftCameraBlend, keepCameraClear } from './gift-camera.js';
-import { GLITCH_SECONDS, inSurpriseZone, surpriseReady, createGlitchFx } from './surprise.js';
+import { GLITCH_SECONDS, inSurpriseZone, surpriseReady, createGlitchFx, setEmojiText, NO_STEPS, dodgeTarget } from './surprise.js';
 import { composePostcard, canvasToBlob } from './postcard.js';
 import { createRescueGame, showHowTo } from './rescue.js';
 import { house, GUEST_AS, GUEST_AS_DEFAULT, GUEST_AS_LABEL } from './guest.js';
@@ -574,8 +574,9 @@ const surpriseDialog = document.getElementById('surprise-dialog');
 let glitch = null; // { t } while the house is being "hacked"
 let glitchFx = null;
 let forgiven = false; // for this visit
-const NO_LINES = ['مطمئنی؟ 🥺', 'دوازده نفریم‌ها! 😅', 'نمیشه که…', 'یه بار دیگه فکر کن 🙏', 'اون یکی دکمه 👉'];
-let noTries = 0;
+let noTries = 0; // how many goes at "نمی‌بخشم" (NO_STEPS in src/surprise.js)
+let noBusy = false; // a step is still playing: the next go waits for it
+let noHome = null; // where the button sits in the layout, before it starts running
 
 function checkSurprise(dt) {
   if (glitch) {
@@ -622,14 +623,18 @@ function openSurprise() {
   const s = edition.surprise;
   glitch = null;
   glitchFx?.stop();
-  $('#surprise-kicker').textContent = s.kicker;
-  $('#surprise-title').textContent = s.title;
-  $('#surprise-ok').textContent = s.ok;
+  setEmojiText($('#surprise-kicker'), s.kicker, s.emojiBase);
+  setEmojiText($('#surprise-title'), s.title, s.emojiBase);
+  setEmojiText($('#surprise-ok'), s.ok, s.emojiBase);
   const noBtn = $('#surprise-no');
   noTries = 0;
+  noBusy = false;
+  noHome = null;
   noBtn.hidden = false;
-  noBtn.textContent = s.no;
+  noBtn.className = 'surprise-no';
+  setEmojiText(noBtn, s.no, s.emojiBase);
   noBtn.style.transform = '';
+  noBtn.style.scale = '';
   $('#surprise-ok').style.transform = '';
   const img = $('#surprise-photo');
   img.alt = s.alt;
@@ -639,22 +644,93 @@ function openSurprise() {
   audio.boing();
 }
 
-// "No" runs away: it jumps somewhere else in the card, says something, and "yes" gets bigger. After a few
-// goes it gives up and leaves only the one answer.
+// Something left behind where the button was a moment ago (its ghost, or ACCESS DENIED), fixed over the card
+function leaveBehind(rect, className, content, ms) {
+  const el = document.createElement('div');
+  el.className = className;
+  el.setAttribute('aria-hidden', 'true');
+  if (content instanceof Node) el.append(content);
+  else el.textContent = content;
+  Object.assign(el.style, { left: `${rect.left}px`, top: `${rect.top}px`, width: `${rect.width}px`, height: `${rect.height}px` });
+  surpriseDialog.append(el);
+  setTimeout(() => el.remove(), ms);
+}
+// The effects run through the Web Animations API and use `translate`/`scale`/`filter`, never `transform` or the
+// `animation` property: the button is placed with an inline transform, and both the card and the button already
+// have a CSS entrance animation that would replay if a class swapped it out.
+const GLITCH_KEYS = [
+  { filter: 'none', clipPath: 'inset(0 0 0 0)', translate: '0 0' },
+  { filter: 'drop-shadow(4px 0 #ff2a6d) drop-shadow(-4px 0 #05d9e8) hue-rotate(90deg)', clipPath: 'inset(0 0 55% 0)', translate: '-10px 0' },
+  { filter: 'invert(1)', clipPath: 'inset(45% 0 0 0)', translate: '12px 0' },
+  { filter: 'drop-shadow(-5px 0 #ff2a6d) drop-shadow(5px 0 #05d9e8)', clipPath: 'inset(20% 0 30% 0)', translate: '-6px 2px' },
+  { filter: 'none', clipPath: 'inset(0 0 0 0)', translate: '0 0' },
+];
+const SHAKE_KEYS = [0, -14, 12, -9, 7, -4, 0].map((x) => ({ translate: `${x}px 0` }));
+const CAUGHT_KEYS = [0, -6, 6, -6, 6, -4, 4, 0].map((x, i) => ({ translate: `${x}px 0`, rotate: `${i % 2 ? 4 : -4}deg` }));
+const play = (el, keys, ms, easing = 'steps(1, end)') => el.animate?.(keys, { duration: ms, easing });
+
+// A go at "نمی‌بخشم". Each one is more of a show than the last (NO_STEPS), and the last turns it into «می‌بخشم».
 function dodgeNo(event) {
   event?.preventDefault?.();
   const noBtn = $('#surprise-no');
+  if (noBtn.classList.contains('is-turned')) { forgive(); return; } // it says «می‌بخشم» now
+  if (noBusy || noTries >= NO_STEPS.length) return;
+  const step = NO_STEPS[noTries];
   noTries += 1;
-  if (noTries > NO_LINES.length) { noBtn.hidden = true; return; }
-  noBtn.textContent = NO_LINES[noTries - 1];
-  const card = surpriseDialog.getBoundingClientRect();
-  // always well up off the row of answers (over the photo), never somewhere a second click could land on "yes":
-  // with the mouse it moves on hover, so the click that follows has to find nothing under it
-  const dx = (Math.random() - 0.5) * card.width * 0.6;
-  const dy = -(90 + Math.random() * card.height * 0.3);
-  noBtn.style.transform = `translate(${dx.toFixed(0)}px, ${dy.toFixed(0)}px) rotate(${((Math.random() - 0.5) * 24).toFixed(0)}deg)`;
-  $('#surprise-ok').style.transform = `scale(${Math.min(1.45, 1 + noTries * 0.09).toFixed(2)})`;
-  audio.boing();
+  noBusy = true;
+  const base = edition.surprise.emojiBase;
+  const was = noBtn.getBoundingClientRect();
+  if (!noHome) noHome = was; // still in its place: nothing has moved it yet
+  $('#surprise-ok').style.transform = `scale(${Math.min(1.4, 1 + noTries * 0.08).toFixed(2)})`;
+  let ms = 420;
+  if (step.fx === 'glitch') {
+    leaveBehind(was, 'surprise-ghost', noBtn.cloneNode(true), 600);
+    play(noBtn, GLITCH_KEYS, 420);
+    audio.zap();
+  } else if (step.fx === 'denied') {
+    leaveBehind(was, 'surprise-denied', 'ACCESS DENIED', 1100);
+    play(surpriseDialog, SHAKE_KEYS, 450, 'ease-out');
+    play(noBtn, GLITCH_KEYS, 420);
+    audio.denied();
+  } else if (step.fx === 'tiny') {
+    noBtn.style.scale = '0.55';
+    audio.whoosh();
+  } else if (step.fx === 'crack') {
+    noBtn.style.scale = '';
+    noBtn.classList.add('is-cracked');
+    play(noBtn, CAUGHT_KEYS, 600, 'linear');
+    play(surpriseDialog, SHAKE_KEYS, 300, 'ease-out');
+    audio.crack();
+    ms = 650;
+  }
+  if (step.fx === 'turn') {
+    // the «ن» struck off and falling: two halves held together with joiners, so the word still joins up
+    const n = document.createElement('span');
+    n.className = 'no-n';
+    n.textContent = 'ن\u200d';
+    const rest = document.createElement('span');
+    rest.textContent = '\u200dمی‌بخشم';
+    noBtn.replaceChildren(n, rest);
+    audio.chime(659.25);
+    setTimeout(() => {
+      setEmojiText(noBtn, step.line, base);
+      noBtn.classList.remove('is-cracked');
+      noBtn.classList.add('is-turned');
+      const r = noBtn.getBoundingClientRect();
+      fx.burst(r.left + r.width / 2, r.top + r.height / 2, '#ff758f', 26);
+      audio.chime(987.77);
+      noBusy = false;
+    }, 1000);
+    return;
+  }
+  setEmojiText(noBtn, step.line, base);
+  if (step.move) {
+    const { dx, dy } = dodgeTarget(surpriseDialog.getBoundingClientRect(), noHome);
+    // a whole number of turns when it spins away: it stays where it lands for the last two goes, so it must land upright
+    const spin = step.fx === 'tiny' ? 720 : (Math.random() - 0.5) * 24;
+    noBtn.style.transform = `translate(${dx.toFixed(0)}px, ${dy.toFixed(0)}px) rotate(${spin.toFixed(0)}deg)`;
+  }
+  setTimeout(() => { noBusy = false; }, ms);
 }
 
 function forgive() {
@@ -672,7 +748,10 @@ if (surpriseDialog) {
   surpriseDialog.addEventListener('cancel', (event) => event.preventDefault());
   $('#surprise-ok').addEventListener('click', forgive);
   const noBtn = $('#surprise-no');
-  noBtn.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') dodgeNo(e); });
+  // with a mouse it runs as soon as the pointer gets near it; on a touch screen, when it is tapped
+  noBtn.addEventListener('pointerenter', (e) => {
+    if (e.pointerType === 'mouse' && !noBtn.classList.contains('is-turned') && !noBtn.classList.contains('is-cracked')) dodgeNo(e);
+  });
   noBtn.addEventListener('click', dodgeNo);
 }
 

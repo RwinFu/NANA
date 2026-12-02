@@ -263,3 +263,67 @@ export function createGlitchFx({ target, overlay, canvas, term, alert, label }) 
     },
   };
 }
+
+// ---------- emoji as pictures --------------------------------------------------------------------------------
+// The surprise's emoji are drawn from Twemoji SVGs (nazi-public/NAZI/emoji, CC-BY 4.0), not the system font:
+// an older phone or Windows has no 🫠 at all and shows an empty box. Only the ones the surprise uses are shipped.
+export const EMOJI = {
+  '🫠': '1fae0',
+  '🙏': '1f64f',
+  '😤': '1f624',
+  '📡': '1f4e1',
+  '🥺': '1f97a',
+  '😅': '1f605',
+  '❤️': '2764',
+  '❤': '2764',
+  '👉': '1f449',
+  '🚫': '1f6ab',
+};
+const EMOJI_RE = new RegExp(`(${Object.keys(EMOJI).sort((a, b) => b.length - a.length).join('|')})`, 'u');
+
+// "a 🫠 b" -> [{ text: 'a ' }, { emoji: '🫠', code: '1fae0' }, { text: ' b' }]
+export function splitEmoji(text) {
+  return String(text).split(EMOJI_RE).filter((part) => part !== '').map((part) => (
+    EMOJI[part] ? { emoji: part, code: EMOJI[part] } : { text: part }
+  ));
+}
+
+// Fill an element with text whose emoji are <img>s (the emoji itself stays as the alt, so it reads and copies).
+export function setEmojiText(el, text, base) {
+  el.replaceChildren(...splitEmoji(text).map((part) => {
+    if (part.text !== undefined) return document.createTextNode(part.text);
+    const img = document.createElement('img');
+    img.className = 'emoji';
+    img.alt = part.emoji;
+    img.draggable = false;
+    img.src = `${base}${part.code}.svg`;
+    return img;
+  }));
+}
+
+// ---------- "نمی‌بخشم" -----------------------------------------------------------------------------------------
+// Every go at the "I won't forgive" button is a bit more of a show, and the last one turns it into the other
+// answer: its «ن» is struck off and falls away, which leaves «می‌بخشم», "I forgive".
+//   glitch  it glitches out and reappears somewhere else, leaving a ghost
+//   denied  a red ACCESS DENIED where it was, and the card shakes
+//   tiny    it shrinks and spins away
+//   crack   it is caught: it shakes, cracks and goes red, and stays put
+//   turn    the «ن» falls off: now it forgives too
+export const NO_STEPS = [
+  { line: 'مطمئنی؟ 🥺', fx: 'glitch', move: true },
+  { line: 'دوازده نفریم‌ها! 😅', fx: 'denied', move: true },
+  { line: 'نمیشه که… 🚫', fx: 'tiny', move: true },
+  { line: 'یه بار دیگه فکر کن 🙏', fx: 'crack', move: false },
+  { line: 'می‌بخشم 🫠', fx: 'turn', move: false },
+];
+
+// Where to send the button next: somewhere in the card above the row of answers (never where a click meant for
+// it could land on "yes"), as an offset from where it sits in the layout. Rects are {left, top, width, height}.
+export function dodgeTarget(card, home, rand = Math.random) {
+  const margin = 70;
+  const x = card.left + margin + rand() * Math.max(0, card.width - margin * 2);
+  const top = card.top + 50;
+  const bottom = Math.max(top, home.top - 80); // at least 80 px above its row
+  const y = top + rand() * (bottom - top);
+  return { dx: x - (home.left + home.width / 2), dy: y - (home.top + home.height / 2) };
+}

@@ -1,0 +1,4 @@
+These emoji images are from Twemoji (https://github.com/jdecked/twemoji, npm @twemoji/svg 15.0.0).
+Graphics copyright Twitter, Inc. and other contributors, licensed under CC-BY 4.0:
+https://creativecommons.org/licenses/by/4.0/
+They are used as-is, so the surprise's emoji look the same on every phone and computer (an older system font has no 🫠).
