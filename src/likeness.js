@@ -146,8 +146,9 @@ function almondEye(head, side, o) {
   const iris = place(new THREE.Mesh(new THREE.SphereGeometry(0.0185 * s, 20, 16), o.iris), eye, 0, -0.001 * s, 0.011 * s);
   iris.scale.set(1, 1, 0.55);
   place(new THREE.Mesh(new THREE.SphereGeometry(0.0092 * s, 16, 12), o.pupil), eye, 0, -0.001 * s, 0.0172 * s).scale.set(1, 1, 0.5);
-  place(new THREE.Mesh(new THREE.SphereGeometry(0.0048 * s, 8, 6), shineMat), eye, 0.006 * s, 0.006 * s, 0.0225 * s);
-  place(new THREE.Mesh(new THREE.SphereGeometry(0.0022 * s, 6, 5), shineMat), eye, -0.006 * s, -0.006 * s, 0.021 * s);
+  const sp = o.sparkle ?? 1;
+  place(new THREE.Mesh(new THREE.SphereGeometry(0.0048 * s * sp, 10, 8), shineMat), eye, 0.006 * s, 0.006 * s, 0.0225 * s);
+  place(new THREE.Mesh(new THREE.SphereGeometry(0.0022 * s * sp, 8, 6), shineMat), eye, -0.006 * s, -0.006 * s, 0.021 * s);
 
   // the hood: the top of a skin-coloured ball, drawn down over the upper part of the eye
   if (o.hood) {
@@ -450,14 +451,14 @@ export function addHerFace(head, L, R, skinMat) {
   const shadow = physMat({ color: '#a8705a', roughness: 0.7 });
   const lipMat = physMat({ color: L.lip ?? '#c7707a', roughness: 0.32, clearcoat: 0.6, clearcoatRoughness: 0.15 });
   const lipLine = physMat({ color: '#8e4652', roughness: 0.5 });
-  const blush = physMat({ color: '#f39aa6', roughness: 0.9, transparent: true, opacity: 0.09, depthWrite: false });
+  const blush = physMat({ color: '#f58ea0', roughness: 0.9, transparent: true, opacity: 0.28, depthWrite: false });
   const lid = physMat({ color: L.lid ?? '#c99582', roughness: 0.7, transparent: true, opacity: 0.35, depthWrite: false });
 
   const blinks = [];
   [-1, 1].forEach((side) => {
     const eye = almondEye(head, side, {
-      x: 0.08, y: -0.008, R, size: 0.98, open: 0.7, tilt: -0.06, sclera, iris, pupil, lidMat: liner, lidRadius: 0.0034,
-      hood: skinMat ?? null, hoodDrop: 0.62, wing: true, lowerMat: lower, lashes: 0,
+      x: 0.08, y: -0.016, R, size: 1.24, open: 0.9, tilt: -0.04, sclera, iris, pupil, lidMat: liner, lidRadius: 0.0032,
+      hood: skinMat ?? null, hoodDrop: 0.92, wing: true, lowerMat: null, lashes: 3, sparkle: 1.5,
     });
     blinks.push({ mesh: eye, base: 1 });
     // a little colour on the lid, above the liner
@@ -465,17 +466,17 @@ export function addHerFace(head, L, R, skinMat) {
     const shade = place(new THREE.Mesh(new THREE.SphereGeometry(0.036, 16, 8, 0, TAU, 0, Math.PI / 2), lid), head, lx, 0.004, frontZ(lx, 0.004, R) - 0.012);
     shade.scale.set(1.25, 0.7, 0.45);
     // bold brows: a straight-ish head that rises to a defined arch two thirds along, then tapers down
-    brow(head, side, [[0.03, 0.062], [0.06, 0.071], [0.098, 0.079], [0.124, 0.077], [0.15, 0.06]], R, browMat, 0.0062, { taper: 0.3, flat: 0.6 });
-    const cx = side * 0.13;
-    const cheek = place(new THREE.Mesh(new THREE.SphereGeometry(0.06, 16, 12), blush), head, cx, -0.07, frontZ(cx, -0.07, R) - 0.006);
-    cheek.scale.set(1.1, 0.5, 0.1);
+    brow(head, side, [[0.034, 0.078], [0.062, 0.086], [0.096, 0.09], [0.124, 0.086], [0.148, 0.074]], R, browMat, 0.0052, { taper: 0.35, flat: 0.6 });
+    const cx = side * 0.125;
+    const cheek = place(new THREE.Mesh(new THREE.SphereGeometry(0.05, 16, 12), blush), head, cx, -0.072, frontZ(cx, -0.072, R) - 0.004);
+    cheek.scale.set(1.0, 0.55, 0.1);
   });
-  nose(head, R, { size: 0.86, top: 0.0, tipY: -0.046, project: 0.5, bridge: 0.5, mat: skinTone, bridgeMat: skinMat, shadow });
+  nose(head, R, { size: 0.68, top: -0.022, tipY: -0.05, project: 0.5, bridge: 0.3, mat: skinTone, bridgeMat: skinMat, shadow });
   if (L.mole) {
     const [mx, my] = L.mole;
     place(new THREE.Mesh(new THREE.SphereGeometry(0.0028, 8, 6), physMat({ color: '#5a3426', roughness: 0.7 })), head, mx, my, frontZ(mx, my, R) - 0.0012);
   }
-  lips(head, R, -0.098, { size: 1.0, width: 1.0, full: 1.15, smile: 0.9, lip: lipMat, line: lipLine, gloss: true });
+  lips(head, R, -0.094, { size: 0.86, width: 0.95, full: 1.15, smile: 1.8, lip: lipMat, line: lipLine, gloss: true });
   return blinks;
 }
 
@@ -574,12 +575,12 @@ export function addHisFace(head, L, R, skinMat) {
   const blinks = [];
   [-1, 1].forEach((side) => {
     const eye = almondEye(head, side, {
-      x: 0.079, y: -0.006, R, size: 1.0, open: 0.76, tilt: 0.02, sclera, iris, pupil, lidMat: lineMat, lidRadius: 0.0042,
-      hood: skinMat, hoodDrop: 0.5, wing: false, lowerMat: null, lashes: 0,
+      x: 0.08, y: -0.01, R, size: 1.12, open: 0.84, tilt: 0.0, sclera, iris, pupil, lidMat: lineMat, lidRadius: 0.004,
+      hood: skinMat, hoodDrop: 0.72, wing: false, lowerMat: null, lashes: 0, sparkle: 1.35,
     });
     blinks.push({ mesh: eye, base: 1 });
     // thick, nearly straight brows, set low and close over the eyes
-    brow(head, side, [[0.024, 0.06], [0.06, 0.068], [0.1, 0.071], [0.14, 0.062]], R, browMat, 0.0088, { taper: 0.45, flat: 0.68 });
+    brow(head, side, [[0.026, 0.07], [0.06, 0.077], [0.1, 0.079], [0.138, 0.07]], R, browMat, 0.0082, { taper: 0.45, flat: 0.66 });
     // ears: larger, standing out a little from the head
     const ear = place(new THREE.Mesh(new THREE.SphereGeometry(0.056, 12, 10), skinMat), head, side * 0.226, -0.012, -0.008);
     ear.scale.set(0.42, 1, 0.78);
@@ -588,8 +589,8 @@ export function addHisFace(head, L, R, skinMat) {
     inner.scale.set(0.3, 0.72, 0.6);
     inner.rotation.y = side * 0.35;
   });
-  nose(head, R, { size: 1.12, top: 0.025, tipY: -0.044, project: 1, bridge: 1, mat: skinShade, bridgeMat: skinMat, shadow });
-  lips(head, R, -0.1, { size: 0.9, width: 1.05, full: 0.85, smile: 0.5, lip: lipMat, line: lipLine, gloss: false });
+  nose(head, R, { size: 1.05, top: 0.008, tipY: -0.046, project: 1, bridge: 1, mat: skinShade, bridgeMat: skinMat, shadow });
+  lips(head, R, -0.1, { size: 0.9, width: 1.05, full: 0.9, smile: 1.5, lip: lipMat, line: lipLine, gloss: false });
 
   // the beard and moustache, painted on a shell just outside the skin
   const beard = L.beard ?? '#211915';
