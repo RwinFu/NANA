@@ -133,6 +133,69 @@ edition.surprise = {
   emojiBase: assetUrl('NAZI/emoji/'),
 };
 
+// Joli and Boomer: Nazanin's two cockatiels, who have died. The first time she walks in through the castle's front
+// door (every visit), the hall goes dark, the two of them come back as spirits, circle her, light up and are alive
+// again, say a few words, and then stay with her for the rest of the visit -- on her shoulders, round the house, on
+// the bike. src/birds.js has the film and the birds; the look is from her description:
+//   Joli   -- grey (a "normal grey" cockatiel): yellow face, orange cheeks, white bars on the wings
+//   Boomer -- white (a lutino): cream-white with a yellow face and crest, orange cheeks, red eyes
+edition.birds = {
+  joli: {
+    name: 'جولی',
+    color: '#c4c6cc', // the colour of her name in the subtitles
+    look: {
+      body: '#8d8e94', belly: '#a3a4a9', wing: '#717278', patch: '#f4f2ec', tail: '#4f5055',
+      face: '#f5d54c', cheek: '#f08b2e', crest: '#d8cd8e', crestTip: '#8d8e94',
+      beak: '#a7a3a0', eye: '#120d0c', feet: '#c9a69f',
+    },
+  },
+  boomer: {
+    name: 'بومر',
+    color: '#ffe48a',
+    look: {
+      body: '#fbf7ea', belly: '#fffdf4', wing: '#f6eed2', patch: '#fff8dc', tail: '#f1e5b4',
+      face: '#f8dc55', cheek: '#f28a2e', crest: '#f6e27a', crestTip: '#f8dc55',
+      beak: '#ead0b0', eye: '#7c1322', feet: '#f0c4b8',
+    },
+  },
+  // words whispered in the dark, before she can see who it is
+  whispers: [
+    { who: 'joli', text: 'نازنین…' },
+    { who: 'boomer', text: 'ما رو یادته؟' },
+  ],
+  title: 'جولی و بومر',
+  subtitle: 'یه بار دیگه، کنار تو',
+  // what they say once they are back (the film's subtitles)
+  lines: [
+    { who: 'joli', text: 'نازنینم! ما برگشتیم… 🥹' },
+    { who: 'boomer', text: 'فکر کردی ولت می‌کنیم؟ عمراً! 😤' },
+    { who: 'joli', text: 'اون بالا همه‌ش حواسمون بهت بود 💛' },
+    { who: 'boomer', text: 'سالگردتون مبارک! از این به بعد همه‌جا باهاتیم 🪶' },
+  ],
+  // afterwards, now and then, in a bubble over whoever is talking
+  chatter: [
+    { who: 'joli', text: 'سرمو بخارون… لطفاً؟ 🥺' },
+    { who: 'boomer', text: 'من خوشگل‌ترم، ولی به جولی نگو 🤫' },
+    { who: 'joli', text: 'یادته رو شونه‌ت خوابم می‌برد؟' },
+    { who: 'boomer', text: 'فیو فیووو 🎶 این آهنگ مخصوص توئه' },
+    { who: 'joli', text: 'دانیال رو تأیید می‌کنیم. فعلاً. 🧐' },
+    { who: 'boomer', text: 'تخمه نداری؟ هیچی؟ 🌻' },
+    { who: 'joli', text: 'ما همیشه پیشتیم، حتی وقتی نمی‌بینیمون 💛' },
+    { who: 'boomer', text: 'کاکلم چطوره؟ مرتبه؟ 💅' },
+    { who: 'joli', text: 'چقدر دلمون برات تنگ شده بود… 🥹' },
+    { who: 'boomer', text: 'هنوزم صبحا زودتر از همه بیدار میشم، فقط بدون 😏' },
+  ],
+  // once each, when it happens
+  moments: {
+    cats: [{ who: 'boomer', text: 'اون دوتا گربه رو از ما دور نگه دار! 😳' }, { who: 'joli', text: 'میشا داره نگامون می‌کنه… 👀' }],
+    room: [{ who: 'joli', text: 'وای چقدر خوشگل افتادی تو این عکسا 😍' }],
+    forgiven: [{ who: 'boomer', text: 'ما از اول می‌دونستیم می‌بخشیشون 😏' }],
+    letter: [{ who: 'joli', text: 'دانیال قشنگ نوشته بود… ولی ما بیشتر دوستت داریم 😏' }],
+    ride: [{ who: 'boomer', text: 'یواش‌تر! پرامون ریخت! 😳' }, { who: 'joli', text: 'ما خودمون بال داریم‌ها، ولی باشه 😅' }],
+  },
+  skip: 'رد کردن',
+};
+
 const frame = (name, color, glow) => ({ name, color, glow });
 const memory = (id, title, caption, chapter, file, metal) => ({
   id, title, caption, chapter, image: memoryImage(file), frame: metal,

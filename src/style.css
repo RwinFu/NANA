@@ -1603,3 +1603,73 @@ dialog.surprise-sheet img.emoji { display: inline-block; width: 1.15em; height: 
 @media (prefers-reduced-motion: reduce) {
   dialog.surprise-sheet[open], .surprise-frame img, .surprise-title, .surprise-ok, .surprise-no, .surprise-kicker, .glitch-scan, .glitch-label, .glitch-alert, .glitch-term p::after { animation: none; }
 }
+
+/* ---------- Joli and Boomer (src/birds.js) ----------------------------------------------------------------------
+   The film: black bars in from top and bottom, the hall going blue-dark round the edges (--bird-dark, 0..1, set
+   every frame), whispers in the middle, a white flash when they come back, their names as a title, and the lines
+   as subtitles on the bottom bar. Afterwards only the two bubbles are used, over whoever is talking. */
+.bird-show { position: fixed; inset: 0; z-index: 32; pointer-events: none; --bird-dark: 0; --bar: clamp(44px, 11vh, 110px); }
+.bird-vignette {
+  position: absolute; inset: 0; opacity: calc(var(--bird-dark) * 0.95);
+  background: radial-gradient(ellipse 70% 62% at 50% 46%, rgba(10, 20, 60, 0) 0%, rgba(10, 22, 70, 0.35) 55%, rgba(3, 6, 22, 0.92) 100%);
+}
+.bird-bar { position: absolute; left: 0; right: 0; height: var(--bar); background: #000; transition: transform 1s cubic-bezier(.2, .7, .2, 1); }
+.bird-bar-top { top: 0; transform: translateY(-101%); }
+.bird-bar-bottom { bottom: 0; transform: translateY(101%); }
+.bird-show.is-film .bird-bar { transform: none; }
+.bird-flash { position: absolute; inset: 0; background: radial-gradient(circle at 50% 40%, #fff 0%, #fff7dc 45%, #ffe7a8 100%); opacity: 0; }
+.bird-flash.is-on { animation: bird-flash 1.3s ease-out forwards; }
+@keyframes bird-flash { 0% { opacity: 0; } 8% { opacity: 1; } 30% { opacity: 0.9; } 100% { opacity: 0; } }
+.bird-whisper {
+  position: absolute; left: 50%; top: 42%; margin: 0; translate: -50% -50%; white-space: nowrap;
+  font: 300 italic clamp(22px, 4.4vw, 44px)/1.4 'Vazirmatn Variable', Vazirmatn, system-ui, sans-serif;
+  color: #cfeaff; letter-spacing: 0.06em; text-shadow: 0 0 18px rgba(110, 190, 255, 0.95), 0 0 42px rgba(70, 140, 255, 0.7);
+  opacity: 0; filter: blur(6px); transition: opacity 0.7s ease, filter 0.7s ease;
+}
+.bird-whisper.is-on { opacity: 0.95; filter: blur(0); animation: bird-drift 1.9s ease-in-out; }
+@keyframes bird-drift { from { letter-spacing: 0.02em; } to { letter-spacing: 0.12em; } }
+.bird-title {
+  position: absolute; left: 0; right: 0; top: calc(var(--bar) + 4vh); text-align: center; opacity: 0;
+  transform: translateY(10px) scale(0.96); transition: opacity 0.9s ease, transform 1.4s cubic-bezier(.2, .7, .2, 1);
+}
+.bird-show.is-title .bird-title { opacity: 1; transform: none; }
+.bird-title h2 {
+  margin: 0; font: 400 clamp(38px, 8vw, 84px)/1.15 'Lalezar', 'Vazirmatn Variable', system-ui, sans-serif;
+  color: #fff6d8; text-shadow: 0 0 22px rgba(255, 215, 120, 0.95), 0 0 60px rgba(255, 180, 80, 0.6), 0 3px 0 rgba(120, 70, 20, 0.5);
+}
+.bird-title p {
+  margin: 0.3em 0 0; font: 500 clamp(16px, 2.6vw, 24px)/1.4 'Vazirmatn Variable', system-ui, sans-serif;
+  color: #fff; letter-spacing: 0.08em; text-shadow: 0 2px 12px rgba(0, 0, 0, 0.7);
+}
+.bird-sub {
+  position: absolute; left: 50%; bottom: calc(var(--bar) * 0.5); translate: -50% 50%; margin: 0; width: min(92vw, 820px);
+  text-align: center; direction: rtl; font: 600 clamp(15px, 2.6vw, 24px)/1.5 'Vazirmatn Variable', system-ui, sans-serif;
+  color: #fff; text-shadow: 0 2px 8px #000; opacity: 0; transition: opacity 0.35s ease;
+}
+.bird-sub.is-on { opacity: 1; animation: bird-sub-in 0.45s ease-out; }
+@keyframes bird-sub-in { from { transform: translateY(8px); } to { transform: none; } }
+.bird-sub b { font-weight: 800; }
+.bird-show .emoji { height: 1.15em; width: auto; vertical-align: -0.2em; margin: 0 0.08em; }
+.bird-skip {
+  position: absolute; left: max(14px, env(safe-area-inset-left)); bottom: calc(var(--bar) + 12px); pointer-events: auto;
+  padding: 8px 16px; border: 1px solid rgba(255, 255, 255, 0.45); border-radius: 999px; background: rgba(0, 0, 0, 0.45);
+  color: #fff; font: 600 14px/1 'Vazirmatn Variable', system-ui, sans-serif; cursor: pointer; opacity: 0;
+  transition: opacity 0.5s ease 1.5s; backdrop-filter: blur(4px);
+}
+.bird-show.is-film .bird-skip { opacity: 0.85; }
+.bird-skip:hover { opacity: 1; }
+.bird-skip[hidden] { display: none; }
+.bird-bubble {
+  position: absolute; translate: -50% calc(-100% - 12px); max-width: min(64vw, 300px); padding: 9px 14px;
+  direction: rtl; text-align: center; font: 600 clamp(13px, 1.9vw, 16px)/1.5 'Vazirmatn Variable', system-ui, sans-serif;
+  color: #3b2a1f; background: #fffdf6; border-radius: 18px; box-shadow: 0 6px 22px rgba(40, 20, 10, 0.3), 0 0 0 2px #ffe08a;
+  opacity: 0; transform: scale(0.6); transform-origin: 50% 110%; transition: opacity 0.25s ease, transform 0.35s cubic-bezier(.3, 1.6, .5, 1);
+}
+.bird-bubble::after {
+  content: ''; position: absolute; left: 50%; bottom: -9px; translate: -50% 0; border: 9px solid transparent; border-bottom: 0;
+  border-top-color: #fffdf6;
+}
+.bird-bubble-0 { box-shadow: 0 6px 22px rgba(40, 20, 10, 0.3), 0 0 0 2px #c4c6cc; }
+.bird-bubble.is-on { opacity: 1; transform: none; }
+.bird-bubble[hidden] { display: none; }
+@media (prefers-reduced-motion: reduce) { .bird-flash.is-on { animation-duration: 0.5s; } }

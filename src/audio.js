@@ -24,6 +24,7 @@ export function createAudio() {
   let ctx = null;
   let engineNodes = null; // the motorbike's engine, while it runs
   let master = null;
+  let duckGain = null;
   let sfx = null;
   let musicOn = true;
   let playing = false;
@@ -46,7 +47,11 @@ export function createAudio() {
     lowpass.type = 'lowpass';
     lowpass.frequency.value = 2400;
     master.connect(lowpass);
-    lowpass.connect(ctx.destination);
+    // the music dips under a film (the birds' return, src/birds.js) and comes back after it
+    duckGain = ctx.createGain();
+    duckGain.gain.value = 1;
+    lowpass.connect(duckGain);
+    duckGain.connect(ctx.destination);
     // Sound effects bypass the music gain so they still play when music is off.
     sfx = ctx.createGain();
     sfx.gain.value = 0.5;
@@ -496,6 +501,151 @@ export function createAudio() {
       osc.start(t);
       osc.stop(t + 0.62);
       [880, 1175, 880, 1175].forEach((f, i) => tone(f, t + 0.55 + i * 0.09, 0.14, 0.09, sfx));
+    },
+    // ---- Joli and Boomer (src/birds.js) ----
+    duck(on) {
+      const context = ensureContext();
+      if (!context || !duckGain) return;
+      const t = context.currentTime;
+      duckGain.gain.cancelScheduledValues(t);
+      duckGain.gain.setValueAtTime(duckGain.gain.value, t);
+      duckGain.gain.linearRampToValueAtTime(on ? 0.22 : 1, t + (on ? 1.2 : 2.5));
+    },
+    // the spirits coming up the hall: a slow choir of detuned sines that swells, a wind under it, and a shimmer
+    // that rises to the moment they come back (`seconds` from now)
+    spirits(seconds = 7) {
+      const context = ensureContext();
+      if (!context) return;
+      if (context.state === 'suspended') context.resume();
+      const t = context.currentTime;
+      const bus = context.createGain();
+      bus.gain.setValueAtTime(0.0001, t);
+      bus.gain.exponentialRampToValueAtTime(0.5, t + 2.2);
+      bus.gain.setValueAtTime(0.5, t + seconds - 0.5);
+      bus.gain.exponentialRampToValueAtTime(0.0001, t + seconds + 0.3);
+      // a soft echo, so it sounds like a big stone hall
+      const delay = context.createDelay(1);
+      delay.delayTime.value = 0.32;
+      const back = context.createGain();
+      back.gain.value = 0.42;
+      bus.connect(sfx);
+      bus.connect(delay); delay.connect(back); back.connect(delay); back.connect(sfx);
+      // A minor, then up to the major chord just before the flash
+      const chords = [[220, 261.63, 329.63, 440], [220, 277.18, 329.63, 554.37]];
+      chords.forEach((chord, c) => {
+        const from = t + (c ? seconds - 1.6 : 0);
+        const to = c ? t + seconds + 0.3 : t + seconds - 1.2;
+        chord.forEach((f) => [-4, 4].forEach((cents) => {
+          const osc = context.createOscillator();
+          const g = context.createGain();
+          osc.type = 'sine';
+          osc.frequency.value = f;
+          osc.detune.value = cents;
+          g.gain.setValueAtTime(0.0001, from);
+          g.gain.exponentialRampToValueAtTime(0.045, from + (c ? 0.6 : 1.8));
+          g.gain.setValueAtTime(0.045, to - 0.4);
+          g.gain.exponentialRampToValueAtTime(0.0001, to);
+          osc.connect(g); g.connect(bus);
+          osc.start(from); osc.stop(to + 0.05);
+        }));
+      });
+      // wind
+      const src = context.createBufferSource();
+      src.buffer = noiseBuffer();
+      src.loop = true;
+      const band = context.createBiquadFilter();
+      band.type = 'bandpass';
+      band.Q.value = 0.8;
+      band.frequency.setValueAtTime(400, t);
+      band.frequency.exponentialRampToValueAtTime(1800, t + seconds);
+      const wind = context.createGain();
+      wind.gain.setValueAtTime(0.0001, t);
+      wind.gain.exponentialRampToValueAtTime(0.16, t + 2.5);
+      wind.gain.exponentialRampToValueAtTime(0.0001, t + seconds + 0.2);
+      src.connect(band); band.connect(wind); wind.connect(bus);
+      src.start(t); src.stop(t + seconds + 0.3);
+      // a shimmer climbing to the flash
+      for (let w = 1.2; w < seconds - 0.1; w += 0.16) {
+        const k = w / seconds;
+        tone(1320 + 1400 * k + Math.random() * 300, t + w, 0.5, 0.012 + 0.03 * k, bus);
+      }
+    },
+    // a whisper in the dark: breath, and a faint high note gliding down
+    whisper(i = 0) {
+      const context = ensureContext();
+      if (!context) return;
+      if (context.state === 'suspended') context.resume();
+      const t = context.currentTime;
+      noiseBurst(t, 1.1, i ? 2600 : 2100, 0.12, 3);
+      noiseBurst(t + 0.25, 0.9, i ? 3400 : 2900, 0.07, 4);
+      const osc = context.createOscillator();
+      const g = context.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(i ? 1760 : 1568, t);
+      osc.frequency.exponentialRampToValueAtTime(i ? 1320 : 1175, t + 1.3);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(0.03, t + 0.3);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 1.4);
+      osc.connect(g); g.connect(sfx);
+      osc.start(t); osc.stop(t + 1.45);
+    },
+    // they are back: a deep swell, a bright rising arpeggio and a sparkle
+    revive() {
+      const context = ensureContext();
+      if (!context) return;
+      if (context.state === 'suspended') context.resume();
+      const t = context.currentTime;
+      const boom = context.createOscillator();
+      const bg = context.createGain();
+      boom.type = 'sine';
+      boom.frequency.setValueAtTime(110, t);
+      boom.frequency.exponentialRampToValueAtTime(55, t + 1.4);
+      bg.gain.setValueAtTime(0.0001, t);
+      bg.gain.exponentialRampToValueAtTime(0.32, t + 0.04);
+      bg.gain.exponentialRampToValueAtTime(0.0001, t + 1.6);
+      boom.connect(bg); bg.connect(sfx);
+      boom.start(t); boom.stop(t + 1.65);
+      noiseBurst(t, 0.6, 5000, 0.18, 0.6);
+      [554.37, 659.25, 880, 1108.73, 1318.51, 1760].forEach((f, i) => {
+        tone(f, t + 0.05 + i * 0.07, 1.8, 0.12, sfx);
+        tone(f * 2, t + 0.08 + i * 0.07, 0.9, 0.03, sfx);
+      });
+      for (let i = 0; i < 14; i += 1) tone(2400 + Math.random() * 2600, t + 0.4 + Math.random() * 1.4, 0.25, 0.025, sfx);
+    },
+    // a cockatiel's whistle: a few quick rising-and-falling syllables with a flutter in them. Joli (0) a little lower
+    // than Boomer (1).
+    chirp(who = 0, syllables = 2) {
+      const context = ensureContext();
+      if (!context) return;
+      if (context.state === 'suspended') context.resume();
+      const t = context.currentTime;
+      const base = who ? 2350 : 1950;
+      let w = 0;
+      for (let k = 0; k < syllables; k += 1) {
+        const len = 0.12 + Math.random() * 0.12;
+        const osc = context.createOscillator();
+        const g = context.createGain();
+        const lfo = context.createOscillator();
+        const depth = context.createGain();
+        osc.type = 'sine';
+        const lo = base * (0.85 + Math.random() * 0.2);
+        const hi = lo * (1.3 + Math.random() * 0.3);
+        // the classic wolf-whistle shape for the last one, a quick up-down otherwise
+        osc.frequency.setValueAtTime(lo, t + w);
+        osc.frequency.exponentialRampToValueAtTime(hi, t + w + len * 0.45);
+        osc.frequency.exponentialRampToValueAtTime(k === syllables - 1 ? lo * 0.8 : lo * 1.05, t + w + len);
+        lfo.frequency.value = 28 + Math.random() * 10;
+        depth.gain.value = 90;
+        lfo.connect(depth); depth.connect(osc.frequency);
+        g.gain.setValueAtTime(0.0001, t + w);
+        g.gain.exponentialRampToValueAtTime(0.07, t + w + 0.02);
+        g.gain.setValueAtTime(0.07, t + w + len * 0.7);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + w + len);
+        osc.connect(g); g.connect(sfx);
+        osc.start(t + w); osc.stop(t + w + len + 0.02);
+        lfo.start(t + w); lfo.stop(t + w + len + 0.02);
+        w += len + 0.04 + Math.random() * 0.06;
+      }
     },
     fanfare() {
       const context = ensureContext();
