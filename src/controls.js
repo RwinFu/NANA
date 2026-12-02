@@ -16,6 +16,12 @@ const WALK_SPEED = 3.6;
 const RUN_SPEED = 6.0;
 // Orbit sensitivity: a finger drags the camera faster than a mouse, so touch gets its own rates
 const MOUSE_YAW = 0.0056;
+// With the mouse captured (pointer lock: click the scene once, Esc to let go) the camera turns as the mouse moves,
+// no button held -- radians per pixel of movement. The view eases after it (LOOK_EASE per second), so a
+// flick of the wrist is a smooth turn and never a jump.
+const LOCK_YAW = 0.0024;
+const LOCK_PITCH = 0.0019;
+const LOOK_EASE = 16;
 const MOUSE_PITCH = 0.0037;
 const TOUCH_YAW = 0.0085;
 const TOUCH_PITCH = 0.0048;
@@ -51,9 +57,22 @@ function inParkedBike(x, y, z, margin) {
   return Math.abs(along + 0.03) < 1.0 + margin && Math.abs(across) < 0.32 + margin;
 }
 
-// Where the bike may not go although the walk may: through the castle's front door. The hall is for walking.
+// The motorbike track (src/moto-track.js), in an edition that has one: { walkable(x, z), solid(x, y, z, margin),
+// rideable(x, z), offroad(x, z) }. Its field is open ground like the garden, its fence and fittings are solid, and
+// the bike is only ever ridden inside it.
+let track = null;
+export function setTrack(t) {
+  track = t;
+}
+
+// Where the bike may not go although the walk may: anywhere off the track, or (with no track) through the
+// castle's front door. The hall is for walking.
 export function bikeBlocked(x, z) {
+  if (track) return !track.rideable(x, z);
   return Math.abs(x) < LAYOUT.doorHalfWidth + 0.6 && z < 1.3;
+}
+export function bikeOffroad(x, z) {
+  return !!track && track.offroad(x, z);
 }
 
 // Solid geometry, shared by the player and the camera.
@@ -61,6 +80,7 @@ export function bikeBlocked(x, z) {
 export function isSolid(x, y, z, margin = PLAYER_RADIUS) {
   if (isCastleSolid(x, y, z, margin)) return true;
   if (inParkedBike(x, y, z, margin)) return true;
+  if (track && track.solid(x, y, z, margin)) return true;
   const hall = LAYOUT.hallHalfWidth;
   const len = LAYOUT.hallLength;
   // House facade with a door opening at x in [-1.5, 1.5]
@@ -113,9 +133,12 @@ export function isSolid(x, y, z, margin = PLAYER_RADIUS) {
   if (inBox && y >= R.height - margin && y < R.height + 0.3) return true;
   // The lane to town and the square in front of its gate are outside the garden's own limits
   const onLane = inLane(x, z, margin) || inPlaza(x, z, margin);
+  // the motorbike track's field and the grass between it and the garden: open ground, but not the lane (whose
+  // walls and houses below are the lane's own)
+  const onTrackGround = !!track && track.walkable(x, z);
   // Garden limits
-  if (!onLane && Math.abs(x) > LAYOUT.gardenHalfWidth) return true;
-  if (!onLane && z > LAYOUT.gardenDepth) return true;
+  if (!onLane && !onTrackGround && Math.abs(x) > LAYOUT.gardenHalfWidth) return true;
+  if (!onLane && !onTrackGround && z > LAYOUT.gardenDepth) return true;
   // Past the castle, only the lane and the square are open ground: the castle's own service yards
   // behind the facade are not. This has to stay *under* the roof (the wall's own top is 7 m, the
   // vault's crown 10.3 m): when it reached up to 12 m, the camera could not rise above the castle
@@ -124,7 +147,7 @@ export function isSolid(x, y, z, margin = PLAYER_RADIUS) {
   // It also has to leave the hall alone: the zone starts at z = -1, a step past the doorway, so an
   // exception for the hall is what keeps the front door usable. See src/walk-rules.js.
   const throughFrontDoor = Math.abs(x) < hall + 0.2 && z > -len - margin;
-  if (behindCastleBlocked({ z, y, onLane, inHall: throughFrontDoor, inRoom: inBox })) return true;
+  if (behindCastleBlocked({ z, y, onLane: onLane || onTrackGround, inHall: throughFrontDoor, inRoom: inBox })) return true;
   // A couple of metres either side of the lane are a soft shoulder, nothing more
   if (onLane && y < 2) {
     // ... and the houses that frame it are solid
@@ -149,13 +172,16 @@ export function isSolid(x, y, z, margin = PLAYER_RADIUS) {
   return false;
 }
 
-export function createControls({ camera, canvas, player, playerModel, isBlocked, onTapFrame }) {
+export function createControls({ camera, canvas, player, playerModel, isBlocked, onTapFrame, mouseLook = false, onLockedClick, onLookLock }) {
   const keys = new Set();
   const joystick = { x: 0, y: 0, active: false };
   const pos = LAYOUT.spawn.clone();
   let heading = Math.PI; // facing the house
   let yaw = 0; // camera orbit angle around the player
   let pitch = 0.42;
+  // where the mouse, the finger and the follow camera want the view; yaw and pitch ease after these
+  let yawT = yaw;
+  let pitchT = pitch;
   let distance = baseDistance();
   let targetDistance = distance;
   let camDist = distance; // the distance the camera is really at, after walls
@@ -218,8 +244,52 @@ export function createControls({ camera, canvas, player, playerModel, isBlocked,
   window.addEventListener('blur', onBlur);
 
   // Canvas: drag to orbit, wheel / pinch to zoom, tap a frame to open it
+  // ---- mouse look: the pointer captured, the view turned by moving the mouse, no button held --------------
+  const hasDocument = typeof document !== 'undefined';
+  // only where the edition asks for it (edition.mouseLook), and only with a real mouse: touch keeps its drag
+  const finePointer = mouseLook && typeof window !== 'undefined' && !!window.matchMedia?.('(pointer: fine)').matches;
+  const locked = () => hasDocument && document.pointerLockElement === canvas;
+  function lockLook() {
+    if (!finePointer || !hasDocument || locked() || isBlocked() || !canvas.requestPointerLock) return;
+    try {
+      const r = canvas.requestPointerLock();
+      if (r && typeof r.catch === 'function') r.catch(() => {});
+    } catch { /* not allowed right now (no user gesture): the next click on the scene asks again */ }
+  }
+  function onMouseLook(event) {
+    if (!locked()) return;
+    // some browsers report one huge jump when the capture starts; a real hand never moves 300 px in a frame
+    const mx = THREE.MathUtils.clamp(event.movementX || 0, -300, 300);
+    const my = THREE.MathUtils.clamp(event.movementY || 0, -300, 300);
+    yawT -= mx * LOCK_YAW;
+    pitchT = THREE.MathUtils.clamp(pitchT + my * LOCK_PITCH, 0.12, 1.2);
+    lastDragAt = performance.now();
+  }
+  function onLockChange() {
+    onLookLock?.(locked());
+  }
+  if (hasDocument) {
+    document.addEventListener('mousemove', onMouseLook);
+    document.addEventListener('pointerlockchange', onLockChange);
+  }
+
   function onPointerDown(event) {
     if (event.button !== undefined && event.button !== 0 && event.pointerType === 'mouse') return;
+    if ((event.pointerType || 'mouse') === 'mouse' && finePointer) {
+      // captured: a click is "do it" (the prompt's action, or the frame in the middle of the view)
+      if (locked()) { onLockedClick?.(); return; }
+      // not captured yet: a click on a frame still opens it; any other click captures the mouse
+      if (!isBlocked()) {
+        const rect = canvas.getBoundingClientRect();
+        const ndc = new THREE.Vector2(
+          ((event.clientX - rect.left) / rect.width) * 2 - 1,
+          -((event.clientY - rect.top) / rect.height) * 2 + 1
+        );
+        if (onTapFrame && onTapFrame(ndc)) return;
+        lockLook();
+        return;
+      }
+    }
     canvas.setPointerCapture?.(event.pointerId);
     dragKind = event.pointerType || 'mouse';
     spin = { yaw: 0, pitch: 0 };
@@ -250,8 +320,8 @@ export function createControls({ camera, canvas, player, playerModel, isBlocked,
       const touch = dragKind === 'touch' || dragKind === 'pen';
       const dYaw = -dx * (touch ? TOUCH_YAW : MOUSE_YAW);
       const dPitch = dy * (touch ? TOUCH_PITCH : MOUSE_PITCH);
-      yaw += dYaw;
-      pitch = THREE.MathUtils.clamp(pitch + dPitch, 0.12, 1.2);
+      yawT += dYaw;
+      pitchT = THREE.MathUtils.clamp(pitchT + dPitch, 0.12, 1.2);
       lastDragAt = performance.now();
       spin = touch ? { yaw: dYaw, pitch: dPitch } : { yaw: 0, pitch: 0 };
     }
@@ -346,15 +416,16 @@ export function createControls({ camera, canvas, player, playerModel, isBlocked,
   // handlebar works). The ride integrates the bike; the couple's position and facing are copied from it.
   function updateRide(dt, ix, iy) {
     const st = ride.state;
-    ride.step(dt, { throttle: Math.max(0, iy), brake: Math.max(0, -iy), steer: ix }, (x, z) => isSolid(x, 0, z, 0.12) || bikeBlocked(x, z));
+    const offroad = bikeOffroad(st.x, st.z);
+    ride.step(dt, { throttle: Math.max(0, iy), brake: Math.max(0, -iy), steer: ix, offroad }, (x, z) => isSolid(x, 0, z, 0.12) || bikeBlocked(x, z));
     pos.set(st.x, 0, st.z);
     heading = st.heading;
     moving = false;
     // the camera comes round behind the bike once it is moving, unless the player has just turned it themselves
-    if (Math.abs(st.speed) > 0.8 && performance.now() - lastDragAt > 1500 && !dragging) {
+    if (Math.abs(st.speed) > 0.8 && performance.now() - lastDragAt > 1200 && !dragging) {
       const behind = st.heading + Math.PI;
-      yaw = lerpAngle(yaw, behind, Math.min(1, dt * (1.2 + Math.abs(st.speed) * 0.12)));
-      pitch += (0.3 - pitch) * Math.min(1, dt * 1.5);
+      yawT = lerpAngle(yawT, behind, Math.min(1, dt * (1.4 + Math.abs(st.speed) * 0.14)));
+      pitchT += (0.3 - pitchT) * Math.min(1, dt * 1.5);
     }
   }
 
@@ -367,6 +438,7 @@ export function createControls({ camera, canvas, player, playerModel, isBlocked,
       else if (playerModel) playerModel.rotation.y = heading;
       distance += (targetDistance - distance) * Math.min(1, dt * 8);
       lookAt.lerp(new THREE.Vector3(pos.x, 1.45, pos.z), Math.min(1, dt * 10));
+      easeLook(dt);
       placeCamera(dt);
       return;
     }
@@ -407,8 +479,8 @@ export function createControls({ camera, canvas, player, playerModel, isBlocked,
     // Touch flick momentum eases out; a new drag cancels it
     if (!dragging && (spin.yaw || spin.pitch)) {
       const k = dt * 60;
-      yaw += spin.yaw * k;
-      pitch = THREE.MathUtils.clamp(pitch + spin.pitch * k, 0.12, 1.2);
+      yawT += spin.yaw * k;
+      pitchT = THREE.MathUtils.clamp(pitchT + spin.pitch * k, 0.12, 1.2);
       const decay = Math.exp(-dt * 5);
       spin.yaw *= decay;
       spin.pitch *= decay;
@@ -419,10 +491,19 @@ export function createControls({ camera, canvas, player, playerModel, isBlocked,
     // Camera follows smoothly and never passes through walls
     distance += (targetDistance - distance) * Math.min(1, dt * 8);
     lookAt.lerp(new THREE.Vector3(pos.x, 1.5 + jumpY * 0.35, pos.z), Math.min(1, dt * 10));
+    easeLook(dt);
     placeCamera(dt);
   }
 
   const MIN_CAM_DISTANCE = 1.0;
+  // The view eases after where it is wanted. A dialog opening lets the mouse go, so it can be used there.
+  function easeLook(dt) {
+    if (locked() && isBlocked()) document.exitPointerLock?.();
+    const k = 1 - Math.exp(-dt * LOOK_EASE);
+    yaw = lerpAngle(yaw, yawT, k);
+    pitch += (pitchT - pitch) * k;
+  }
+
   function placeCamera(dt = 0) {
     const cosP = Math.cos(pitch);
     const dirX = cosP * Math.sin(yaw);
@@ -460,7 +541,8 @@ export function createControls({ camera, canvas, player, playerModel, isBlocked,
   function reset() {
     pos.copy(LAYOUT.spawn);
     heading = Math.PI;
-    yaw = 0;
+    yaw = yawT = 0;
+    pitchT = pitch;
     lookAt.set(pos.x, 1.5, pos.z);
     targetDistance = distance = baseDistance();
     spin = { yaw: 0, pitch: 0 };
@@ -484,6 +566,10 @@ export function createControls({ camera, canvas, player, playerModel, isBlocked,
   }
 
   function dispose() {
+    if (hasDocument) {
+      document.removeEventListener('mousemove', onMouseLook);
+      document.removeEventListener('pointerlockchange', onLockChange);
+    }
     window.removeEventListener('keydown', onKeyDown);
     window.removeEventListener('keyup', onKeyUp);
     window.removeEventListener('blur', onBlur);
@@ -523,6 +609,13 @@ export function createControls({ camera, canvas, player, playerModel, isBlocked,
     },
     get riding() {
       return !!ride;
+    },
+    lockLook,
+    get lookLocked() {
+      return locked();
+    },
+    get canLockLook() {
+      return finePointer;
     },
     set onHorn(fn) {
       onHorn = fn;

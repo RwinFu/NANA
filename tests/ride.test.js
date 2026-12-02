@@ -6,6 +6,8 @@ import * as THREE from 'three';
 import { createRide, steerLimit, rpmAt, engineTorque, BENELLI_180S } from '../src/ride.js';
 import { createMotorbike } from '../src/motorbike.js';
 import { edition } from '../src/nazi-content.js';
+import { TRACK, trackSamples, trackInfo, rideable, trackWalkable, trackSolid, tyreStacks, createLapTimer } from '../src/moto-track.js';
+import { isSolid, setTrack, bikeBlocked } from '../src/controls.js';
 
 const read = (path) => readFileSync(fileURLToPath(new URL(`../${path}`, import.meta.url)), 'utf8');
 const DT = 1 / 60;
@@ -114,10 +116,10 @@ test('the model is built at 1:1 scale: length, width and height of the real bike
   assert.equal(bike.grips.length, 2);
 });
 
-test('NAZI: the bike is parked in the garden, and riding is wired in the game for two only', () => {
+test('NAZI: the bike stands in its track\'s pit, and riding is wired in the game for two only', () => {
   assert.equal(edition.motorbike.model, 'Benelli 180S');
-  const { x, z } = edition.motorbike.park;
-  assert.ok(Math.abs(x) < 20 && z > 3 && z < 24, 'in the garden');
+  assert.equal(edition.motorbike.track, true);
+  assert.ok(rideable(TRACK.pit.x, TRACK.pit.z), 'the pit is inside the fence');
   const main = read('src/main.js');
   assert.match(main, /if \(edition\.motorbike && !house\.person\)/);
   assert.match(main, /type: 'bike'/);
@@ -136,4 +138,109 @@ test('NAZI: the bike is parked in the garden, and riding is wired in the game fo
 test('NAZI: she is closer to his height than the storybook princess', () => {
   assert.equal(edition.likeness.her.scale, 0.8);
   assert.match(read('src/characters.js'), /const PRINCESS_SCALE = HER_LIKE\?\.scale \?\? 0\.68;/);
+});
+
+test('the track: a closed 7 m loop of about 145 m, every corner wide enough to ride, never crossing itself', () => {
+  const { samples, length } = trackSamples();
+  assert.ok(length > 130 && length < 160, `lap ${length}`);
+  const minR = Math.min(...samples.map((p) => 1 / Math.max(1e-9, Math.abs(p.k))));
+  assert.ok(minR > 5.5, `tightest corner ${minR}`);
+  // two stretches of track a long way apart along it never come within a track's width plus kerbs of each other
+  const n = samples.length;
+  for (let i = 0; i < n; i += 6) for (let j = i + 6; j < n; j += 6) {
+    const sep = (Math.min(j - i, n - (j - i)) / n) * length;
+    if (sep < 30) continue;
+    assert.ok(Math.hypot(samples[i].x - samples[j].x, samples[i].z - samples[j].z) > TRACK.width + 2 * TRACK.kerb + 1);
+  }
+  // all of it inside the fence
+  const Z = TRACK.zone;
+  for (const p of samples) {
+    for (const side of [-1, 1]) {
+      const x = p.x + p.nx * side * (TRACK.width / 2 + TRACK.kerb);
+      const z = p.z + p.nz * side * (TRACK.width / 2 + TRACK.kerb);
+      assert.ok(x > Z.x0 + 1 && x < Z.x1 - 1 && z > Z.z0 + 1 && z < Z.z1 - 1);
+    }
+  }
+  // the start line is on the main straight, and the loop runs down it toward the castle (-z)
+  assert.ok(Math.abs(samples[0].z - TRACK.startZ) < 0.5 && samples[0].tz < -0.9);
+  // nothing solid stands on the asphalt
+  for (const t of tyreStacks()) assert.ok(Math.abs(trackInfo(t.x, t.z).off) > TRACK.width / 2 + TRACK.kerb);
+});
+
+test('the track is east of the garden, the couple walk in through its gate, and the bike never leaves the fence', () => {
+  assert.ok(TRACK.zone.x0 > 22, 'outside the garden, on their right');
+  setTrack({ walkable: trackWalkable, solid: trackSolid, rideable, offroad: (x, z) => !trackInfo(x, z).onTrack });
+  try {
+    const gz = (TRACK.gate.z0 + TRACK.gate.z1) / 2;
+    // the walk from the garden to the gate and through it is open
+    for (let x = 18; x <= 32; x += 0.25) assert.equal(isSolid(x, 0, gz), false, `walk blocked at x=${x}`);
+    // the fence beside the gate is not
+    assert.equal(isSolid(TRACK.zone.x0, 0, TRACK.gate.z0 - 1.5), true);
+    assert.equal(isSolid(TRACK.zone.x1, 0, 20), true);
+    // past the fence is still off limits
+    assert.equal(isSolid(TRACK.zone.x1 + 3, 0, 20), true);
+    // the bike: inside the fence yes, the garden or the gate no
+    assert.equal(bikeBlocked(50, 20), false);
+    assert.equal(bikeBlocked(10, 18), true);
+    assert.equal(bikeBlocked(TRACK.zone.x0 - 0.2, gz), true);
+  } finally {
+    setTrack(null);
+  }
+});
+
+test('riding on grass bogs the bike down; the asphalt does not', () => {
+  const road = createRide({ x: 0, z: 0, heading: 0 });
+  const grass = createRide({ x: 0, z: 0, heading: 0 });
+  run(road, 8, { throttle: 1 });
+  run(grass, 8, { throttle: 1, offroad: true });
+  assert.ok(road.kmh > 60);
+  assert.ok(grass.kmh < 40 && grass.kmh > 15, `on grass ${grass.kmh}`);
+});
+
+test('the corner assist: holding full lock at speed slows the bike to a pace it can turn at', () => {
+  const r = createRide({ x: 0, z: 0, heading: 0 });
+  while (r.kmh < 60) r.step(DT, { throttle: 1 });
+  run(r, 2.5, { throttle: 1, steer: 1 });
+  assert.ok(r.kmh < 40, `still ${r.kmh} km/h`);
+  const off = createRide({ x: 0, z: 0, heading: 0 });
+  while (off.kmh < 60) off.step(DT, { throttle: 1 });
+  run(off, 2.5, { throttle: 1, steer: 1, assist: false });
+  assert.ok(off.kmh > r.kmh + 15);
+});
+
+test('a glancing blow slides the bike along a wall instead of stopping it dead', () => {
+  const r = createRide({ x: 0, z: 0, heading: 0.5 });
+  const wall = (x) => x > 3;
+  run(r, 5, { throttle: 0.6 }, wall);
+  assert.ok(r.state.x <= 3);
+  assert.ok(r.state.z > 10, `slid to z=${r.state.z}`);
+});
+
+test('laps: the timer starts over the line and counts a lap only after the whole way round', () => {
+  const { samples } = trackSamples();
+  const t = createLapTimer();
+  const events = [];
+  const path = [...samples.slice(650), ...samples, ...samples, ...samples.slice(0, 10)];
+  for (const p of path) { const e = t.update(p.x, p.z, 0.05); if (Object.keys(e).length) events.push(e); }
+  assert.equal(events[0].start, true);
+  assert.equal(events[1].lap, 1);
+  assert.equal(events[1].record, true);
+  assert.equal(events[2].lap, 2);
+  // cutting back over the line does not count
+  const cut = createLapTimer();
+  const ev2 = [];
+  for (const p of [...samples.slice(700), ...samples.slice(0, 40), ...samples.slice(0, 40).reverse(), ...samples.slice(700).reverse(), ...samples.slice(700), ...samples.slice(0, 20)]) {
+    const e = cut.update(p.x, p.z, 0.05);
+    if (e.lap) ev2.push(e);
+  }
+  assert.equal(ev2.length, 0);
+});
+
+test('NAZI: the mouse turns the view without a button held (pointer lock), and a click then acts', () => {
+  assert.equal(edition.mouseLook, true);
+  const controls = read('src/controls.js');
+  assert.match(controls, /requestPointerLock/);
+  assert.match(controls, /movementX/);
+  assert.match(controls, /LOOK_EASE/);
+  assert.match(read('src/main.js'), /mouseLook: !!edition\.mouseLook/);
 });

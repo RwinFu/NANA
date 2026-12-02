@@ -41,7 +41,10 @@ export const BENELLI_180S = {
   gears: [2.92, 1.94, 1.47, 1.21, 1.08, 1.0],
   topSpeedKmh: 110,
   maxSteer: 0.6, // the steering lock, about 34 degrees
-  maxLean: (38 * Math.PI) / 180, // the tyres would allow a little more; two people on a small bike, less
+  maxLean: (38 * Math.PI) / 180, // the lean that is drawn; two people on a small bike, a little short of the tyres' limit
+  // the lean the steering is allowed to ask for. A real rider has more grip than they ever use -- this is the
+  // tyres' own limit, so the bike turns as tight as a real one could, not as tight as a cautious one would.
+  gripLean: (48 * Math.PI) / 180,
 };
 
 const G = 9.81;
@@ -51,7 +54,7 @@ const ROLL = 0.015; // rolling resistance coefficient
 const DRIVELINE = 0.9; // efficiency from crank to rear wheel
 const BRAKE_DECEL = 7.0; // both brakes, hard: about 0.7 g
 const ENGINE_BRAKE = 0.6; // m/s^2 off the throttle
-const PADDLE_SPEED = 0.9; // pushing it backwards with his feet, m/s
+const PADDLE_SPEED = 1.4; // pushing it backwards with his feet, m/s
 const SHIFT_UP_RPM = 9300;
 const SHIFT_DOWN_RPM = 4200;
 const CLUTCH_RPM = 3200; // below this the clutch slips, so first gear pulls away from a standstill
@@ -82,12 +85,13 @@ export function steerLimit(speed, spec = BENELLI_180S) {
   const v2 = speed * speed;
   if (v2 < 1e-6) return spec.maxSteer;
   // lateral acceleration v^2 * tan(steer) / L must stay under g * tan(maxLean), with a little margin
-  return Math.min(spec.maxSteer, Math.atan((0.9 * G * Math.tan(spec.maxLean) * spec.wheelbase) / v2));
+  return Math.min(spec.maxSteer, Math.atan((G * Math.tan(spec.gripLean ?? spec.maxLean) * spec.wheelbase) / v2));
 }
 
 /**
  * A ride. `start` is { x, z, heading } (heading as in the walk controls: forward is (sin h, cos h)).
- * step(dt, input, blocked) advances it; input is { throttle 0..1, brake 0..1, steer -1..1 (positive = right) };
+ * step(dt, input, blocked) advances it; input is { throttle 0..1, brake 0..1, steer -1..1 (positive = right),
+ * offroad (on grass: it bogs down), assist (default on: rolls off into a corner the bike is going too fast for) };
  * blocked(x, z) says whether a point on the ground is solid. Returns events: { bump } when it hits something.
  */
 export function createRide(start, spec = BENELLI_180S) {
@@ -145,6 +149,15 @@ export function createRide(start, spec = BENELLI_180S) {
       // traction: the rear tyre will not put down more than about 0.8 g
       a = Math.min(a, 0.8 * G);
       if (brake > 0 && v > 0.01) a -= BRAKE_DECEL * brake;
+      // grass: the tyres sink and spin; past a jogging pace it holds the bike back hard
+      if (input.offroad && v > 4) a -= (v - 4) * 0.45;
+      // the corner assist, the way a rider rolls off and trails the brake into a bend: holding the bars over at
+      // a speed too high for a tight line eases the bike down to one it can turn at (about 30 km/h at full lock)
+      if (input.assist !== false) {
+        const hard = Math.abs(steerIn);
+        const vTurn = 8.5 + (1 - hard) * 14;
+        if (hard > 0.35 && v > vTurn) a -= (v - vTurn) * 1.6 * hard;
+      }
       v += a * dt;
       if (v < 0 && brake > 0) v = 0;
       if (v < 0 && throttle === 0) v = 0;
@@ -157,7 +170,7 @@ export function createRide(start, spec = BENELLI_180S) {
     // standing still and holding the brake: after a moment he paddles it backwards
     if (Math.abs(v) < 0.05 && brake > 0 && throttle === 0) stillBrakeT += dt;
     else if (brake === 0) stillBrakeT = 0;
-    if (stillBrakeT > 0.35 && v <= 0.05) {
+    if (stillBrakeT > 0.25 && v <= 0.05) {
       v += (-PADDLE_SPEED * brake - v) * Math.min(1, dt * 3);
       state.gear = 1;
       state.rpm += (spec.idleRpm - state.rpm) * Math.min(1, dt * 6);
@@ -169,12 +182,12 @@ export function createRide(start, spec = BENELLI_180S) {
     // --- steering and lean ------------------------------------------------------------------------------
     const limit = steerLimit(v, spec);
     const want = steerIn * limit;
-    const rate = 2.2; // radians per second at the bars
-    state.steer += Math.max(-rate * dt, Math.min(rate * dt, want - state.steer));
+    // the bars ease toward where they are pushed: quickly, but never in a jerk
+    state.steer += (want - state.steer) * Math.min(1, dt * 9);
     state.steer = Math.max(-limit, Math.min(limit, state.steer));
     const tanD = Math.tan(state.steer);
     const leanWant = Math.max(-spec.maxLean, Math.min(spec.maxLean, Math.atan((v * v * tanD) / (spec.wheelbase * G))));
-    state.lean += (leanWant - state.lean) * Math.min(1, dt * 5);
+    state.lean += (leanWant - state.lean) * Math.min(1, dt * 6);
 
     // --- motion: kinematic bicycle about the origin -------------------------------------------------
     const beta = Math.atan((lr * tanD) / spec.wheelbase); // slip of the origin's path
@@ -183,8 +196,21 @@ export function createRide(start, spec = BENELLI_180S) {
     const dirH = heading - beta;
     const nx = state.x + Math.sin(dirH) * v * dt;
     const nz = state.z + Math.cos(dirH) * v * dt;
-    const hit = contactPoints(nx, nz, heading).some(([px, pz]) => blocked(px, pz));
-    if (hit) {
+    const clear = (x, z, h) => !contactPoints(x, z, h).some(([px, pz]) => blocked(px, pz));
+    const hit = !clear(nx, nz, heading);
+    // glancing off a wall: slide along it, the way the walk does, scrubbing some speed
+    // (only at a glancing angle: head-on, there is nothing to slide along)
+    const slideX = hit && Math.abs(Math.sin(dirH)) > 0.3 && clear(nx, state.z, heading);
+    const slideZ = hit && !slideX && Math.abs(Math.cos(dirH)) > 0.3 && clear(state.x, nz, heading);
+    if (slideX || slideZ) {
+      const along = slideX ? Math.abs(Math.sin(dirH)) : Math.abs(Math.cos(dirH));
+      if (Math.abs(v) * (1 - along) > 3) events.bump = Math.abs(v) * (1 - along);
+      if (slideX) state.x = nx;
+      else state.z = nz;
+      state.heading = heading;
+      v *= 1 - (1 - along) * Math.min(1, dt * 6); // scraping along it costs speed, the more head-on the more
+      state.odometer += Math.abs(v * dt);
+    } else if (hit) {
       // stopped by whatever it ran into, with a small bounce back
       if (Math.abs(v) > 1.5) events.bump = Math.abs(v);
       v = -v * 0.15;

@@ -13,7 +13,8 @@ import { createFrameCost } from './frame-cost.js';
 import { buildWorld, LAYOUT } from './world.js';
 import { createCouple } from './characters.js';
 import { createEnvelope } from './envelope.js';
-import { createControls, isSolid, setParkedBike } from './controls.js';
+import { createControls, isSolid, setParkedBike, setTrack } from './controls.js';
+import { TRACK, buildMotoTrack, trackWalkable, trackSolid, rideable, trackInfo, createLapTimer } from './moto-track.js';
 import { createMotorbike } from './motorbike.js';
 import { createRide } from './ride.js';
 import { createBikeHud } from './bike-hud.js';
@@ -239,6 +240,9 @@ let motorbike = null; // the model (src/motorbike.js)
 let ride = null; // its motion (src/ride.js): parked or ridden, it is always where the ride says
 let bikeHud = null;
 let riding = false;
+let motoTrack = null; // the track it is ridden on (src/moto-track.js)
+let lapTimer = null;
+let lookHintShown = 0;
 let envelope = null;
 let controls = null;
 // Her bouquet, and how many roses she has bought. These belong up here with the other scene refs:
@@ -408,7 +412,16 @@ if (renderer) {
   // guest walks in alone, and the bike is for two). Built before the environment map is handed out, so its
   // paint and chrome get the same reflections as the characters.
   if (edition.motorbike && !house.person) {
-    const park = edition.motorbike.park;
+    // the bike lives at its track, east of the garden, and is only ridden there
+    motoTrack = buildMotoTrack(scene);
+    setTrack({
+      walkable: trackWalkable,
+      solid: trackSolid,
+      rideable,
+      offroad: (x, z) => !trackInfo(x, z).onTrack,
+    });
+    lapTimer = createLapTimer();
+    const park = TRACK.pit;
     motorbike = createMotorbike({ color: edition.motorbike.color });
     ride = createRide({ x: park.x, z: park.z, heading: park.heading });
     motorbike.setStand(true);
@@ -451,6 +464,10 @@ if (renderer) {
     playerModel: hero,
     isBlocked: () => !started || anyDialogOpen(),
     onTapFrame: tapFrame,
+    // the mouse turns the view without a button held (pointer lock), in an edition that asks for it
+    mouseLook: !!edition.mouseLook,
+    onLockedClick: lockedClick,
+    onLookLock: lookLockChanged,
   });
   controls.onHorn = () => audio.horn();
 
@@ -710,26 +727,27 @@ function tapFrame(ndc) {
   if (hits.length && hits[0].distance < 12) {
     const frame = world.frames.find((f) => f.photo === hits[0].object);
     if (frame) openMemory(frame.index);
-    return;
+    return true;
   }
   if (world.video && nearVideoScreen()) {
     const videoHits = raycaster.intersectObject(world.video.screen, false);
     if (videoHits.length && videoHits[0].distance < VIDEO_RADIUS + 2) {
       openVideo();
-      return;
+      return true;
     }
   }
   if (world.flowers && nearFlowerShop()) {
     const shopHits = raycaster.intersectObject(world.flowers.shop.group, true);
     if (shopHits.length && shopHits[0].distance < world.flowers.radius + 2.5) {
       buyFlower();
-      return;
+      return true;
     }
   }
   if (envelope) {
     const envHits = raycaster.intersectObjects(envelope.hitTargets, false);
-    if (envHits.length && envHits[0].distance < 14) openEnvelope();
+    if (envHits.length && envHits[0].distance < 14) { openEnvelope(); return true; }
   }
+  return false;
 }
 
 function nearestFrame() {
@@ -779,13 +797,15 @@ function toggleRide() {
     setParkedBike(null);
     motorbike.setStand(false);
     controls.setRide(ride);
+    lapTimer?.reset();
     bikeHud?.show(true);
     audio.chime(392);
     toast(coarse
       ? 'سوار شدیم 🏍️ جوی‌استیک: بالا گاز، پایین ترمز، چپ و راست فرمون — دکمه‌ی پرش بوق می‌زنه'
       : 'سوار شدیم 🏍️ W گاز · S ترمز · A و D فرمون · Space بوق', 5200);
   } else {
-    if (Math.abs(ride.state.speed) > 1.2) { toast('اول وایسا، بعد پیاده شو 🙂', 1800); return; }
+    // (rolling forward, no; paddling it backwards with his feet is slow enough to just put the stand down)
+    if (ride.state.speed > 1.2) { toast('اول وایسا، بعد پیاده شو 🙂', 1800); return; }
     riding = false;
     ride.state.speed = 0;
     ride.state.steer = 0;
@@ -807,9 +827,23 @@ function updateBike(dt) {
   motorbike.group.updateMatrixWorld(true);
   hero.setRide(riding ? { bike: motorbike, lean: ride.state.lean } : null);
   if (riding) {
-    bikeHud?.update(ride);
+    if (lapTimer) {
+      const ev = lapTimer.update(ride.state.x, ride.state.z, dt);
+      if (ev.start) toast('🏁 زمان‌گیری شروع شد', 1600);
+      if (ev.lap) {
+        toast(`دور ${formatNumber(ev.lap)}: ${lapClock(ev.time)}${ev.record ? ' — رکورد! 🏆' : ''}`, 2600);
+        if (ev.record) audio.chime(880);
+      }
+    }
+    bikeHud?.update(ride, lapTimer);
     audio.engine(true, ride.state.rpm, ride.state.throttle);
   }
+  motoTrack?.update(dt, { racing: riding && !!lapTimer?.running });
+}
+function lapClock(t) {
+  const m = Math.floor(t / 60);
+  const sec = t - m * 60;
+  return `${formatNumber(m)}:${sec < 10 ? '۰' : ''}${formatNumber(Number(sec.toFixed(1)))}`;
 }
 
 let benchSeated = false;
@@ -1269,6 +1303,23 @@ function interact() {
 }
 dom.promptBtn.addEventListener('click', interact);
 
+// With the mouse captured (edition.mouseLook) a click is "do it": the prompt's action, or the frame in the middle
+function lockedClick() {
+  if (!started || anyDialogOpen() || letterView) return;
+  if (promptTarget) interact();
+  else tapFrame(new THREE.Vector2(0, 0));
+}
+function lookLockChanged(on) {
+  document.body.classList.toggle('look-locked', on);
+  if (on && lookHintShown < 1) {
+    lookHintShown += 1;
+    toast('موس رو تکون بده تا دوربین بچرخه · کلیک = دکمه‌ی پایین صفحه · Esc موس رو آزاد می‌کنه', 4200);
+  } else if (!on && started && !anyDialogOpen() && lookHintShown < 3) {
+    lookHintShown += 1;
+    toast('برای چرخوندن دوربین با موس، یه بار روی صفحه کلیک کن', 2600);
+  }
+}
+
 window.addEventListener('keydown', (event) => {
   if (!started || anyDialogOpen()) return;
   if (letterView) return; // the letter has the camera: walk keys wait until it has let go
@@ -1433,6 +1484,8 @@ function setFormError(message) {
 
 function start(state) {
   started = true;
+  // the click that started the game is still a user gesture, so the mouse can be captured right away
+  if (edition.mouseLook) controls?.lockLook();
   townVisited = false;
   audio.unlock();
   setMusicUi();

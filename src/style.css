@@ -1431,3 +1431,25 @@ dialog.video-sheet .video-frame {
 @media (pointer: coarse) {
   .bike-hud { bottom: auto; top: calc(env(safe-area-inset-top, 0px) + 70px); left: 12px; transform: scale(0.85); transform-origin: top left; }
 }
+
+.bike-hud-lap { grid-column: 1 / -1; display: flex; align-items: baseline; gap: 10px; justify-content: center; font-size: 12px; border-top: 1px solid rgba(255, 255, 255, 0.12); padding-top: 5px; }
+.bike-hud-lap[hidden] { display: none; }
+.bike-hud-laptime { font-size: 16px; font-weight: 900; color: #fff; min-width: 4.2ch; text-align: center; direction: ltr; }
+.bike-hud-best { opacity: 0.7; }
+
+/* the mouse captured for looking around (controls.js, edition.mouseLook): a small dot marks the middle, which is
+   what a click there acts on */
+body.look-locked::after {
+  content: '';
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  width: 6px;
+  height: 6px;
+  margin: -3px 0 0 -3px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.8);
+  box-shadow: 0 0 0 1.5px rgba(0, 0, 0, 0.35);
+  pointer-events: none;
+  z-index: 4;
+}

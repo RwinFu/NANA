@@ -74,14 +74,17 @@ export const edition = {
       hair: '#1d1613', beard: '#221915', brow: '#1b1310', iris: '#2b1a12', lip: '#b06e6c', skinShade: '#e0a888',
     },
   },
-  // Their motorbike, parked in the garden: a lime-green Benelli 180S like the one in the photo, built at 1:1 from
-  // its spec sheet (src/motorbike.js, src/ride.js). He rides, she sits behind him.
+  // Their motorbike: a lime-green Benelli 180S like the one in the photo, built at 1:1 from its spec sheet
+  // (src/motorbike.js, src/ride.js). He rides, she sits behind him. It stands in the pit of its own track, east of
+  // the garden (src/moto-track.js), and is ridden only there.
   motorbike: {
     model: 'Benelli 180S',
     color: '#bfd62a',
-    // on the grass beside the path, a few steps from where the walk starts, pointing back toward the castle
-    park: { x: 3.6, z: 16.2, heading: Math.PI * 0.82 },
+    track: true,
   },
+  // The mouse turns the view as it moves, no button held: one click on the scene captures it, Esc lets it go.
+  mouseLook: true,
+
   // The same two in the 2-D rescue game: his red jacket, jeans and beard; her highlighted hair.
   rescueLook: {
     tunic: '#c8262f', cape: '#2a2a30', legs: '#34506f', boyHair: '#1d1613', beard: '#241a16',
