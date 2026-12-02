@@ -1660,17 +1660,20 @@ dialog.surprise-sheet img.emoji { display: inline-block; width: 1.15em; height: 
 .bird-show.is-film .bird-skip, .bird-show.is-farewell .bird-skip { opacity: 0.85; }
 .bird-skip:hover { opacity: 1; }
 .bird-skip[hidden] { display: none; }
+/* the bubbles' own layer: over the walk-in photo overlay (.trip, 33), under the dialogs (40) */
+.bird-talk { position: fixed; inset: 0; z-index: 34; pointer-events: none; }
 .bird-bubble {
   position: absolute; translate: -50% calc(-100% - 12px); max-width: min(64vw, 300px); padding: 9px 14px;
   direction: rtl; text-align: center; font: 600 clamp(13px, 1.9vw, 16px)/1.5 'Vazirmatn Variable', system-ui, sans-serif;
-  color: #3b2a1f; background: #fffdf6; border-radius: 18px; box-shadow: 0 6px 22px rgba(40, 20, 10, 0.3), 0 0 0 2px #ffe08a;
+  color: #2e2016; background: #fffdf6; border-radius: 18px; box-shadow: 0 6px 22px rgba(40, 20, 10, 0.42), 0 0 0 2px #ffd56a;
+  backdrop-filter: blur(6px); text-shadow: none;
   opacity: 0; transform: scale(0.6); transform-origin: 50% 110%; transition: opacity 0.25s ease, transform 0.35s cubic-bezier(.3, 1.6, .5, 1);
 }
 .bird-bubble::after {
   content: ''; position: absolute; left: 50%; bottom: -9px; translate: -50% 0; border: 9px solid transparent; border-bottom: 0;
   border-top-color: #fffdf6;
 }
-.bird-bubble-0 { box-shadow: 0 6px 22px rgba(40, 20, 10, 0.3), 0 0 0 2px #c4c6cc; }
+.bird-bubble-0 { box-shadow: 0 6px 22px rgba(40, 20, 10, 0.42), 0 0 0 2px #b4b7bf; }
 .bird-bubble.is-on { opacity: 1; transform: none; }
 .bird-bubble[hidden] { display: none; }
 @media (prefers-reduced-motion: reduce) { .bird-flash.is-on { animation-duration: 0.5s; } }
