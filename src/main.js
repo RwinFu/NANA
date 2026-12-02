@@ -567,18 +567,13 @@ function openMemory(index) {
 // ---------- the surprise: "Nazanin, we messed up" (edition.surprise, src/surprise.js) ----------------------
 //
 // Near the end of the hall, just before the letter, the house breaks: the picture shakes, tears and fills with
-// static, goes black, and the boys' apology is there, full screen. The only way on is to forgive them. Once
-// forgiven it is remembered on this device (FORGIVEN_KEY); ?surprise on the address shows it again.
-const FORGIVEN_KEY = 'nazanin-forgiven-v1';
+// static, goes black, and the boys' apology is there, full screen. The only way on is to forgive them.
+// Every visit (every time the page is opened), the first time she gets to the end of the hall. It used to be
+// remembered on the device once forgiven, which read as "it never comes" to anyone who had seen it once.
 const surpriseDialog = document.getElementById('surprise-dialog');
-let glitch = null; // { t } while the house is "breaking"
+let glitch = null; // { t } while the house is being "hacked"
 let glitchFx = null;
-let forgiven = (() => {
-  try {
-    if (new URLSearchParams(location.search).has('surprise')) return false;
-    return localStorage.getItem(FORGIVEN_KEY) === 'yes';
-  } catch { return false; }
-})();
+let forgiven = false; // for this visit
 const NO_LINES = ['مطمئنی؟ 🥺', 'دوازده نفریم‌ها! 😅', 'نمیشه که…', 'یه بار دیگه فکر کن 🙏', 'اون یکی دکمه 👉'];
 let noTries = 0;
 
@@ -611,7 +606,9 @@ function startGlitch() {
     glitchFx = createGlitchFx({
       target: renderer.domElement,
       overlay: $('#glitch'),
-      noise: $('#glitch-noise'),
+      canvas: $('#glitch-canvas'),
+      term: $('#glitch-term'),
+      alert: $('#glitch-alert'),
       label: $('#glitch-label'),
     });
   }
@@ -662,7 +659,6 @@ function dodgeNo(event) {
 
 function forgive() {
   forgiven = true;
-  try { localStorage.setItem(FORGIVEN_KEY, 'yes'); } catch { /* private mode: forgiven for this visit */ }
   closeDialog(surpriseDialog);
   controls?.setFilmRunning?.(false);
   fx.burst(window.innerWidth * 0.3, window.innerHeight * 0.4, '#ff758f', 40);
@@ -1885,6 +1881,8 @@ function frame() {
   adaptQuality(dt);
   if (frameCost) frameCost.measureDraw(() => renderer.render(scene, camera), frameStart);
   else renderer.render(scene, camera);
+  // the hack tears up a copy of the frame just drawn (it has to be read in the same task as the render)
+  if (glitch) glitchFx?.draw(renderer.domElement);
 }
 
 if (renderer && frameCost) {

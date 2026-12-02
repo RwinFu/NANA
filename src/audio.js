@@ -372,7 +372,7 @@ export function createAudio() {
     },
     // The house "breaking" before the surprise: stuttering static that gets denser, a buzzing carrier that jumps
     // about, and a power-down at the end. `seconds` is the length of the glitch (GLITCH_SECONDS in surprise.js).
-    glitch(seconds = 2.9) {
+    glitch(seconds = 3.6) {
       const context = ensureContext();
       if (!context) return;
       if (context.state === 'suspended') context.resume();
@@ -398,6 +398,19 @@ export function createAudio() {
       gain.connect(sfx);
       osc.start(t);
       osc.stop(t + end + 0.45);
+      // a modem's chatter under it while the terminal types: quick high beeps
+      for (let w = 0.55; w < end - 0.3; w += 0.05 + Math.random() * 0.06) {
+        const beep = context.createOscillator();
+        const bg = context.createGain();
+        beep.type = 'square';
+        beep.frequency.value = 1200 + Math.floor(Math.random() * 6) * 300;
+        bg.gain.setValueAtTime(0.018, t + w);
+        bg.gain.setValueAtTime(0.0001, t + w + 0.03);
+        beep.connect(bg);
+        bg.connect(sfx);
+        beep.start(t + w);
+        beep.stop(t + w + 0.035);
+      }
     },
     // a cartoon "boing" and a two-note giggle: something silly is about to happen
     boing() {

@@ -1,13 +1,16 @@
-// The apology surprise (edition.surprise): near the end of the hall, just before the letter, the house "breaks".
-// The picture tears, shakes and fills with static, the screen goes black for a moment, and then the boys' photo
-// is there, full screen. She has to forgive them to carry on walking.
+// The apology surprise (edition.surprise): near the end of the hall, just before the letter, the house is "hacked".
+// The picture hiccups, then tears apart (the colours split, bands of it slide sideways, blocks go pixelated),
+// static floods in, a hacker's terminal types over it, "SYSTEM HACKED" flashes, the screen goes black for a
+// moment, and then the boys' photo is there, full screen. She has to forgive them to carry on walking.
 //
 // What is here is pure, so it can be tested under node: where the trigger is, and what the glitch looks like at
-// time t (seeded, so a test can replay it). The DOM side, `createGlitchFx`, only reads `glitchFrame`.
+// time t (seeded, so a test can replay it). The DOM side, `createGlitchFx`, only reads `glitchFrame`/`hackLines`.
 
-export const GLITCH_SECONDS = 2.9;
+export const GLITCH_SECONDS = 3.6;
 // From here on the picture is black: "no signal", then the photo.
-export const BLACKOUT_AT = 2.45;
+export const BLACKOUT_AT = 3.15;
+// When the red "SYSTEM HACKED" starts flashing
+export const ALERT_AT = 1.7;
 
 // In the hall (not the photo room off its west wall), within the last few metres before the letter. The envelope
 // is at z -38.9 and its own prompt starts 3.2 m in front of it, so -31 is where she can see it ahead of her.
@@ -21,17 +24,17 @@ export function surpriseReady({ started, forgiven, running, inZone, busy }) {
 }
 
 // How broken the picture is at t, 0..1: a couple of hiccups first (is something wrong?), then it gets worse fast,
-// then it is all static, then black.
+// then it is all broken, then black.
 export function glitchLevel(t) {
   if (t < 0) return 0;
   if (t < 0.6) {
     // two short hiccups, then quiet again
-    const hic = (t > 0.12 && t < 0.2) || (t > 0.38 && t < 0.44);
-    return hic ? 0.35 : 0.04;
+    const hic = (t > 0.12 && t < 0.2) || (t > 0.38 && t < 0.46);
+    return hic ? 0.4 : 0.03;
   }
-  if (t < 2.1) {
-    const k = (t - 0.6) / 1.5;
-    return Math.min(1, 0.25 + 0.75 * k * k);
+  if (t < 2.6) {
+    const k = (t - 0.6) / 2.0;
+    return Math.min(1, 0.3 + 0.7 * k * k);
   }
   return 1;
 }
@@ -47,83 +50,216 @@ export function seeded(seed) {
   };
 }
 
-// What the screen does at t: how far it shakes and skews, its colour, the bands torn across it.
+const TINTS = ['#ff2a6d', '#05d9e8', '#39ff14', '#ffffff', '#ff00ff'];
+
+// What the screen does at t. Sizes are fractions of the screen, so the DOM side can draw it at any resolution.
 export function glitchFrame(t, rand = Math.random) {
   const level = glitchLevel(t);
   const black = t >= BLACKOUT_AT;
   // the worst of it comes in jolts, not a constant wobble
-  const jolt = rand() < level * 0.55;
-  const amp = level * (jolt ? 34 : 7);
+  const jolt = rand() < 0.15 + level * 0.5;
+  const amp = level * (jolt ? 30 : 6);
+  // bands of the picture torn off and slid sideways
   const bands = [];
-  const count = Math.round(level * (jolt ? 9 : 4));
-  for (let i = 0; i < count; i++) {
+  const bandCount = Math.round(level * (jolt ? 12 : 5));
+  for (let i = 0; i < bandCount; i++) {
     bands.push({
-      y: rand(), // top of the band, 0..1 of the screen
-      h: 0.01 + rand() * 0.07 * level,
-      shift: (rand() - 0.5) * 0.25 * level, // sideways, 0..1 of the screen
-      tint: ['#ff2a6d', '#05d9e8', '#ffffff', '#d1f7ff', '#ff00ff'][Math.floor(rand() * 5)],
+      y: rand(),
+      h: 0.008 + rand() * 0.09 * level,
+      shift: (rand() - 0.5) * 0.3 * level,
+      tint: rand() < 0.35 ? TINTS[Math.floor(rand() * TINTS.length)] : null,
     });
+  }
+  // blocks that drop to a handful of huge pixels, the way a broken video stream looks
+  const blocks = [];
+  const blockCount = level > 0.35 ? Math.round(level * (jolt ? 7 : 3)) : 0;
+  for (let i = 0; i < blockCount; i++) {
+    blocks.push({ x: rand(), y: rand(), w: 0.05 + rand() * 0.25, h: 0.04 + rand() * 0.18 });
   }
   return {
     level,
     black,
+    // the colour channels pulled apart, in fractions of the width
+    split: level * (jolt ? 0.02 : 0.006) + 0.002,
     shakeX: (rand() - 0.5) * amp,
     shakeY: (rand() - 0.5) * amp * 0.5,
-    skew: jolt ? (rand() - 0.5) * 18 * level : 0,
-    hue: jolt ? Math.round(rand() * 360) : 0,
-    invert: jolt && rand() < 0.3 * level,
-    // the static over the picture
-    noise: black ? 0 : Math.min(0.92, level * (jolt ? 1 : 0.55)),
+    skew: jolt ? (rand() - 0.5) * 14 * level : 0,
+    hue: jolt && rand() < 0.5 ? Math.round(rand() * 360) : 0,
+    invert: jolt && rand() < 0.22 * level,
+    noise: black ? 0 : Math.min(0.75, level * (jolt ? 0.8 : 0.4)),
     bands,
+    blocks,
     // a black "frame drop" every so often, before the real blackout
-    drop: !black && level > 0.5 && rand() < 0.08,
+    drop: !black && level > 0.5 && rand() < 0.07,
+    // is the picture broken at all this frame? (between the hiccups it is the house as it was)
+    broken: !black && level > 0.08,
   };
 }
 
-// The screen side. `target` is the 3-D canvas, `overlay` the layer over it with a <canvas> for the static and
-// the "no signal" line.
-export function createGlitchFx({ target, overlay, noise, label }) {
-  const W = 192;
-  const H = 108;
-  noise.width = W;
-  noise.height = H;
-  const ctx = noise.getContext('2d');
-  const img = ctx?.createImageData?.(W, H);
+// The hacker's terminal that types over the picture: [time it starts, line]. One line is in Persian.
+export const HACK_LINES = [
+  [0.55, '> ssh root@nazanin-home'],
+  [0.9, 'ACCESS GRANTED ✓'],
+  [1.2, '> bypass firewall  ██████████ 100%'],
+  [1.55, '> inject forgive_us.jpg'],
+  [1.95, 'هشدار: ۱۲ تا دانیال وارد خونه شدن!'],
+  [2.35, '> upload apology  ▓▓▓▓▓▓▓▓░░ 87%'],
+  [2.75, '> override screen ...'],
+];
+const TYPE_RATE = 70; // characters a second
+
+// The terminal's lines at t, each typed out as far as it has got.
+export function hackLines(t) {
+  const out = [];
+  for (const [at, line] of HACK_LINES) {
+    if (t < at) break;
+    out.push(line.slice(0, Math.max(1, Math.floor((t - at) * TYPE_RATE))));
+  }
+  return out;
+}
+
+// The screen side.
+//   target  the 3-D canvas (shaken and recoloured during the hiccups)
+//   overlay the layer over it; `canvas` in it is where the torn copy of the picture is drawn after each render
+//   term, alert, label  the terminal, the red "SYSTEM HACKED" and the "NO SIGNAL" line
+export function createGlitchFx({ target, overlay, canvas, term, alert, label }) {
+  const ctx = canvas.getContext('2d');
+  const scratch = () => {
+    const c = document.createElement('canvas');
+    return { c, x: c.getContext('2d') };
+  };
+  const base = scratch(); // the picture as rendered, at the overlay's size
+  const red = scratch();
+  const cyan = scratch();
+  const tiny = scratch(); // the picture at 1/14 size, for the pixelated blocks
+  const noise = scratch();
+  noise.c.width = 160;
+  noise.c.height = 90;
+  const noiseImg = noise.x?.createImageData?.(160, 90);
+  let W = 0;
+  let H = 0;
+  let frame = null;
+  let shownLines = '';
+
+  function size() {
+    // half the window's pixels: torn video does not need to be sharp, and it keeps the copy cheap on a phone
+    W = Math.max(160, Math.round(window.innerWidth * 0.5));
+    H = Math.max(90, Math.round(window.innerHeight * 0.5));
+    for (const s of [{ c: canvas }, base, red, cyan]) { s.c.width = W; s.c.height = H; }
+    tiny.c.width = Math.max(8, Math.round(W / 14));
+    tiny.c.height = Math.max(6, Math.round(H / 14));
+  }
+
   return {
     start() {
+      size();
+      shownLines = '';
+      term.textContent = '';
       overlay.hidden = false;
       overlay.classList.add('is-on');
     },
+    // before the render: the shake and the DOM layers
     update(t) {
-      const f = glitchFrame(t);
-      const tf = `translate(${f.shakeX.toFixed(1)}px, ${f.shakeY.toFixed(1)}px) skewX(${f.skew.toFixed(1)}deg)`;
-      target.style.transform = tf;
-      target.style.filter = f.black || f.drop
-        ? 'brightness(0)'
-        : `hue-rotate(${f.hue}deg) saturate(${(1 + f.level * 2).toFixed(2)}) contrast(${(1 + f.level * 0.9).toFixed(2)})${f.invert ? ' invert(1)' : ''}`;
+      const f = (frame = glitchFrame(t));
+      const shake = `translate(${f.shakeX.toFixed(1)}px, ${f.shakeY.toFixed(1)}px) skewX(${f.skew.toFixed(1)}deg)`;
+      target.style.transform = shake;
+      canvas.style.transform = shake;
+      target.style.filter = f.black || f.drop ? 'brightness(0)' : `hue-rotate(${f.hue}deg) saturate(${(1 + f.level * 1.5).toFixed(2)})${f.invert ? ' invert(1)' : ''}`;
+      canvas.style.filter = f.invert ? 'invert(1)' : f.hue ? `hue-rotate(${f.hue}deg)` : '';
+      canvas.style.opacity = f.broken ? '1' : '0';
       overlay.classList.toggle('is-black', f.black);
       label.hidden = !f.black;
-      if (!ctx || !img) return;
-      const d = img.data;
-      for (let i = 0; i < d.length; i += 4) {
-        const v = (Math.random() * 255) | 0;
-        d[i] = v; d[i + 1] = v; d[i + 2] = v;
-        d[i + 3] = (f.noise * 255) | 0;
+      alert.hidden = f.black || t < ALERT_AT;
+      const lines = f.black ? [] : hackLines(t);
+      const text = lines.join('\n');
+      if (text !== shownLines) {
+        shownLines = text;
+        term.replaceChildren(...lines.map((l) => {
+          const p = document.createElement('p');
+          p.dir = 'auto';
+          p.textContent = l;
+          return p;
+        }));
       }
-      ctx.putImageData(img, 0, 0);
-      for (const b of f.bands) {
-        ctx.globalAlpha = 0.55 + 0.4 * f.level;
-        ctx.fillStyle = b.tint;
-        ctx.fillRect(b.shift * W, b.y * H, W, Math.max(1, b.h * H));
-      }
+    },
+    // after the render: tear up a copy of the frame that was just drawn
+    draw(source) {
+      const f = frame;
+      if (!f || !ctx || !f.broken) return;
+      if (f.drop) { ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H); return; }
+      base.x.drawImage(source, 0, 0, W, H);
+      // the colour channels, pulled apart: red one way, green and blue the other, added back together
+      red.x.globalCompositeOperation = 'source-over';
+      red.x.drawImage(base.c, 0, 0);
+      red.x.globalCompositeOperation = 'multiply';
+      red.x.fillStyle = '#ff0000';
+      red.x.fillRect(0, 0, W, H);
+      cyan.x.globalCompositeOperation = 'source-over';
+      cyan.x.drawImage(base.c, 0, 0);
+      cyan.x.globalCompositeOperation = 'multiply';
+      cyan.x.fillStyle = '#00ffff';
+      cyan.x.fillRect(0, 0, W, H);
+      const s = f.split * W;
+      ctx.globalCompositeOperation = 'source-over';
       ctx.globalAlpha = 1;
+      ctx.fillStyle = '#000';
+      ctx.fillRect(0, 0, W, H);
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.drawImage(red.c, -s, 0);
+      ctx.drawImage(cyan.c, s, s * 0.25);
+      ctx.globalCompositeOperation = 'source-over';
+      // torn bands, slid sideways (some with a colour wash over them)
+      for (const b of f.bands) {
+        const y = b.y * H;
+        const h = Math.max(1, b.h * H);
+        ctx.drawImage(base.c, 0, y, W, h, b.shift * W, y, W, h);
+        if (b.tint) {
+          ctx.globalAlpha = 0.35 + 0.35 * f.level;
+          ctx.fillStyle = b.tint;
+          ctx.fillRect(0, y, W, Math.max(1, h * 0.3));
+          ctx.globalAlpha = 1;
+        }
+      }
+      // pixelated blocks
+      if (f.blocks.length) {
+        tiny.x.drawImage(base.c, 0, 0, tiny.c.width, tiny.c.height);
+        ctx.imageSmoothingEnabled = false;
+        const kx = tiny.c.width / W;
+        const ky = tiny.c.height / H;
+        for (const b of f.blocks) {
+          const x = b.x * W, y = b.y * H, w = b.w * W, h = b.h * H;
+          ctx.drawImage(tiny.c, x * kx, y * ky, Math.max(1, w * kx), Math.max(1, h * ky), x, y, w, h);
+        }
+        ctx.imageSmoothingEnabled = true;
+      }
+      // static
+      if (noiseImg && f.noise > 0) {
+        const d = noiseImg.data;
+        for (let i = 0; i < d.length; i += 4) {
+          const v = (Math.random() * 255) | 0;
+          d[i] = v; d[i + 1] = v; d[i + 2] = v; d[i + 3] = 255;
+        }
+        noise.x.putImageData(noiseImg, 0, 0);
+        ctx.globalAlpha = f.noise;
+        ctx.globalCompositeOperation = 'screen';
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(noise.c, 0, 0, W, H);
+        ctx.imageSmoothingEnabled = true;
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.globalAlpha = 1;
+      }
     },
     stop() {
+      frame = null;
       overlay.hidden = true;
       overlay.classList.remove('is-on', 'is-black');
       label.hidden = true;
+      alert.hidden = true;
+      term.textContent = '';
       target.style.transform = '';
       target.style.filter = '';
+      canvas.style.transform = '';
+      canvas.style.filter = '';
     },
   };
 }

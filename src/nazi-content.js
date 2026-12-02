@@ -117,16 +117,16 @@ export const letterParagraphs = [
 
 export const memoryImage = (filename) => assetUrl(`NAZI/memories/${filename}`);
 
-// Near the end of the hall (z < zoneZ, a few metres before the letter) the house glitches as if it were
-// breaking, goes black, and the boys' apology fills the screen. She has to forgive them to walk on; that is
-// remembered on her device (src/main.js, FORGIVEN_KEY). It is not a hall frame, so nothing gives it away.
+// Near the end of the hall (z < zoneZ, a few metres before the letter) the house is "hacked" (src/surprise.js),
+// goes black, and the boys' apology fills the screen. She has to forgive them to walk on. Once a visit, the
+// first time she gets there. It is not a hall frame, so nothing gives it away.
 edition.surprise = {
   image: memoryImage('surprise.jpg'),
   zoneZ: -31,
   kicker: 'سیستم هک شد… یه پیام فوری داری 📡',
   title: 'نازنین، غلط کردیم! 🙏',
   alt: 'دوازده تا دانیال با تابلوی «نازنین غلط کردیم لطفا مارو ببخش»',
-  ok: 'باشه، بخشیدمتون 😂',
+  ok: 'باشه، بخشیدمتون 🫠',
   no: 'نمی‌بخشم 😤',
   after: 'آشتی کردیم ❤️ حالا برو سراغ نامه‌ت…',
 };

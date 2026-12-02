@@ -88,7 +88,7 @@ test('the apology is a surprise at the end of the hall, big, and not one of the 
   assert.match(s.title, /غلط کردیم/);
   assert.ok(s.zoneZ < -25 && s.zoneZ > -36, 'near the end of the hall, before the letter');
   const html = read('nazi.html');
-  for (const id of ['glitch', 'glitch-noise', 'glitch-label', 'surprise-dialog', 'surprise-photo', 'surprise-title', 'surprise-ok', 'surprise-no']) {
+  for (const id of ['glitch', 'glitch-canvas', 'glitch-term', 'glitch-alert', 'glitch-label', 'surprise-dialog', 'surprise-photo', 'surprise-title', 'surprise-ok', 'surprise-no']) {
     assert.match(html, new RegExp(`id="${id}"`), id);
   }
   // there is no way out but to forgive: no close button, and Esc is swallowed
@@ -101,6 +101,14 @@ test('the apology is a surprise at the end of the hall, big, and not one of the 
   assert.match(main, /function startGlitch\(\) \{[^]*?setFilmRunning\?\.\(true\)/);
   assert.match(main, /function forgive\(\) \{[^]*?setFilmRunning\?\.\(false\)/);
   assert.match(main, /if \(started\) checkSurprise\(dt\);/);
+  // every visit: being forgiven is not remembered on the device (that read as "it never comes")
+  assert.match(main, /let forgiven = false;/);
+  assert.doesNotMatch(main, /localStorage\.setItem\([^)]*forgiv/i);
+  // the torn copy of the picture is drawn right after the render
+  assert.match(main, /renderer\.render\(scene, camera\);\s*\/\/[^\n]*\n\s*if \(glitch\) glitchFx\?\.draw\(renderer\.domElement\);/);
+  // the melted face, not the laughing one
+  assert.match(s.ok, /🫠/);
+  assert.doesNotMatch(s.ok, /😂/);
   // and the frames viewer is just the frames again
   assert.doesNotMatch(main, /stepMemory/);
   const css = read('src/style.css');

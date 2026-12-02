@@ -1504,10 +1504,21 @@ dialog.surprise-sheet::backdrop { background: rgba(10, 4, 20, 0.82); animation: 
 /* the house breaking: static and torn bands over the 3-D view (src/surprise.js draws the canvas each frame) */
 .glitch { position: fixed; inset: 0; z-index: 30; pointer-events: none; }
 .glitch[hidden] { display: none; }
-.glitch-noise { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; mix-blend-mode: screen; }
+.glitch-canvas { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; opacity: 0; }
 .glitch-scan { position: absolute; inset: 0; background: repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.28) 0 2px, transparent 2px 4px); animation: glitch-roll 0.35s linear infinite; }
 .glitch.is-black { background: #000; }
-.glitch.is-black .glitch-noise { mix-blend-mode: normal; }
+/* the hacker's terminal typing over the torn picture */
+.glitch-term { position: absolute; top: clamp(60px, 12vh, 120px); left: clamp(12px, 4vw, 48px); max-width: min(92vw, 560px); direction: ltr; text-align: left; font: 700 clamp(12px, 2.1vw, 17px)/1.55 ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace; color: #39ff14; text-shadow: 0 0 6px rgba(57, 255, 20, 0.85), 2px 0 rgba(255, 42, 109, 0.6); background: rgba(0, 8, 0, 0.55); border-radius: 6px; padding: 0; }
+.glitch-term p { margin: 0; padding: 0 10px; white-space: pre-wrap; }
+.glitch-term p:first-child { padding-top: 8px; }
+.glitch-term p:last-child { padding-bottom: 8px; }
+.glitch-term p:last-child::after { content: '█'; margin-inline-start: 2px; animation: glitch-blink 0.5s steps(2, end) infinite; }
+.glitch-term p[dir='auto'] { unicode-bidi: plaintext; }
+.glitch-term:empty { display: none; }
+/* the red alarm across the middle */
+.glitch-alert { position: absolute; top: 50%; left: -2%; right: -2%; margin: 0; transform: translateY(-50%) rotate(-3deg); padding: 10px 0; text-align: center; direction: ltr; font: 900 clamp(26px, 7vw, 72px)/1.1 ui-monospace, monospace; letter-spacing: 0.12em; color: #fff; background: repeating-linear-gradient(-45deg, #d00018 0 26px, #a00012 26px 52px); text-shadow: 4px 0 #05d9e8, -4px 0 #ff2a6d; box-shadow: 0 0 40px rgba(255, 0, 40, 0.7); animation: glitch-alarm 0.24s steps(2, end) infinite; }
+.glitch-alert[hidden] { display: none; }
+@keyframes glitch-alarm { 50% { opacity: 0.55; transform: translateY(-50%) rotate(-3deg) translateX(-10px) skewX(-8deg); } }
 .glitch-label { position: absolute; top: 50%; left: 0; right: 0; margin: -0.6em 0 0; text-align: center; direction: ltr; font: 900 clamp(22px, 5vw, 44px)/1.2 ui-monospace, monospace; letter-spacing: 0.3em; color: #f2f2f2; text-shadow: 3px 0 #ff2a6d, -3px 0 #05d9e8; animation: glitch-blink 0.18s steps(2, end) infinite; }
 .glitch-label[hidden] { display: none; }
 @keyframes glitch-roll { from { background-position: 0 0; } to { background-position: 0 8px; } }
@@ -1516,5 +1527,5 @@ dialog.surprise-sheet::backdrop { background: rgba(10, 4, 20, 0.82); animation: 
 @keyframes surprise-fade { from { opacity: 0; transform: translateY(8px); } }
 @keyframes surprise-wobble { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-1.2deg); } 75% { transform: rotate(1.2deg); } }
 @media (prefers-reduced-motion: reduce) {
-  dialog.surprise-sheet[open], .surprise-frame img, .surprise-title, .surprise-ok, .surprise-no, .surprise-kicker, .glitch-scan, .glitch-label { animation: none; }
+  dialog.surprise-sheet[open], .surprise-frame img, .surprise-title, .surprise-ok, .surprise-no, .surprise-kicker, .glitch-scan, .glitch-label, .glitch-alert, .glitch-term p::after { animation: none; }
 }
