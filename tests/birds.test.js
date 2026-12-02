@@ -235,7 +235,17 @@ test('goodbye after the letter: twice round her, up into the vault as light, gon
   assert.ok(returnPose(0, 0, c).y > c.headY + RETURN.from - 0.01);
   assert.ok(Math.abs(returnPose(RETURN.down, 0, c).y - c.headY - 0.3) < 1e-6);
   const src = read('src/birds.js');
-  assert.match(src, /name === 'letter' && data\.farewell && company && !used\.has\('farewell'\)/);
+  assert.match(src, /name === 'letter' && data\.farewell && company && !used\.has\('farewell'\)\) \{\s*used\.add\('farewell'\);\s*farewellDue = true;/);
+  // not on the spot: read from the chip on the bike or the bench, it waits until she is free
+  assert.match(src, /if \(farewellDue && company && !c\.busy && !c\.quiet\) \{ farewellDue = false; startFarewell\(c\); \}/);
+  // either way of reading it counts: the envelope (when its camera has come back) and the bar's chip
+  const main = read('src/main.js');
+  assert.match(main, /if \(k >= 1\) \{ letterView = null; birds\?\.event\('letter'\); \}/);
+  assert.match(main, /dom\.letter\.addEventListener\('close', \(\) => \{ if \(!letterView\) birds\?\.event\('letter'\); \}\);/);
+  // the hack never starts over their film or their goodbye; and a phone can skip the goodbye too
+  assert.match(main, /busy: riding \|\| benchSeated \|\| !!gift \|\| !!letterView \|\| anyDialogOpen\(\) \|\| !!birds\?\.showing,/);
+  assert.match(src, /ui\.root\.classList\.add\('is-farewell'\);\s*ui\.skip\.hidden = false;/);
+  assert.match(read('src/style.css'), /\.bird-show\.is-farewell \.bird-skip \{ opacity: 0\.85; \}|\.bird-show\.is-farewell \.bird-skip/);
   assert.match(src, /entry\.fire && !c\.busy\) \(gone \? comeBack\(\) : start\(\)\)/);
   assert.match(read('src/style.css'), /\.bird-show\.is-farewell \.bird-bar \{ transform: none; \}/);
   assert.match(read('src/audio.js'), /\n    farewell\(/);

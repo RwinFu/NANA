@@ -615,7 +615,8 @@ function checkSurprise(dt) {
   if (!surpriseReady({
     started, forgiven, running: surpriseDialog.open,
     inZone: inSurpriseZone(x, z, { zoneZ: s.zoneZ }),
-    busy: riding || benchSeated || !!gift || !!letterView || anyDialogOpen(),
+    // (and not over the birds' film or their goodbye: the hack waits until they are done)
+    busy: riding || benchSeated || !!gift || !!letterView || anyDialogOpen() || !!birds?.showing,
   })) return;
   startGlitch();
 }
@@ -1618,6 +1619,9 @@ dom.holdBtn.addEventListener('click', toggleHold);
 dom.danceBtn.addEventListener('click', cycleDance);
 
 $('#letter-btn').addEventListener('click', () => openDialog(dom.letter));
+// Read from the bar's chip (no envelope camera): closing it is "the letter has been read" for the birds too. From the
+// envelope, the camera's way back fires it instead (letterView, in frame()), once the view is hers again.
+dom.letter.addEventListener('close', () => { if (!letterView) birds?.event('letter'); });
 
 // What the guest house does not have, it does not offer. The anniversary note is somebody's own message and
 // the letter is theirs to read; a guest gets the house, its photographs, its clip and its music -- and walks it
