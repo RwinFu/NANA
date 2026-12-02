@@ -1657,7 +1657,7 @@ dialog.surprise-sheet img.emoji { display: inline-block; width: 1.15em; height: 
   color: #fff; font: 600 14px/1 'Vazirmatn Variable', system-ui, sans-serif; cursor: pointer; opacity: 0;
   transition: opacity 0.5s ease 1.5s; backdrop-filter: blur(4px);
 }
-.bird-show.is-film .bird-skip { opacity: 0.85; }
+.bird-show.is-film .bird-skip, .bird-show.is-farewell .bird-skip { opacity: 0.85; }
 .bird-skip:hover { opacity: 1; }
 .bird-skip[hidden] { display: none; }
 .bird-bubble {

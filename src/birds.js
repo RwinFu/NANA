@@ -709,6 +709,7 @@ export function createBirds({ scene, renderer, audio, data, say, hearts, onStart
   let nextJoin = 0;
   let farewell = null; // { t, line, a0, from, rising, gone, hearts } while they say goodbye
   let gone = false; // they have said goodbye: the next walk in through the front door brings them back
+  let farewellDue = false; // the letter has been read: they say goodbye as soon as she is free (off the bike, etc.)
   let arrive = null; // { t, revived } while they come back down
 
   ui.skip.addEventListener('click', () => skip());
@@ -1095,6 +1096,7 @@ export function createBirds({ scene, renderer, audio, data, say, hearts, onStart
     hideBubble();
     queue.length = 0;
     ui.root.classList.add('is-farewell');
+    ui.skip.hidden = false; // on a phone there is no Esc
     audio?.duck?.(true);
     audio?.chirp?.(0, 2);
     window.setTimeout(() => audio?.chirp?.(1, 2), 300);
@@ -1154,6 +1156,7 @@ export function createBirds({ scene, renderer, audio, data, say, hearts, onStart
     birds.forEach((b) => { b.bird.group.visible = false; b.scale = 1; b.bird.group.scale.setScalar(1); });
     ui.root.classList.remove('is-farewell');
     ui.sub.classList.remove('is-on');
+    ui.skip.hidden = true;
     audio?.duck?.(false);
     onEnd?.();
   }
@@ -1244,6 +1247,8 @@ export function createBirds({ scene, renderer, audio, data, say, hearts, onStart
         if (entry.fire && !c.busy) (gone ? comeBack() : start());
         else if (entry.fire) armed = true; // try again once she is free
       }
+      // the letter has been read (from the envelope or from the bar's chip): goodbye, once she is free
+      if (farewellDue && company && !c.busy && !c.quiet) { farewellDue = false; startFarewell(c); }
       let poses = null;
       if (film) updateFilm(dt, c);
       else if (farewell) poses = updateFarewell(dt, c);
@@ -1321,10 +1326,11 @@ export function createBirds({ scene, renderer, audio, data, say, hearts, onStart
     },
     /** Something happened ('cats', 'room', 'forgiven', 'letter', 'ride'): they have a word to say about it, once. */
     event(name) {
-      // the letter read: time to say goodbye (once a visit)
-      if (name === 'letter' && data.farewell && company && !used.has('farewell') && lastC) {
+      // the letter read: time to say goodbye (once a visit). Not on the spot: she may have read it from the bar's
+      // chip on the bike or on the bench, so it waits (in update) until she is free.
+      if (name === 'letter' && data.farewell && company && !used.has('farewell')) {
         used.add('farewell');
-        startFarewell(lastC);
+        farewellDue = true;
         return;
       }
       if (!company || used.has(name) || !data.moments?.[name]) return;
@@ -1340,6 +1346,7 @@ export function createBirds({ scene, renderer, audio, data, say, hearts, onStart
     startNow: () => { if (!film && !company) start(); },
     perchNow: (i = 0) => { if (company && !birds[i].sh) perchOn(birds[i]); },
     farewellNow: () => { if (company && lastC && !farewell) { used.add('farewell'); startFarewell(lastC); } },
+    get farewellDue() { return farewellDue; },
     comeBackNow: () => { if (gone && !arrive) comeBack(); },
   };
 }
