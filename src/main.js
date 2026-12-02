@@ -13,7 +13,8 @@ import { createFrameCost } from './frame-cost.js';
 import { buildWorld, LAYOUT } from './world.js';
 import { createCouple } from './characters.js';
 import { createEnvelope } from './envelope.js';
-import { createControls, isSolid, setParkedBike, setTrack } from './controls.js';
+import { createControls, isSolid, setParkedBike, setSolidOverride, setTrack } from './controls.js';
+import { createTrips } from './memory-trips.js';
 import { TRACK, buildMotoTrack, trackWalkable, trackSolid, rideable, trackInfo, createLapTimer } from './moto-track.js';
 import { createMotorbike } from './motorbike.js';
 import { createRide } from './ride.js';
@@ -234,6 +235,7 @@ let world = null;
 let hero = null;
 let cats = null;
 let birds = null; // Joli and Boomer (edition.birds, src/birds.js)
+let trips = null; // the frames she can walk into (edition.trips, src/memory-trips.js)
 let birdHeadY = null; // the top of her head, for them to fly round
 let decor = null;
 let trail = null;
@@ -498,6 +500,33 @@ if (renderer) {
   });
   controls.onHorn = () => audio.horn();
 
+  // A few of the hall's frames are doors into the place the photo was taken (edition.trips). Only in her own
+  // house, like the birds: the places are built for the two of them.
+  if (edition.trips && !house.person) {
+    trips = createTrips({
+      scene,
+      renderer,
+      camera,
+      controls,
+      hero,
+      audio,
+      data: edition.trips,
+      frames: world.frames,
+      hooks: {
+        onFilm(on) {
+          controls?.setJoystick(0, 0, false);
+          controls?.setFilmRunning?.(on);
+          if (on) dom.prompt.hidden = true;
+        },
+        toast,
+        say: (el, text) => setEmojiText(el, text, edition.surprise?.emojiBase ?? ''),
+        birds: () => (birds?.with ? birds : null),
+        setSolidOverride,
+        releaseLook,
+      },
+    });
+  }
+
   // Compile every shader now, while the loading screen is still up. Left to itself, three.js compiles a
   // material the first time it is *drawn*, which is why the game hitches when the couple first reach the
   // castle, or when the fairy's box appears: that is a shader being built on the frame it is first seen.
@@ -580,6 +609,41 @@ function showMemory(index) {
     memoryPhoto.alt = 'این عکس پیدا نشد';
     memoryPhoto.hidden = true;
   };
+  syncMemoryTrip();
+}
+
+// The viewer's door: under a photo that is one of the walk-in frames, a button that goes into it from here
+let memoryTripBtn = null;
+function syncMemoryTrip() {
+  if (!trips) return;
+  if (!memoryTripBtn) {
+    memoryTripBtn = document.createElement('button');
+    memoryTripBtn.type = 'button';
+    memoryTripBtn.className = 'chip memory-trip';
+    setEmojiText(memoryTripBtn, edition.trips.viewer, edition.surprise?.emojiBase ?? '');
+    memoryTripBtn.addEventListener('click', enterFromViewer);
+    dom.memory.querySelector('.memory-bar')?.after(memoryTripBtn);
+  }
+  const memory = allMemories[memoryIndex];
+  memoryTripBtn.hidden = !trips.has(memory?.id);
+}
+function enterFromViewer() {
+  const memory = allMemories[memoryIndex];
+  const target = world?.frames.find((f) => f.memory.id === memory?.id);
+  if (!trips || !target || trips.active || riding || benchSeated || glitch || letterView || birds?.showing) return;
+  // where the picture really is on the screen: the element is laid out object-fit: contain, so it may be wider or
+  // taller than the photo it shows
+  const r = memoryPhoto.getBoundingClientRect();
+  const a = memoryPhoto.naturalWidth / memoryPhoto.naturalHeight || 0;
+  let rect = null;
+  if (r.width > 0 && a > 0) {
+    let w = r.width;
+    let h = w / a;
+    if (h > r.height) { h = r.height; w = h * a; }
+    rect = { x: r.left + (r.width - w) / 2, y: r.top + (r.height - h) / 2, w, h };
+  }
+  closeDialog(dom.memory);
+  trips.enter(target, rect);
 }
 
 function openMemory(index) {
@@ -611,6 +675,7 @@ function checkSurprise(dt) {
   }
   const s = edition.surprise;
   if (!s || !surpriseDialog || !hero) return;
+  if (trips?.active) return; // not while she is in a photo, or on the way in or out of one (src/memory-trips.js)
   const { x, z } = hero.root.position;
   if (!surpriseReady({
     started, forgiven, running: surpriseDialog.open,
@@ -947,6 +1012,8 @@ $('#help-btn').addEventListener('click', () => openDialog(dom.help));
 function tapFrame(ndc) {
   if (!world || !started) return;
   raycaster.setFromCamera(ndc, camera);
+  // in a memory: the golden frame is the way home, and nothing of the castle is there to be tapped
+  if (trips?.active) return trips.tap(raycaster);
   const hits = raycaster.intersectObjects(world.frames.map((f) => f.photo), false);
   if (hits.length && hits[0].distance < 12) {
     const frame = world.frames.find((f) => f.photo === hits[0].object);
@@ -1128,7 +1195,7 @@ dom.video.addEventListener('close', closeVideoPanel);
 const TOWN_RADIUS = 3.6;
 let townVisited = false;
 function checkTownWalk() {
-  if (!world?.town || !controls || townVisited || benchSeated) return;
+  if (!world?.town || !controls || townVisited || benchSeated || trips?.active) return;
   const gate = world.town.gate;
   if (!controls.isNear(gate.x, gate.z, TOWN_RADIUS)) return;
   townVisited = true;
@@ -1418,6 +1485,10 @@ function checkGift() {
     leftThroughFrontDoor = false;
     return;
   }
+  if (trips?.active) {
+    leftThroughFrontDoor = false;
+    return;
+  }
   if (inHallNow()) {
     wasInsideCastle = true;
     return;
@@ -1481,6 +1552,15 @@ function updatePrompt() {
     dom.prompt.hidden = true;
     return;
   }
+  if (trips?.active) {
+    // in a memory (or on the way in or out): only what the place offers -- its seat, and the golden frame home
+    nearFrame = -1;
+    const p = trips.prompt();
+    promptTarget = p ? { type: 'trip' } : null;
+    if (p) setEmojiText(dom.promptLabel, p.label, edition.surprise?.emojiBase ?? '');
+    dom.prompt.hidden = !promptTarget;
+    return;
+  }
   nearFrame = nearestFrame();
   if (riding || nearBike()) {
     promptTarget = { type: 'bike' };
@@ -1497,6 +1577,10 @@ function updatePrompt() {
   } else if (nearVideoScreen()) {
     promptTarget = { type: 'video' };
     dom.promptLabel.textContent = 'دیدن ویدیو بزرگ‌تر';
+  } else if (nearFrame >= 0 && trips?.has(world.frames[nearFrame].memory.id) && !hero.danceName?.()) {
+    // a walk-in frame: the prompt goes in (a tap on the photo still opens it in the viewer)
+    promptTarget = { type: 'enter', index: nearFrame };
+    setEmojiText(dom.promptLabel, edition.trips.enter, edition.surprise?.emojiBase ?? '');
   } else if (nearFrame >= 0) {
     promptTarget = { type: 'frame', index: nearFrame };
     dom.promptLabel.textContent = `دیدن خاطره‌ی ${formatNumber(nearFrame + 1)}`;
@@ -1517,6 +1601,10 @@ function interact() {
     toggleBench();
   } else if (promptTarget.type === 'frame') {
     openMemory(promptTarget.index);
+  } else if (promptTarget.type === 'enter') {
+    if (!anyDialogOpen() && !glitch && !letterView && !birds?.showing) trips?.enter(world.frames[promptTarget.index]);
+  } else if (promptTarget.type === 'trip') {
+    trips?.interact();
   } else if (promptTarget.type === 'envelope') {
     openEnvelope();
   } else if (promptTarget.type === 'video') {
@@ -1561,6 +1649,12 @@ window.addEventListener('keydown', (event) => {
   }
   if (letterView || glitch) return; // the letter (or the surprise) has the screen: keys wait until it has let go
   if (event.target instanceof HTMLElement && event.target.closest('input, textarea, select')) return;
+  if (trips?.busy) {
+    // the way into a photo or back out of it is playing: Esc, Enter or Space skip it
+    if (['Escape', 'Enter', 'Space'].includes(event.code)) { event.preventDefault(); trips.skip(); }
+    return;
+  }
+  if (trips?.active && event.code === 'Escape') { event.preventDefault(); trips.leave(); return; }
   if (event.code === 'KeyF' && benchSeated && birds?.with) {
     event.preventDefault();
     birds.feed(); // a handful of seeds for Joli and Boomer
@@ -1597,7 +1691,7 @@ function syncCoupleUi() {
 }
 
 function toggleHold() {
-  if (!hero) return;
+  if (!hero || trips?.busy) return;
   if (house.person) { toast('اینجا تنها قدم می‌زنی ✨', 2200); return; }
   if (riding) { toast('دستاش به فرمونه 🏍️', 2000); return; }
   const on = hero.toggleHolding();
@@ -1608,7 +1702,8 @@ function toggleHold() {
 function cycleDance() {
   if (!hero) return;
   if (house.person) { toast('رقص دو نفره است؛ اینجا تنهایی ✨', 2200); return; }
-  if (benchSeated) { toast('برای رقص اول از نیمکت بلند شو ✨'); return; }
+  if (trips?.busy) return;
+  if (benchSeated || trips?.seated) { toast('برای رقص اول از نیمکت بلند شو ✨'); return; }
   if (riding) { toast('برای رقص اول از موتور پیاده شو ✨'); return; }
   const name = hero.nextDance();
   toast(name ? `رقص «${name}»` : 'رقص تمام شد', 2600);
@@ -1891,12 +1986,12 @@ function placeBirds(dt) {
     const d = Math.hypot(dx, dz);
     if (d > 0.3 && d < 3) away = { x: dx / d, z: dz / d };
   }
-  const busy = riding || benchSeated || !!gift || !!letterView || !!glitch || anyDialogOpen();
+  const busy = riding || benchSeated || !!gift || !!letterView || !!glitch || anyDialogOpen() || !!trips?.active;
   const c = {
     x, z,
     yaw: hero.drawnFacing?.() ?? hero.root.rotation.y,
     // on the bike her head is higher; sitting on the bench, lower
-    headY: y + birdHeadY + (riding ? 0.35 : 0) - (benchSeated ? 0.42 : 0),
+    headY: y + birdHeadY + (riding ? 0.35 : 0) - (benchSeated || trips?.seated ? 0.42 : 0),
     riding,
     seated: benchSeated,
     // where the seeds go when she feeds them: the ground in front of the bench (it faces the castle, -z)
@@ -1926,7 +2021,8 @@ function placeBirds(dt) {
   if (x < room.x1 - 0.3 && x > room.x0 && z > room.z0 && z < room.z1) birds.event('room');
   if (riding) birds.event('ride');
   if (benchSeated) birds.event('bench');
-  if (cats?.group.visible && cats.group.children.some((cat) => cat.visible && cat.getWorldPosition(birdCatPos).distanceTo(hero.root.position) < 2.2)) {
+  if (trips?.inside && !trips.busy) birds.event('trip');
+  if (!trips?.active && cats?.group.visible && cats.group.children.some((cat) => cat.visible && cat.getWorldPosition(birdCatPos).distanceTo(hero.root.position) < 2.2)) {
     birds.event('cats');
   }
 }
@@ -2006,6 +2102,8 @@ function frame() {
       if (k >= 1) transition = null;
     }
     if (birds) placeBirds(dt);
+    // walking into a photo: after the follow camera and the birds' film, so its own camera has the last word
+    if (trips) trips.update(dt, t);
   } else if (introPlaying) {
     updateIntro(t - introT0, dt);
   } else {
@@ -2028,13 +2126,18 @@ function frame() {
   const frozen = !!letterView && letterView.phase !== 'out';
   const walking = started && controls.moving && !frozen;
   hero.animate(dt, t, walking, controls.airborne);
-  cats?.update(dt, t, hero, started, benchSeated, { intro: introPlaying, doorOpen: world.frontDoorOpen });
+  // In a memory, the castle's own followers wait where they are: the cats, the trail, the sparkles and the
+  // footprints all live in the castle, and would otherwise run (or draw a line) across to the place and back.
+  const away = !!trips?.inside;
+  if (!away) cats?.update(dt, t, hero, started, benchSeated, { intro: introPlaying, doorOpen: world.frontDoorOpen });
   syncCoupleUi();
-  trail?.update(dt, hero.root.position, walking, camera);
-  houseSparkles?.update(dt, hero.root.position, walking);
-  world?.rugGlint?.update(dt, t, hero.root.position, walking);
-  world?.stoneGlint?.update(dt, t, hero.root.position, walking);
-  footprints?.update(dt, hero, walking);
+  if (!away) {
+    trail?.update(dt, hero.root.position, walking, camera);
+    houseSparkles?.update(dt, hero.root.position, walking);
+    world?.rugGlint?.update(dt, t, hero.root.position, walking);
+    world?.stoneGlint?.update(dt, t, hero.root.position, walking);
+    footprints?.update(dt, hero, walking);
+  }
   envelope?.update(t, dt);
   grassActors.length = 0;
   if (started) {
@@ -2056,6 +2159,8 @@ function frame() {
     lastDoorZ = hz;
   }
   if (started) updatePrompt();
+  if (started && trips) trips.hall(dt, t, hero.root.position);
+  // (the town, the present and the surprise each wait while she is in a photo: see trips?.active in them)
   if (started) checkTownWalk();
   if (started) checkGift();
   if (started) updateGift(dt);
@@ -2063,7 +2168,9 @@ function frame() {
 
   birds?.overlay(camera);
   adaptQuality(dt);
-  if (frameCost) frameCost.measureDraw(() => renderer.render(scene, camera), frameStart);
+  // in a memory, the place is its own scene (its own sky, light and fog): the castle is not drawn at all
+  if (trips?.scene) renderer.render(trips.scene, camera);
+  else if (frameCost) frameCost.measureDraw(() => renderer.render(scene, camera), frameStart);
   else renderer.render(scene, camera);
   // the hack tears up a copy of the frame just drawn (it has to be read in the same task as the render)
   if (glitch) glitchFx?.draw(renderer.domElement);
@@ -2099,5 +2206,5 @@ if (house.rescue) {
 if (import.meta.env.DEV) {
   // `scene`, `renderer` and `world` are here for measurements taken from outside the page (the same
   // reason the rest of this hook exists): a frame-rate change has to be proved, not assumed.
-  window.__home = { audio, controls, camera, isSolid, store, openMemory, openFinale, start: () => dom.setup.requestSubmit(), hero: () => hero, cats: () => cats, footprints: () => footprints, scene: () => scene, renderer: () => renderer, world: () => world, ride: () => ride, motorbike: () => motorbike, toggleRide, riding: () => riding, surprise: startGlitch, surpriseTick: (dt) => checkSurprise(dt), birds: () => birds, birdsTick: (dt) => placeBirds(dt), bench: () => toggleBench() };
+  window.__home = { audio, controls, camera, isSolid, store, openMemory, openFinale, start: () => dom.setup.requestSubmit(), hero: () => hero, cats: () => cats, footprints: () => footprints, scene: () => scene, renderer: () => renderer, world: () => world, ride: () => ride, motorbike: () => motorbike, toggleRide, riding: () => riding, surprise: startGlitch, surpriseTick: (dt) => checkSurprise(dt), birds: () => birds, birdsTick: (dt) => placeBirds(dt), bench: () => toggleBench(), trips: () => trips };
 }

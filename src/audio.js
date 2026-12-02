@@ -35,6 +35,7 @@ export function createAudio() {
   let songActive = false;
   let loopEndTimer = null;
   let songRamp = null;
+  let ambient = null; // the place's own sound, while she is in a photo (ambience)
 
   function ensureContext() {
     if (ctx) return ctx;
@@ -683,6 +684,152 @@ export function createAudio() {
       if (context.state === 'suspended') context.resume();
       const t = context.currentTime;
       noiseBurst(t, 0.022, 3200 + Math.random() * 1200, 0.07, 3);
+    },
+    // ---- walking into a photo (src/memory-trips.js) ----
+    // the door opening: a shimmer of bells gliding up (in) or down (out), a breath of air and a low bloom under it
+    portal(out = false) {
+      const context = ensureContext();
+      if (!context) return;
+      if (context.state === 'suspended') context.resume();
+      const t = context.currentTime;
+      const notes = [523.25, 659.25, 783.99, 987.77, 1174.66, 1318.51, 1567.98, 1975.53, 2349.32];
+      const seq = out ? [...notes].reverse() : notes;
+      seq.forEach((f, k) => {
+        const when = t + 0.15 + k * 0.13;
+        tone(f, when, 1.6, 0.05, sfx);
+        tone(f * 2.005, when + 0.015, 0.9, 0.016, sfx);
+      });
+      const src = context.createBufferSource();
+      src.buffer = noiseBuffer();
+      src.loop = true;
+      const band = context.createBiquadFilter();
+      band.type = 'bandpass';
+      band.Q.value = 0.9;
+      band.frequency.setValueAtTime(out ? 2600 : 500, t);
+      band.frequency.exponentialRampToValueAtTime(out ? 500 : 2600, t + 1.8);
+      const g = context.createGain();
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(0.09, t + 0.9);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 2.2);
+      src.connect(band); band.connect(g); g.connect(sfx);
+      src.start(t); src.stop(t + 2.3);
+      const bloom = context.createOscillator();
+      const bg = context.createGain();
+      bloom.type = 'sine';
+      bloom.frequency.setValueAtTime(out ? 196 : 131, t);
+      bloom.frequency.exponentialRampToValueAtTime(out ? 131 : 196, t + 2);
+      bg.gain.setValueAtTime(0.0001, t);
+      bg.gain.exponentialRampToValueAtTime(0.12, t + 1.0);
+      bg.gain.exponentialRampToValueAtTime(0.0001, t + 2.4);
+      bloom.connect(bg); bg.connect(sfx);
+      bloom.start(t); bloom.stop(t + 2.5);
+    },
+    // the sound of the place she is in: 'wind' (the ridge), 'fog' (a hush and drips), 'birds' (a breeze and song),
+    // 'city' (a far hum and a car going by now and then), or null for none. It fades from one to the next.
+    ambience(kind) {
+      const context = ensureContext();
+      if (!context) return;
+      if (context.state === 'suspended') context.resume();
+      const t = context.currentTime;
+      if (ambient) {
+        const old = ambient;
+        old.gain.gain.cancelScheduledValues(t);
+        old.gain.gain.setValueAtTime(old.gain.gain.value, t);
+        old.gain.gain.linearRampToValueAtTime(0.0001, t + 1.2);
+        window.clearTimeout(old.timer);
+        old.stopped = true;
+        window.setTimeout(() => old.nodes.forEach((n) => { try { n.stop(); } catch { /* already */ } }), 1400);
+        ambient = null;
+      }
+      if (!kind) return;
+      const gain = context.createGain();
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.linearRampToValueAtTime(1, t + 2.5);
+      gain.connect(sfx);
+      const nodes = [];
+      const bed = (type, freq, q, volume, wobble = 0) => {
+        const src = context.createBufferSource();
+        src.buffer = noiseBuffer();
+        src.loop = true;
+        const f = context.createBiquadFilter();
+        f.type = type;
+        f.frequency.value = freq;
+        f.Q.value = q;
+        const g = context.createGain();
+        g.gain.value = volume;
+        src.connect(f); f.connect(g); g.connect(gain);
+        src.start(t);
+        nodes.push(src);
+        if (wobble) {
+          const lfo = context.createOscillator();
+          const depth = context.createGain();
+          lfo.frequency.value = 0.09 + Math.random() * 0.05;
+          depth.gain.value = volume * wobble;
+          lfo.connect(depth); depth.connect(g.gain);
+          const lfo2 = context.createOscillator();
+          const depth2 = context.createGain();
+          lfo2.frequency.value = 0.05;
+          depth2.gain.value = freq * 0.35;
+          lfo2.connect(depth2); depth2.connect(f.frequency);
+          lfo.start(t); lfo2.start(t);
+          nodes.push(lfo, lfo2);
+        }
+      };
+      const me = { gain, nodes, timer: 0, stopped: false };
+      const every = (min, max, fn) => {
+        const next = () => {
+          if (me.stopped) return;
+          fn(context.currentTime);
+          me.timer = window.setTimeout(next, (min + Math.random() * (max - min)) * 1000);
+        };
+        me.timer = window.setTimeout(next, (min + Math.random() * (max - min)) * 500);
+      };
+      if (kind === 'wind') {
+        bed('bandpass', 420, 0.6, 0.16, 0.7);
+        bed('bandpass', 1500, 1.2, 0.035, 0.9);
+      } else if (kind === 'fog') {
+        bed('lowpass', 700, 0.4, 0.07, 0.5);
+        every(1.6, 4.5, (w) => tone(1700 + Math.random() * 1100, w, 0.18, 0.018, gain));
+      } else if (kind === 'birds') {
+        bed('lowpass', 900, 0.3, 0.035, 0.6);
+        every(1.2, 3.8, (w) => {
+          const base = 2600 + Math.random() * 1600;
+          const n = 2 + Math.floor(Math.random() * 4);
+          for (let k = 0; k < n; k += 1) {
+            const osc = context.createOscillator();
+            const g = context.createGain();
+            const at = w + k * (0.09 + Math.random() * 0.05);
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(base * (0.9 + Math.random() * 0.2), at);
+            osc.frequency.exponentialRampToValueAtTime(base * (1.2 + Math.random() * 0.4), at + 0.06);
+            g.gain.setValueAtTime(0.0001, at);
+            g.gain.exponentialRampToValueAtTime(0.018, at + 0.015);
+            g.gain.exponentialRampToValueAtTime(0.0001, at + 0.08);
+            osc.connect(g); g.connect(gain);
+            osc.start(at); osc.stop(at + 0.1);
+          }
+        });
+      } else if (kind === 'city') {
+        bed('lowpass', 260, 0.5, 0.12, 0.3);
+        every(5, 11, (w) => {
+          const src = context.createBufferSource();
+          src.buffer = noiseBuffer();
+          src.loop = true;
+          const f = context.createBiquadFilter();
+          f.type = 'bandpass';
+          f.Q.value = 1.4;
+          f.frequency.setValueAtTime(300, w);
+          f.frequency.linearRampToValueAtTime(700, w + 1.6);
+          f.frequency.linearRampToValueAtTime(260, w + 3.4);
+          const g = context.createGain();
+          g.gain.setValueAtTime(0.0001, w);
+          g.gain.exponentialRampToValueAtTime(0.05, w + 1.6);
+          g.gain.exponentialRampToValueAtTime(0.0001, w + 3.4);
+          src.connect(f); f.connect(g); g.connect(gain);
+          src.start(w); src.stop(w + 3.5);
+        });
+      }
+      ambient = me;
     },
     fanfare() {
       const context = ensureContext();

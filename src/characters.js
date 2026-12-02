@@ -1178,12 +1178,30 @@ const TURN_ACCEL = 60; // radians/second squared: the ramp at the start and the 
     if (value) { danceId = -1; spinAngle = 0; }
   }
 
+  // After a jump of place (into a memory and back out of it): no turn still easing, no walk still winding down,
+  // him back at her side at once instead of running the distance, and a seat or a held hand already taken.
+  function settle() {
+    if (turnYaw !== null) root.rotation.y = facingYaw;
+    turnYaw = facingYaw;
+    turnVel = 0;
+    turnSpeed = 0;
+    headLead = 0;
+    turnSwing = 0;
+    boyVel = 0;
+    amount = 0;
+    airAmount = 0;
+    sitAmount = sitting ? 1 : 0;
+    holdAmount = holding ? 1 : 0;
+    if (danceId < 0) danceAmount = 0;
+    rootReady = false;
+  }
+
   function setFlowerPose(amount) {
     flowerPose = Math.min(1, Math.max(0, amount));
   }
 
   return {
-    root, animate, setSitting, setRide, riding: () => rideAmount > 0.5, setDress, setEnvironment, measure, feet, stride: () => phase, toggleHolding, isHolding, nextDance, danceName, perchPoints,
+    root, animate, settle, setSitting, setRide, riding: () => rideAmount > 0.5, setDress, setEnvironment, measure, feet, stride: () => phase, toggleHolding, isHolding, nextDance, danceName, perchPoints,
     // The game owns where she is really pointed; the model eases its own facing towards it so turns are animated
     // rather than snapped. `setFacing` is called every frame from the walk controls with the true heading.
     setFacing(yaw) { facingYaw = yaw; },
