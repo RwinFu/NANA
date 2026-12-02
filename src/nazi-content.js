@@ -54,9 +54,23 @@ export const edition = {
     coat: '#c8262f', coatLight: '#e2474d', vest: '#25252b', trousers: '#3e5a7c',
     shirt: '#f4f1ea', belt: '#3a2a20', boyHair: '#1d1613', boyHairLight: '#3b2c25',
     boyShoe: '#1f1e23', bowTie: '#2a2a30',
-    beard: '#241a16', freckles: false,
     // the guest page's plain look keeps her hair colour too
     guestHair: '#8a6a50',
+  },
+  // Their faces and hair, modelled on the photos (src/likeness.js).
+  likeness: {
+    her: {
+      // long straight hair past the shoulders, parted near the middle: dark-brown roots, warm brown lengths
+      // and lighter honey ends, framing her face
+      hairRoot: '#3b281e', hairMid: '#6f5141', hairEnds: '#a9875f', highlight: '#c8a97c', sheen: '#e9d4b4',
+      part: 0.012, length: 0.46,
+      brow: '#36251d', iris: '#4a2a18', lip: '#c47079', skinShade: '#e7b493', lid: '#c39080',
+      mole: [0.021, -0.05], earring: '#d6dae0',
+    },
+    him: {
+      // a skin fade with volume on top, a neat full beard and moustache, thick straight brows
+      hair: '#1d1613', beard: '#221915', brow: '#1b1310', iris: '#2b1a12', lip: '#b06e6c', skinShade: '#e0a888',
+    },
   },
   // The same two in the 2-D rescue game: his red jacket, jeans and beard; her highlighted hair.
   rescueLook: {

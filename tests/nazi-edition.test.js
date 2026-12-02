@@ -58,17 +58,24 @@ test('NAZI photos are re-encoded: no EXIF (location, phone, dates) is published'
   }
 });
 
-test('the NAZI look: his beard and red jacket, her highlights — and nobody else changes', async () => {
-  const p = edition.characterPalette;
-  assert.match(p.beard, /^#[0-9a-f]{6}$/i);
-  assert.equal(p.freckles, false);
-  assert.match(p.hairStreak, /^#[0-9a-f]{6}$/i);
-  assert.equal(edition.rescueLook.beard, p.beard);
+test('the NAZI look: their own faces and hair, and nobody else changes', async () => {
+  const { her, him } = edition.likeness;
+  for (const key of ['hairRoot', 'hairMid', 'hairEnds', 'highlight', 'brow', 'iris', 'lip']) assert.match(her[key], /^#[0-9a-f]{6}$/i, key);
+  for (const key of ['hair', 'beard', 'brow', 'iris', 'lip']) assert.match(him[key], /^#[0-9a-f]{6}$/i, key);
+  assert.equal(edition.rescueLook.boyHair, him.hair);
+  assert.match(edition.characterPalette.hairStreak, /^#[0-9a-f]{6}$/i);
   const sale = await import('../src/sale-content.js');
   const { edition: original } = await import('../src/memories.js');
   for (const other of [sale.edition, original]) {
-    assert.equal(other.characterPalette?.beard, undefined);
+    assert.equal(other.likeness, undefined);
     assert.equal(other.characterPalette?.hairStreak, undefined);
     assert.equal(other.rescueLook, undefined);
   }
+});
+
+test('the likeness is opt-in: characters.js keeps the storybook heads when an edition has none', () => {
+  const src = readFileSync(local('src/characters.js'), 'utf8');
+  assert.match(src, /if \(HER_LIKE\) \{[\s\S]{0,200}addHerHair[\s\S]{0,1200}addPrincessFace\(head\)/);
+  assert.match(src, /if \(HIS_LIKE\) \{[\s\S]{0,200}addHisHair[\s\S]{0,400}addBoyFace\(boyHead, skinMat\)/);
+  assert.match(src, /\(HER_LIKE \? \[\] : \[-1, 1\]\)\.map/, 'braids only without a likeness');
 });

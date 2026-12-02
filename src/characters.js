@@ -6,6 +6,11 @@ import { blinkFactor, addPrincessFace, addBoyFace } from './faces.js';
 import { createSkirt, addBodiceDetail, addHemPearls, dressMaterials } from './dress.js';
 import { addPrincessHairDetail, addBoyHair } from './hairdetail.js';
 import { guest, GUEST_LOOK } from './guest.js';
+import { LIKENESS, addHerHair, addHerFace, addHisHair, addHisFace } from './likeness.js';
+
+// An edition made for two real people describes their faces and hair (edition.likeness, see src/likeness.js).
+const HER_LIKE = LIKENESS.her ?? null;
+const HIS_LIKE = LIKENESS.him ?? null;
 
 // The colours themselves live in charpalette.js, as one family; see the note there.
 const SKIN = CHAR.skin;
@@ -165,7 +170,7 @@ function createHairChain({ parent, anchor, lengths, radii, rest, stiffness, damp
 // A princess tiara that wraps across the front of the head, above the bangs: a curved gold band
 // with a row of points (the tallest in the middle, with a pink jewel), blue gems and pearls.
 function addTiara(head, goldMat) {
-  const R = 0.29; // distance from the head centre
+  const R = HER_LIKE ? 0.25 : 0.29; // distance from the head centre (her own hair lies flatter than the bangs)
   const TH = 0.6; // polar angle from the crown: it sits above the bangs
   const onBand = (a, r = R) => {
     const s = Math.sin(TH);
@@ -370,36 +375,47 @@ export function createCouple(dressColor) {
   handBouquet.add(rose);
 
   const head = part(new THREE.Mesh(new THREE.SphereGeometry(0.22, 40, 28), skinMat), body, 0, 2.0, 0);
-  // Hair covers the crown and the back of the head, so the face stays visible
-  part(new THREE.Mesh(new THREE.SphereGeometry(0.245, 40, 28, 0, Math.PI * 2, 0, Math.PI * 0.36), hairMat), head, 0, 0.03, 0);
-  // Back of the head: a hair shell over the back half of the skull, down to the nape.
-  // phi in [PI, 2PI] is the back (z <= 0), so no skin shows from behind.
-  part(new THREE.Mesh(new THREE.SphereGeometry(0.252, 40, 28, Math.PI, Math.PI, 0, Math.PI * 0.62), hairMat), head, 0, 0, 0);
-  addPrincessHairDetail(head, hairMat, 0.245);
-  const princessBlinks = addPrincessFace(head);
+  let princessBlinks;
+  if (HER_LIKE) {
+    // her own hair and face, after the photographs (src/likeness.js)
+    addHerHair(head, HER_LIKE, 0.22);
+    princessBlinks = addHerFace(head, HER_LIKE, 0.22, skinMat);
+  } else {
+    // Hair covers the crown and the back of the head, so the face stays visible
+    part(new THREE.Mesh(new THREE.SphereGeometry(0.245, 40, 28, 0, Math.PI * 2, 0, Math.PI * 0.36), hairMat), head, 0, 0.03, 0);
+    // Back of the head: a hair shell over the back half of the skull, down to the nape.
+    // phi in [PI, 2PI] is the back (z <= 0), so no skin shows from behind.
+    part(new THREE.Mesh(new THREE.SphereGeometry(0.252, 40, 28, Math.PI, Math.PI, 0, Math.PI * 0.62), hairMat), head, 0, 0, 0);
+    addPrincessHairDetail(head, hairMat, 0.245);
+    princessBlinks = addPrincessFace(head);
+  }
   // A guest wears no tiara: the crown is what makes her the princess of this story, and the guests are not.
   if (!guest) addTiara(head, goldMat);
 
   // Earrings: gold studs with a pink drop
   const pinkGemMat = physMat({ color: '#ff5f8f', roughness: 0.08, metalness: 0.1, clearcoat: 1, clearcoatRoughness: 0.03, emissive: '#3a0f1f' });
+  // (a likeness can ask for her own earrings instead: a small metal drop in its colour)
+  const earMetal = HER_LIKE?.earring ? physMat({ color: HER_LIKE.earring, metalness: 1, roughness: 0.2 }) : null;
   [-1, 1].forEach((side) => {
-    part(new THREE.Mesh(new THREE.SphereGeometry(0.017, 10, 8), goldMat), head, side * 0.216, -0.03, 0);
-    part(new THREE.Mesh(new THREE.SphereGeometry(0.02, 10, 8), pinkGemMat), head, side * 0.222, -0.075, 0);
+    part(new THREE.Mesh(new THREE.SphereGeometry(0.017, 10, 8), earMetal ?? goldMat), head, side * 0.216, -0.03, 0);
+    part(new THREE.Mesh(new THREE.SphereGeometry(earMetal ? 0.013 : 0.02, 10, 8), earMetal ?? pinkGemMat), head, side * 0.222, earMetal ? -0.06 : -0.075, 0);
   });
   // A small pink bow on the side of the hair. A guest has her hair down and plain, so no bow.
   if (!guest) {
     const bowMat = physMat({ color: '#ffa8c4', roughness: 0.32, sheen: 0.7, sheenColor: new THREE.Color('#ffe0ec'), clearcoat: 0.5, clearcoatRoughness: 0.2 });
-    [-1, 1].forEach((side) => {
+    // (a likeness has her own hair, which has no bow in it)
+    if (!HER_LIKE) [-1, 1].forEach((side) => {
       const loop = part(new THREE.Mesh(new THREE.SphereGeometry(0.04, 10, 8), bowMat), head, 0.2 + side * 0.03, 0.13, 0.12);
       loop.scale.set(1, 0.6, 0.5);
       loop.rotation.z = side * 0.5;
     });
-    part(new THREE.Mesh(new THREE.SphereGeometry(0.018, 10, 8), bowMat), head, 0.2, 0.13, 0.125);
+    if (!HER_LIKE) part(new THREE.Mesh(new THREE.SphereGeometry(0.018, 10, 8), bowMat), head, 0.2, 0.13, 0.125);
   }
 
   // Two braids down her back. Each is a physics chain with a braided ribbon and a pink tie at the end
   const tieMat = physMat({ color: '#ffa8c4', roughness: 0.32, sheen: 0.7, sheenColor: new THREE.Color('#ffe0ec'), clearcoat: 0.5, clearcoatRoughness: 0.2 });
-  const braids = [-1, 1].map((side) => {
+  // (a likeness wears her hair down, so there are no braids)
+  const braids = (HER_LIKE ? [] : [-1, 1]).map((side) => {
     const braid = createHairChain({
       parent: head,
       anchor: { x: side * 0.17, y: 0.02, z: -0.13 },
@@ -445,8 +461,15 @@ export function createCouple(dressColor) {
   boy.add(boyBody);
   const torso = part(new THREE.Mesh(new THREE.CapsuleGeometry(0.27, 0.55, 12, 32), coatMat), boyBody, 0, 1.05, 0);
   const boyHead = part(new THREE.Mesh(new THREE.SphereGeometry(0.23, 40, 28), skinMat), boyBody, 0, 1.75, 0);
-  addBoyHair(boyHead, boyHairMat, boyHairLightMat, 0.235);
-  const boyBlinks = addBoyFace(boyHead, skinMat);
+  let boyBlinks;
+  if (HIS_LIKE) {
+    // his own hair and face, after the photographs (src/likeness.js)
+    addHisHair(boyHead, HIS_LIKE, 0.23, boyHairMat);
+    boyBlinks = addHisFace(boyHead, HIS_LIKE, 0.23, skinMat);
+  } else {
+    addBoyHair(boyHead, boyHairMat, boyHairLightMat, 0.235);
+    boyBlinks = addBoyFace(boyHead, skinMat);
+  }
   // Neck, a white collar with a pink bow tie, a dark vest with gold buttons, lapels and a belt
   const boyShirtMat = physMat({ color: guest ? GUEST_LOOK.him.shirt : CHAR.shirt, roughness: 0.48, sheen: 0.4, sheenColor: new THREE.Color('#ffffff'), map: guest ? null : clothWeave('tweed', 8) });
   const vestMat = physMat({ color: guest ? GUEST_LOOK.him.tie : CHAR.vest, roughness: 0.55, sheen: 0.7, sheenColor: new THREE.Color(CHAR.coatLight), sheenRoughness: 0.45, map: guest ? null : clothWeave('tweed', 6), normalMap: guest ? null : surfaceNormal('tweed', 5), normalScale: new THREE.Vector2(0.45, 0.45) });
