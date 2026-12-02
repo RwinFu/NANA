@@ -1868,6 +1868,7 @@ function adaptQuality(dt) {
 const birdCamPos = new THREE.Vector3();
 const birdCamLook = new THREE.Vector3();
 const birdCatPos = new THREE.Vector3();
+const birdShoulders = [new THREE.Vector3(), new THREE.Vector3()];
 function placeBirds(dt) {
   if (!hero) return;
   const { x, y, z } = hero.root.position;
@@ -1898,6 +1899,12 @@ function placeBirds(dt) {
     feedSpot: benchSeated ? { x: GARDEN_BENCH.x, y: 0, z: GARDEN_BENCH.z - 1.0 } : null,
     away,
     busy,
+    // the two of them dancing (the dance button): Joli and Boomer dance round them, on the music's beat
+    dancing: !riding && !benchSeated && !!hero.danceName?.(),
+    beat: audio.beat,
+    bpm: edition.music?.bpm,
+    // the tops of her sleeves, for a bird to stand on (only she has them: a guest house has no birds)
+    shoulders: birds.with && hero.perchPoints ? hero.perchPoints(birdShoulders) : null,
     quiet: !!letterView || !!glitch || anyDialogOpen(),
     cameraPos: camera.position,
     aspect: camera.aspect,

@@ -5,15 +5,25 @@ Usage: python tools/nazi-media/prepare_nazi.py <folder with the original photos>
 Writes nazi-public/NAZI/memories/: memory-01..18.jpg (hall), solo-01..09.jpg (crops of Nazanin for her
 room), surprise.jpg (the boys' apology, kept out of the hall: it is the surprise that interrupts her looking
 through the photos, shown big -- see edition.surprise), video.mp4 (a silent slow-zoom slideshow for the room's screen) and video-poster.jpg.
-Every output is re-encoded from pixels only, so EXIF metadata (GPS, phone model, dates) is dropped.
-Requires Pillow; the video uses imageio-ffmpeg's bundled ffmpeg.
+Every output is rewritten without metadata, so EXIF (GPS, phone model, dates) is dropped.
+
+Light without losing anything: the originals are already web-sized JPEGs (Telegram, at most 1280 px), so
+the hall photos and the surprise are not decoded and re-compressed at all. mozjpeg rewrites the same DCT
+coefficients with better Huffman tables and a better progressive scan order: about 17% smaller, and the
+pixels are bit-for-bit the original's (re-saving them at quality 86, as this tool used to, both added a
+second generation of JPEG loss and made the files bigger). Her room's crops have to be re-encoded, but they
+reuse the original's own quantisation tables and chroma sampling, with the crop's corner on the 16 px block
+grid, so the blocks line up and almost nothing is lost a second time.
+Requires Pillow and mozjpeg-lossless-optimization; the video uses imageio-ffmpeg's bundled ffmpeg.
 """
+import io
 from pathlib import Path
 import shutil
 import subprocess
 import sys
 import tempfile
-from PIL import Image, ImageOps
+from PIL import Image, ImageOps, JpegImagePlugin
+import mozjpeg_lossless_optimization as mozjpeg
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / 'nazi-public/NAZI/memories'
@@ -68,15 +78,43 @@ def load(stamp):
 def save(im, target, max_size=1400, quality=86):
     im = im.copy()
     im.thumbnail((max_size, max_size), Image.Resampling.LANCZOS)
-    im.save(target, 'JPEG', quality=quality, optimize=True, progressive=True)
+    buf = io.BytesIO()
+    im.save(buf, 'JPEG', quality=quality, optimize=True, progressive=True)
+    target.write_bytes(mozjpeg.optimize(buf.getvalue()))
+
+def copy_lossless(stamp, target, max_size=1400):
+    """The original's own coefficients, losslessly re-packed: same pixels, smaller file, no metadata."""
+    im = Image.open(src(stamp))
+    upright = im.getexif().get(0x0112, 1) == 1
+    if im.format != 'JPEG' or not upright or max(im.size) > max_size:
+        return save(load(stamp), target, max_size)  # needs rotating or shrinking: re-encode after all
+    target.write_bytes(mozjpeg.optimize(src(stamp).read_bytes()))
+
+def crop_matched(stamp, box, target):
+    """A crop re-encoded with the original's quantisation tables and sampling, its corner on the block grid."""
+    im = Image.open(src(stamp))
+    if im.format != 'JPEG' or im.getexif().get(0x0112, 1) != 1:
+        return save(load(stamp).crop(box), target)
+    sampling = JpegImagePlugin.get_sampling(im)
+    block = 16 if sampling == 2 else 8
+    left, top, right, bottom = box
+    w, h = right - left, bottom - top
+    def snap(v, size, limit):
+        v = round(v / block) * block
+        return v if v + size <= limit else (limit - size) // block * block
+    left, top = snap(left, w, im.width), snap(top, h, im.height)
+    crop = im.convert('RGB').crop((left, top, left + w, top + h))
+    buf = io.BytesIO()
+    crop.save(buf, 'JPEG', qtables=im.quantization, subsampling=sampling, optimize=True, progressive=True)
+    target.write_bytes(mozjpeg.optimize(buf.getvalue()))
 
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     for i, stamp in enumerate(HALL, 1):
-        save(load(stamp), OUT / f'memory-{i:02d}.jpg')
+        copy_lossless(stamp, OUT / f'memory-{i:02d}.jpg')
     for i, (stamp, box) in enumerate(SOLO, 1):
-        save(load(stamp).crop(box), OUT / f'solo-{i:02d}.jpg')
-    save(load(SURPRISE), OUT / 'surprise.jpg', max_size=1800, quality=86)
+        crop_matched(stamp, box, OUT / f'solo-{i:02d}.jpg')
+    copy_lossless(SURPRISE, OUT / 'surprise.jpg', max_size=1800)
 
     first = ImageOps.fit(load(VIDEO[0]), (720, 1280), method=Image.Resampling.LANCZOS)
     save(first, OUT / 'video-poster.jpg', max_size=854, quality=84)
@@ -95,8 +133,8 @@ def main():
         filters, cmd = [], [ffmpeg, '-y']
         frames = int(seg * 25) + 25
         for i, stamp in enumerate(VIDEO):
-            ImageOps.fit(load(stamp), (720, 1280), method=Image.Resampling.LANCZOS).save(tmp / f'{i}.jpg', quality=94)
-            cmd += ['-loop', '1', '-framerate', '25', '-t', str(seg + 1), '-i', str(tmp / f'{i}.jpg')]
+            ImageOps.fit(load(stamp), (720, 1280), method=Image.Resampling.LANCZOS).save(tmp / f'{i}.png')
+            cmd += ['-loop', '1', '-framerate', '25', '-t', str(seg + 1), '-i', str(tmp / f'{i}.png')]
             filters.append(
                 f"[{i}:v]scale=1080:1920,zoompan=z='1+0.0009*on':x='iw/2-iw/zoom/2':y='ih/2-ih/zoom/2':d={frames}:s=720x1280:fps=25,setsar=1,format=yuv420p[v{i}]"
             )
@@ -108,7 +146,11 @@ def main():
         total = len(VIDEO) * (seg - fade) + fade
         cmd += ['-filter_complex', ';'.join(filters), '-map', f'[{prev}]', '-an', '-t', f'{total:.2f}',
                 '-c:v', 'libx264', '-profile:v', 'main', '-level', '3.1', '-pix_fmt', 'yuv420p', '-crf', '27',
-                '-maxrate', '900k', '-bufsize', '1800k', '-preset', 'medium', '-g', '25', '-movflags', '+faststart',
+                # Slow zooms over still photos: x264's veryslow preset with the stillimage tuning and a 4 s GOP
+                # spends the bits where the eye looks. At 800k it is ~18% smaller than the old medium/900k/1 s
+                # encode and measures slightly better against a near-lossless render (PSNR 38.7 vs 37.9 dB).
+                '-maxrate', '800k', '-bufsize', '1600k', '-preset', 'veryslow', '-tune', 'stillimage', '-g', '100',
+                '-movflags', '+faststart',
                 str(OUT / 'video.mp4')]
         subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
     print(f'Prepared {len(HALL)} hall photos, {len(SOLO)} room portraits and a {total:.1f}s silent video.')

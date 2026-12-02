@@ -350,9 +350,11 @@ export function createCouple(dressColor) {
   });
 
   // Puffed sleeves with a lace cuff, on both arms
+  const puffs = []; // [inner (his side), outer]: where a bird can stand, see perchPoints()
   arms.forEach((pv) => {
     const puff = part(new THREE.Mesh(new THREE.SphereGeometry(0.105, 12, 10), dressMat), pv, 0, -0.02, 0);
     puff.scale.set(1, 0.85, 1);
+    puffs.push(puff);
     const cuff = part(new THREE.Mesh(new THREE.TorusGeometry(0.072, 0.014, 8, 20), petLaceMat), pv, 0, -0.4, 0);
     cuff.rotation.x = Math.PI / 2;
   });
@@ -1134,6 +1136,17 @@ const TURN_ACCEL = 60; // radians/second squared: the ramp at the start and the 
     };
   }
 
+  // Where a bird stands on her: the top of each puffed sleeve, [outer, inner] -- the outer one away from him (her
+  // arm on his side, arms[0], is the one at -x). Read off the sleeve itself, in the world, as it is drawn this
+  // frame -- so a bird on it moves with her walk, her turn, her arm and her sitting down, and stays on the sleeve
+  // whatever the likeness has done to her proportions. A touch outwards, clear of her hair. See SHOULDER in birds.js.
+  const perchOn = [new THREE.Vector3(0.055, 0.09, -0.01), new THREE.Vector3(-0.055, 0.09, -0.01)];
+  function perchPoints(out) {
+    puffs[1].updateWorldMatrix(true, false);
+    puffs[0].updateWorldMatrix(false, false);
+    return out.map((v, k) => v.copy(perchOn[k]).applyMatrix4(puffs[1 - k].matrixWorld));
+  }
+
   function toggleHolding() {
     if (alone) return false; // there is nobody beside her to take by the hand
     holding = !holding;
@@ -1170,7 +1183,7 @@ const TURN_ACCEL = 60; // radians/second squared: the ramp at the start and the 
   }
 
   return {
-    root, animate, setSitting, setRide, riding: () => rideAmount > 0.5, setDress, setEnvironment, measure, feet, stride: () => phase, toggleHolding, isHolding, nextDance, danceName,
+    root, animate, setSitting, setRide, riding: () => rideAmount > 0.5, setDress, setEnvironment, measure, feet, stride: () => phase, toggleHolding, isHolding, nextDance, danceName, perchPoints,
     // The game owns where she is really pointed; the model eases its own facing towards it so turns are animated
     // rather than snapped. `setFacing` is called every frame from the walk controls with the true heading.
     setFacing(yaw) { facingYaw = yaw; },

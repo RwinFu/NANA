@@ -4,6 +4,8 @@ import { existsSync, readFileSync } from 'node:fs';
 import {
   FEED, feedHeaps, feedStand, throwSeeds, seedAt,
   SHOW, showEnd, aliveAt, darkAt, cameraBlend, lineAt, whisperAt, trackEntry, showPose, companionSlot, perch, shotAt, DOOR,
+  SHOULDER, shoulderSpot, canPerch, DANCE, beatPulse, danceSlot, danceRoll,
+  FAREWELL, farewellPose, farewellAlive, farewellFade, farewellLineAt, RETURN, returnPose,
 } from '../src/birds.js';
 import { splitEmoji } from '../src/surprise.js';
 import { edition } from '../src/nazi-content.js';
@@ -35,7 +37,7 @@ test('the film says very little: their names and that they have come down from t
 });
 
 test('every word they say is theirs, and its emoji are pictures shipped with the edition', () => {
-  const all = [{ who: 'joli', text: b.subtitle }, ...b.whispers, ...b.lines, ...b.chatter, ...Object.values(b.moments).flat(), ...b.feed.thanks];
+  const all = [{ who: 'joli', text: b.subtitle }, ...b.whispers, ...b.lines, ...b.chatter, ...Object.values(b.moments).flat(), ...b.feed.thanks, ...b.farewell.lines, b.farewell.back];
   const pictograph = /\p{Extended_Pictographic}/u;
   for (const line of all) {
     assert.ok(['joli', 'boomer'].includes(line.who), line.text);
@@ -166,4 +168,75 @@ test('feeding is wired in: a button and F on the bench, seeds and pecks you can 
   const audio = read('src/audio.js');
   for (const fx of ['seeds', 'peck']) assert.match(audio, new RegExp(`\\n    ${fx}\\(`));
   assert.match(b.feed.button, /دون/);
+});
+
+test('on her shoulder: on the sleeve itself, smaller than in flight, and never on the bike, in a dance or at a run', () => {
+  const c = { ...her, shoulders: [{ x: 0.56, y: 1.33, z: -2.6 }, { x: 0.04, y: 1.33, z: -2.6 }] };
+  const s0 = shoulderSpot(0, c);
+  assert.equal(s0.x, 0.56, 'Joli on the outer one');
+  assert.ok(Math.abs(s0.y - (1.33 + SHOULDER.standY * SHOULDER.scale)) < 1e-9, 'its feet on the sleeve');
+  assert.equal(shoulderSpot(1, c).x, 0.04, 'Boomer on the one by Danial');
+  assert.equal(shoulderSpot(0, her), null, 'no shoulders, no perch');
+  assert.ok(SHOULDER.scale < 0.8 && SHOULDER.scale > 0.6);
+  assert.ok(canPerch(c, 1.5), 'walking: yes');
+  assert.ok(!canPerch(c, 6), 'running (6 m/s) shakes them off');
+  assert.ok(canPerch(c, 3.6), 'but not walking (3.6 m/s)');
+  assert.ok(!canPerch({ ...c, riding: true }, 0) && !canPerch({ ...c, dancing: true }, 0));
+  // the hero gives the tops of its sleeves, outer first, read off the sleeves themselves
+  const chars = read('src/characters.js');
+  assert.match(chars, /function perchPoints\(out\)/);
+  assert.match(chars, /puffs\[1 - k\]\.matrixWorld/);
+  const main = read('src/main.js');
+  assert.match(main, /shoulders: birds\.with && hero\.perchPoints \? hero\.perchPoints\(birdShoulders\) : null/);
+});
+
+test('dancing with them: a ring round the pair, a lap every eight beats, a bounce on every beat, a roll each in turn', () => {
+  const c = { ...her, away: { x: 1, z: 0 } };
+  const a = danceSlot(0, c, 0);
+  const b2 = danceSlot(1, c, 0);
+  assert.ok(Math.abs(a.centre.x - (c.x - 0.5)) < 1e-9, 'centred between her and Danial');
+  assert.ok(Math.hypot(a.x - b2.x, a.z - b2.z) > 2 * DANCE.r - 0.3, 'opposite each other');
+  const lap = danceSlot(0, c, DANCE.lap);
+  assert.ok(Math.hypot(lap.x - a.x, lap.z - a.z) < 1e-6, 'one lap in eight beats');
+  assert.ok(danceSlot(0, c, 0.5).y - danceSlot(0, c, 0).y > DANCE.bounce * 0.99, 'up between the beats, down on them');
+  assert.equal(beatPulse(3), 1);
+  assert.equal(beatPulse(3.5), 0);
+  assert.ok(Math.abs(danceRoll(0, 1 - 1e-9) - Math.PI * 2) < 1e-6 && danceRoll(0, 2) === 0, 'a full turn, whole');
+  assert.ok(danceRoll(1, 4.5) > 0 && danceRoll(0, 4.5) === 0, 'Boomer half a bar after Joli');
+  const main = read('src/main.js');
+  assert.match(main, /dancing: !riding && !benchSeated && !!hero\.danceName\?\.\(\)/);
+  assert.match(main, /beat: audio\.beat/);
+  assert.match(read('src/audio.js'), /get beat\(\) \{/);
+});
+
+test('goodbye after the letter: twice round her, up into the vault as light, gone in gold -- and back next time', () => {
+  assert.equal(b.farewell.lines.length, 2, 'two words, no more');
+  assert.match(b.farewell.lines[1].text, /نازنینم/);
+  assert.equal(b.moments.letter, undefined, 'the letter moment is the goodbye now');
+  const c = { ...her };
+  // circling her, close, at head height
+  for (const t of [1.5, 3, 5]) {
+    const p = farewellPose(t, 0, c);
+    assert.ok(Math.abs(Math.hypot(p.x - c.x, p.z - c.z) - FAREWELL.r) < 1e-6);
+    assert.ok(Math.abs(p.y - c.headY - 0.18) < 0.1);
+  }
+  const turns = (FAREWELL.spin * FAREWELL.rise) / (Math.PI * 2);
+  assert.ok(turns > 1.8 && turns < 2.4, `about twice round (${turns.toFixed(2)})`);
+  const top = farewellPose(FAREWELL.rise + FAREWELL.climb, 0, c);
+  assert.ok(top.y > c.headY + 4 && top.y < 9, 'high up in the vault, under its 10 m crown');
+  assert.equal(farewellAlive(FAREWELL.ghost[0]), 1);
+  assert.equal(farewellAlive(FAREWELL.ghost[1]), 0, 'back into light');
+  assert.equal(farewellFade(FAREWELL.fade[1]), 0, 'and gone');
+  assert.ok(FAREWELL.fade[1] < FAREWELL.end && FAREWELL.end < 12);
+  assert.equal(farewellLineAt(FAREWELL.lines[0] + 0.1), 0);
+  assert.equal(farewellLineAt(FAREWELL.lines[1] + 0.1), 1);
+  assert.equal(farewellLineAt(FAREWELL.rise + 2), -1, 'nothing said while they go');
+  // coming back: from above, down to her
+  assert.ok(returnPose(0, 0, c).y > c.headY + RETURN.from - 0.01);
+  assert.ok(Math.abs(returnPose(RETURN.down, 0, c).y - c.headY - 0.3) < 1e-6);
+  const src = read('src/birds.js');
+  assert.match(src, /name === 'letter' && data\.farewell && company && !used\.has\('farewell'\)/);
+  assert.match(src, /entry\.fire && !c\.busy\) \(gone \? comeBack\(\) : start\(\)\)/);
+  assert.match(read('src/style.css'), /\.bird-show\.is-farewell \.bird-bar \{ transform: none; \}/);
+  assert.match(read('src/audio.js'), /\n    farewell\(/);
 });
