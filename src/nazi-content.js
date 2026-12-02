@@ -181,7 +181,6 @@ edition.birds = {
     cats: [{ who: 'boomer', text: 'اون دوتا گربه رو از ما دور نگه دار! 😳' }, { who: 'joli', text: 'میشا داره نگامون می‌کنه… 👀' }],
     room: [{ who: 'joli', text: 'وای چقدر خوشگل افتادی تو این عکسا 😍' }],
     forgiven: [{ who: 'boomer', text: 'ما از اول می‌دونستیم می‌بخشیشون 😏' }],
-    letter: [{ who: 'joli', text: 'دانیال قشنگ نوشته بود… ولی ما بیشتر دوستت داریم 😏' }],
     ride: [{ who: 'boomer', text: 'یواش‌تر! پرامون ریخت! 😳' }, { who: 'joli', text: 'ما خودمون بال داریم‌ها، ولی باشه 😅' }],
     // the first time she sits on the bench with them
     bench: [{ who: 'boomer', text: 'گشنمونه… دون داری؟ 🥺' }],
@@ -196,6 +195,15 @@ edition.birds = {
       { who: 'joli', text: 'دقیقاً مثل قدیما… 💛' },
       { who: 'boomer', text: 'یه مشت دیگه؟ فقط یکی! 🥺' },
     ],
+  },
+  // After she has read the letter they say goodbye -- circle her twice and go back up, as light, into the vault
+  // (src/birds.js, FAREWELL). Two words, no more. The next time she walks in through the front door they come back.
+  farewell: {
+    lines: [
+      { who: 'boomer', text: 'دیگه باید برگردیم… 🥹' },
+      { who: 'joli', text: 'همیشه مواظبتیم نازنینم 💛' },
+    ],
+    back: { who: 'joli', text: 'برگشتیم! 🪶' },
   },
   skip: 'رد کردن',
 };

@@ -1617,6 +1617,7 @@ dialog.surprise-sheet img.emoji { display: inline-block; width: 1.15em; height: 
 .bird-bar-top { top: 0; transform: translateY(-101%); }
 .bird-bar-bottom { bottom: 0; transform: translateY(101%); }
 .bird-show.is-film .bird-bar { transform: none; }
+.bird-show.is-farewell .bird-bar { transform: none; } /* their goodbye is a scene too */
 .bird-flash { position: absolute; inset: 0; background: radial-gradient(circle at 50% 40%, #fff 0%, #fff7dc 45%, #ffe7a8 100%); opacity: 0; }
 .bird-flash.is-on { animation: bird-flash 1.3s ease-out forwards; }
 @keyframes bird-flash { 0% { opacity: 0; } 8% { opacity: 1; } 30% { opacity: 0.9; } 100% { opacity: 0; } }

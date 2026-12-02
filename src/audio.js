@@ -189,6 +189,12 @@ export function createAudio() {
     get musicOn() {
       return musicOn;
     },
+    // Where the music is, in beats (quarter notes) -- the birds dance on it (src/birds.js). Null when it is not
+    // playing: the house's own loop is the only music with a beat it knows (a song file would need analysing).
+    get beat() {
+      if (!ctx || !playing || !musicOn || songActive) return null;
+      return (step - (nextTime - ctx.currentTime) / STEP) / 2;
+    },
     get songPlaying() {
       return !!song && !song.paused;
     },
@@ -614,6 +620,20 @@ export function createAudio() {
     },
     // a cockatiel's whistle: a few quick rising-and-falling syllables with a flutter in them. Joli (0) a little lower
     // than Boomer (1).
+    // their goodbye: a music box going up and up over `seconds`, as they climb into the vault
+    farewell(seconds = 4.4) {
+      const context = ensureContext();
+      if (!context) return;
+      if (context.state === 'suspended') context.resume();
+      const t = context.currentTime;
+      const notes = [392.0, 493.88, 587.33, 739.99, 783.99, 987.77, 1174.66, 1479.98, 1567.98];
+      notes.forEach((f, k) => {
+        const when = t + (k / (notes.length - 1)) * seconds * 0.92;
+        tone(f, when, 2.2, 0.075, sfx);
+        tone(f * 2, when + 0.02, 1.4, 0.025, sfx);
+      });
+      noiseBurst(t, 0.95, 700, 0.05, 0.6); // a soft whoosh as they lift off
+    },
     chirp(who = 0, syllables = 2) {
       const context = ensureContext();
       if (!context) return;

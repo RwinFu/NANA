@@ -5,7 +5,10 @@
 // they rise over her head, there is a flash, and they are themselves again -- the grey one and the white one, crests
 // up, cheeks orange. Their names come up as a title, they settle beside her head and talk to her (subtitles, with
 // their own whistles). Then the camera gives the view back and they stay with her for the rest of the visit, one
-// either side of her head, now and then saying something in a bubble, or doing a loop round her.
+// either side of her head, now and then saying something in a bubble, or doing a loop round her. Now and then one
+// lands on her shoulder and rides along; when she and Danial dance they dance round them, on the music's beat; and
+// after she has read his letter they say goodbye and go back up into the sky -- to come down again the next time she
+// walks in through the front door.
 //
 // The timing, the door, the flight paths and the camera are plain functions of time and of where she is (below,
 // exported for tests/birds.test.js); createBirds puts them on the screen.
@@ -188,6 +191,120 @@ export function seedAt(seed, t) {
     y: lerp(seed.from.y, seed.to.y, k) + 0.45 * Math.sin(Math.PI * k),
     z: lerp(seed.from.z, seed.to.z, k),
     landed: k >= 1,
+  };
+}
+
+// ---------- on her shoulder -------------------------------------------------------------------------------------
+// Now and then one of them lands on her shoulder and rides along, wings folded, looking where she looks -- Joli on
+// the outer one (away from Danial), Boomer on the one next to him. If she stands still a while the other comes too.
+// Running shakes them off (they hop up and fly beside her again), and so do the bike, a dance and the seeds.
+// `c.shoulders` is [outer, inner]: the top of each puffed sleeve in the world, from the hero (perchPoints).
+// On her they are drawn a little smaller: the flying size is bigger than life so their faces read from the camera,
+// but at that size a bird on her shoulder would be as big as her head.
+export const SHOULDER = { scale: 0.72, maxSpeed: 4.4, stay: [16, 26], gap: [10, 18], first: 6, idleJoin: 4.5, standY: 0.118 };
+
+/** Where bird `i` stands on her shoulder (its feet on the sleeve), or null if there is no shoulder to stand on. */
+export function shoulderSpot(i, c) {
+  const s = c.shoulders?.[i];
+  if (!s) return null;
+  return { x: s.x, y: s.y + SHOULDER.standY * SHOULDER.scale, z: s.z };
+}
+
+/** Can they sit on her now? Not on the bike, not while the two of them dance, and not while she runs. */
+export function canPerch(c, speed) {
+  return !!c.shoulders && !c.riding && !c.dancing && speed < SHOULDER.maxSpeed;
+}
+
+// ---------- dancing with them -----------------------------------------------------------------------------------
+// When the two of them dance, Joli and Boomer dance round them: opposite each other on a ring round the pair, one lap
+// every eight beats, a bounce on every beat with their crests up, a nod on the beat, and a barrel roll each in turn.
+// `beat` is in beats: the music's own (audio.beat, so the bounce is on the music) or the clock at its tempo.
+export const DANCE = { lap: 8, r: 1.15, up: 0.5, bounce: 0.14, rollEvery: 8 };
+
+/** How hard the beat is felt at `beat`: 1 on it, falling to 0 between beats. */
+export function beatPulse(beat) {
+  return Math.max(0, Math.cos(Math.PI * 2 * beat)) ** 3;
+}
+
+/** Where bird `i` is in the dance. The ring is round the pair: between her and Danial, when he is beside her. */
+export function danceSlot(i, c, beat) {
+  const cx = c.x - (c.away ? c.away.x * 0.5 : 0);
+  const cz = c.z - (c.away ? c.away.z * 0.5 : 0);
+  const th = (beat / DANCE.lap) * Math.PI * 2 + i * Math.PI;
+  const r = DANCE.r + 0.08 * Math.sin((beat / 2) * Math.PI + i);
+  return {
+    x: cx + Math.cos(th) * r,
+    y: c.headY + DANCE.up + DANCE.bounce * Math.abs(Math.sin(Math.PI * beat)),
+    z: cz + Math.sin(th) * r,
+    centre: { x: cx, z: cz },
+  };
+}
+
+/** The barrel roll: bird `i` turns once round (2 pi) in the first beat of its turn, Joli then Boomer half a bar later. */
+export function danceRoll(i, beat) {
+  const k = (((beat + i * (DANCE.rollEvery / 2)) % DANCE.rollEvery) + DANCE.rollEvery) % DANCE.rollEvery;
+  return k < 1 ? Math.PI * 2 * smooth(k) : 0;
+}
+
+// ---------- goodbye ---------------------------------------------------------------------------------------------
+// After she has read Danial's letter (the first time she closes it, back in the hall), they say goodbye: they come
+// round in front of her, circle her twice with a word each, then spiral up into the hall's high vault, turning back
+// into blue light as they go, and are gone in a shower of gold. The camera tilts up to watch them go.
+// They are not gone for good: the next time she walks in through the front door, they come back down to her.
+export const FAREWELL = {
+  gather: 1.2, // from wherever they were to the ring round her
+  spin: 2.3, // radians a second round her
+  r: 0.72,
+  rise: 5.6, // the spiral up starts
+  climb: 4.4, // and lasts this long, to `height` over her head
+  height: 4.2,
+  ghost: [6.4, 8.6], // back into light
+  fade: [8.6, 9.8], // and gone
+  lines: [0.7, 3.5], // when each goodbye is said (data.farewell.lines)
+  lineFor: 2.6,
+  end: 11.0,
+};
+
+/** Where bird `i` is at goodbye time `t`, round her (`c` as for the film; `a0` the angle the ring starts at). */
+export function farewellPose(t, i, c, a0 = 0) {
+  const u = Math.max(0, t - FAREWELL.rise);
+  const k = clamp01(u / FAREWELL.climb);
+  const th = a0 + i * Math.PI + FAREWELL.spin * t + 1.6 * u * u * 0.25; // faster as they climb
+  const r = lerp(FAREWELL.r, 0.22, smooth(k));
+  return {
+    x: c.x + Math.cos(th) * r,
+    y: c.headY + 0.18 + 0.07 * Math.sin(3 * t + i * 2) + FAREWELL.height * k * k,
+    z: c.z + Math.sin(th) * r,
+  };
+}
+
+/** How much of a bird is left: 1 alive, back to a spirit by `ghost[1]`. */
+export function farewellAlive(t) {
+  return 1 - smooth((t - FAREWELL.ghost[0]) / (FAREWELL.ghost[1] - FAREWELL.ghost[0]));
+}
+
+/** And how much of the light: gone by `fade[1]`. */
+export function farewellFade(t) {
+  return 1 - smooth((t - FAREWELL.fade[0]) / (FAREWELL.fade[1] - FAREWELL.fade[0]));
+}
+
+/** The goodbye being said at `t` (index into data.farewell.lines), or -1. */
+export function farewellLineAt(t) {
+  return FAREWELL.lines.findIndex((s) => t >= s && t < s + FAREWELL.lineFor);
+}
+
+/** Coming back after a goodbye: down from the vault as light, round her once, and alive again at `revive`. */
+export const RETURN = { from: 3.6, down: 2.4, revive: 2.4, settle: 3.4 };
+
+export function returnPose(t, i, c) {
+  const k = clamp01(t / RETURN.down);
+  const th = i * Math.PI + 3.2 * t;
+  const r = lerp(0.3, 0.7, smooth(k));
+  const top = c.headY + RETURN.from;
+  return {
+    x: c.x + Math.cos(th) * r,
+    y: lerp(top, c.headY + 0.3, 1 - (1 - k) * (1 - k)),
+    z: c.z + Math.sin(th) * r,
   };
 }
 
@@ -429,7 +546,8 @@ export function createCockatiel(look) {
   let pitch = 0;
   let roll = 0;
   // `fold` 0 flying .. 1 standing with its wings folded; `peck` 0 .. 1 how far it is bent down to the ground
-  function pose(dt, { speed = 0, faceYaw = null, turn = 0, rate = 1, hop = 0, fold = 0, peck = 0 }) {
+  // `dance` 0 .. 1 how much it is dancing, `pulse` the beat (beatPulse), `spin` a barrel roll's angle
+  function pose(dt, { speed = 0, faceYaw = null, turn = 0, rate = 1, hop = 0, fold = 0, peck = 0, dance = 0, pulse = 0, spin = 0 }) {
     flap += dt * (speed > 2 ? 19 : 24) * rate * (1 - fold * 0.95);
     const beat = 0.5 + 0.5 * Math.sin(flap);
     // up is +z rotation for the right wing; the left one is mirrored by its pivot's scale, so it turns the other way
@@ -449,12 +567,14 @@ export function createCockatiel(look) {
       yaw += d * (1 - Math.exp(-dt * 6));
     }
     // upright when hovering, level when flying; standing, upright too, and bent right down to peck
-    const wantPitch = lerp(lerp(-0.5, -0.1, Math.min(1, speed / 3)), -0.42, fold) + 1.15 * peck;
-    pitch += (wantPitch - pitch) * (1 - Math.exp(-dt * (peck > 0 ? 18 : 5)));
+    // dancing: a nod on every beat (the whole bird, it is mostly head), quick enough to land on it
+    const wantPitch = lerp(lerp(-0.5, -0.1, Math.min(1, speed / 3)), -0.42, fold) + 1.15 * peck + dance * (0.42 * pulse - 0.12);
+    pitch += (wantPitch - pitch) * (1 - Math.exp(-dt * (peck > 0 ? 18 : dance > 0.1 ? 16 : 5)));
     roll += (Math.max(-0.6, Math.min(0.6, turn * 0.25)) - roll) * (1 - Math.exp(-dt * 5));
-    model.rotation.set(pitch, 0, roll);
+    model.rotation.set(pitch, 0, roll + spin);
     group.rotation.y = yaw;
-    crest.rotation.x = 0.12 * Math.sin(flap * 0.25);
+    // the crest: a little sway, right up when they dance (higher still on the beat)
+    crest.rotation.x = lerp(0.12 * Math.sin(flap * 0.25), 0.3 + 0.28 * pulse, dance);
     model.position.y = 0.012 * Math.sin(flap) * (1 - fold) + hop;
   }
 
@@ -553,7 +673,8 @@ export function createBirds({ scene, renderer, audio, data, say, hearts, onStart
     const bird = createCockatiel(data[key].look);
     bird.group.visible = false;
     scene.add(bird.group);
-    return { key, bird, pos: new THREE.Vector3(), prev: new THREE.Vector3(), loop: null };
+    // sh: on her shoulder ({ phase: 'in' | 'on', t, until }); scale: drawn smaller there; dance: 0 .. 1
+    return { key, bird, pos: new THREE.Vector3(), prev: new THREE.Vector3(), loop: null, sh: null, scale: 1, dance: 0, hopUp: 0 };
   });
   const sparks = createSparks(260);
   scene.add(sparks.points);
@@ -579,6 +700,16 @@ export function createBirds({ scene, renderer, audio, data, say, hearts, onStart
   const sparkGold = new THREE.Color('#ffd98a');
   const featherCols = [new THREE.Color('#ffffff'), new THREE.Color('#fff1a8'), new THREE.Color('#c9cbd2'), new THREE.Color('#ffb067')];
   let emitAcc = 0;
+  // how fast she is going (smoothed), how far she moved this frame, and how long she has stood still
+  let herPrev = null;
+  let herSpeed = 0;
+  const herStep = { x: 0, z: 0 };
+  let idle = 0;
+  let nextPerch = 0;
+  let nextJoin = 0;
+  let farewell = null; // { t, line, a0, from, rising, gone, hearts } while they say goodbye
+  let gone = false; // they have said goodbye: the next walk in through the front door brings them back
+  let arrive = null; // { t, revived } while they come back down
 
   ui.skip.addEventListener('click', () => skip());
   ui.feed.addEventListener('click', () => feedNow());
@@ -630,11 +761,13 @@ export function createBirds({ scene, renderer, audio, data, say, hearts, onStart
     queue.after = clock + 6;
     nextChatter = clock + 18;
     nextLoop = clock + 7;
+    nextPerch = clock + SHOULDER.first;
     audio?.duck?.(false);
     onEnd?.();
   }
 
   function skip() {
+    if (farewell) { farewell.t = Math.max(farewell.t, FAREWELL.fade[1] - 0.01); return; }
     if (!film) return;
     if (!film.revived) {
       film.revived = true;
@@ -841,14 +974,70 @@ export function createBirds({ scene, renderer, audio, data, say, hearts, onStart
     return result;
   }
 
+  // ---- on her shoulder ----
+  function perchOn(b) {
+    b.sh = { phase: 'in', t: 0, until: clock + lerp(SHOULDER.stay[0], SHOULDER.stay[1], Math.random()) };
+    b.loop = null;
+  }
+  function leavePerch(b) {
+    if (!b.sh) return;
+    if (b.sh.phase === 'on') { b.hopUp = 1; audio?.chirp?.(birds.indexOf(b), 1); }
+    b.sh = null;
+  }
+
   function updateCompany(dt, c) {
     if (feeding) {
+      birds.forEach((b) => leavePerch(b));
       const poses = updateFeed(dt, c);
       if (poses) { updateBubbles(c); return poses; }
     }
     const follow = 1 - Math.exp(-dt * (c.riding ? 9 : 3.6));
+    const dancing = !!c.dancing && !c.riding;
+    const beat = c.beat ?? (clock * (c.bpm || 76)) / 60;
+    const pulse = beatPulse(beat);
+    idle = herSpeed < 0.2 ? idle + dt : 0;
+    const perchOk = canPerch(c, herSpeed);
+    const poses = [];
     birds.forEach((b, i) => {
       b.prev.copy(b.pos);
+      b.dance += ((dancing ? 1 : 0) - b.dance) * (1 - Math.exp(-dt * 3));
+      b.hopUp = Math.max(0, b.hopUp - dt * 1.6);
+      if (b.sh && (!perchOk || clock > b.sh.until)) leavePerch(b);
+      // dancing round the two of them
+      if (dancing) {
+        const d = danceSlot(i, c, beat);
+        tmp.set(d.x, d.y, d.z);
+        if (b.pos.distanceTo(tmp) > 14) b.pos.copy(tmp);
+        else b.pos.lerp(tmp, 1 - Math.exp(-dt * 5));
+        poses.push({ dance: b.dance, pulse, spin: danceRoll(i, beat), face: Math.atan2(d.centre.x - b.pos.x, d.centre.z - b.pos.z) });
+        return;
+      }
+      // on her shoulder, or landing on it
+      const spot = b.sh && shoulderSpot(i, c);
+      if (b.sh && !spot) b.sh = null;
+      if (b.sh) {
+        b.sh.t += dt;
+        tmp.set(spot.x, spot.y, spot.z);
+        if (b.sh.phase === 'in') {
+          // carried along with her, so the landing is relative to her and not a chase
+          b.pos.x += herStep.x;
+          b.pos.z += herStep.z;
+          const dist = b.pos.distanceTo(tmp);
+          tmp.y += Math.min(0.3, dist * 0.5); // over the shoulder first, then down onto it
+          b.pos.lerp(tmp, 1 - Math.exp(-dt * (2.6 + 5 * Math.min(1, b.sh.t))));
+          if (dist < 0.035 || b.sh.t > 2.6) { b.sh.phase = 'on'; audio?.chirp?.(i, 1); }
+          poses.push({ fold: clamp01(1 - dist / 0.35), small: dist < 0.7, face: dist < 0.45 ? c.yaw : null });
+        } else {
+          b.pos.copy(tmp);
+          // mostly looking where she looks; now and then round at the camera, and a quick preen
+          const glance = c.cameraPos && Math.sin(clock * 0.55 + i * 2.3) > 0.72;
+          const face = glance ? Math.atan2(c.cameraPos.x - b.pos.x, c.cameraPos.z - b.pos.z) : c.yaw;
+          const preen = 0.28 * Math.max(0, Math.sin(clock * 1.1 + i * 3.1)) ** 12;
+          poses.push({ fold: 1, small: true, face, peck: preen, dance: 0 });
+        }
+        return;
+      }
+      // beside her head
       let target = companionSlot(i, c, clock);
       if (b.loop) {
         b.loop.t += dt;
@@ -861,18 +1050,152 @@ export function createBirds({ scene, renderer, audio, data, say, hearts, onStart
           target = { x: lerp(target.x, loop.x, wgt), y: lerp(target.y, loop.y, wgt), z: lerp(target.z, loop.z, wgt) };
         }
       }
-      tmp.set(target.x, target.y, target.z);
+      tmp.set(target.x, target.y + 0.35 * Math.sin(Math.PI * b.hopUp), target.z);
       if (b.pos.distanceTo(tmp) > 14) b.pos.copy(tmp); // she was moved (into town, onto the bike): they are just there
       else b.pos.lerp(tmp, b.loop ? Math.max(follow, 1 - Math.exp(-dt * 8)) : follow);
+      poses.push(b.dance > 0.05 ? { dance: b.dance, pulse } : null);
     });
-    if (!c.riding && clock > nextLoop) {
-      const i = Math.random() < 0.5 ? 0 : 1;
-      const b = birds[i];
-      b.loop = { t: 0, base: Math.atan2(b.pos.z - c.z, b.pos.x - c.x) };
+    // who lands on her next: one now and then; and if she stands still a while, the other one too
+    if (perchOk && !dancing) {
+      const free = birds.filter((b) => !b.sh && !b.loop);
+      if (free.length && clock > nextPerch) {
+        perchOn(free[Math.floor(Math.random() * free.length)]);
+        nextPerch = clock + lerp(SHOULDER.stay[0], SHOULDER.stay[1], Math.random()) + lerp(SHOULDER.gap[0], SHOULDER.gap[1], Math.random());
+        nextJoin = clock + SHOULDER.idleJoin;
+      } else if (free.length && birds.some((b) => b.sh) && idle > SHOULDER.idleJoin && clock > nextJoin) {
+        perchOn(free[0]);
+        nextJoin = clock + 30;
+      }
+    }
+    if (!c.riding && !dancing && clock > nextLoop) {
+      const flyers = birds.filter((b) => !b.sh);
+      if (flyers.length) {
+        const b = flyers[Math.floor(Math.random() * flyers.length)];
+        b.loop = { t: 0, base: Math.atan2(b.pos.z - c.z, b.pos.x - c.x) };
+      }
       nextLoop = clock + 10 + Math.random() * 8;
     }
     updateBubbles(c);
-    return null;
+    return poses;
+  }
+
+  // ---- goodbye, and coming back ----
+  function hideBubble() {
+    if (!bubble) return;
+    ui.bubbles[bubble.i].classList.remove('is-on');
+    ui.bubbles[bubble.i].hidden = true;
+    bubble = null;
+  }
+
+  function startFarewell(c) {
+    if (feeding) endFeed(false);
+    company = false;
+    farewell = { t: 0, line: -1, a0: Math.atan2(birds[0].pos.z - c.z, birds[0].pos.x - c.x), from: birds.map((b) => b.pos.clone()), rising: false, gone: false, hearts: [2.2, 4.1] };
+    birds.forEach((b) => { b.sh = null; b.loop = null; b.dance = 0; b.hopUp = 0; });
+    hideBubble();
+    queue.length = 0;
+    ui.root.classList.add('is-farewell');
+    audio?.duck?.(true);
+    audio?.chirp?.(0, 2);
+    window.setTimeout(() => audio?.chirp?.(1, 2), 300);
+    onStart?.();
+  }
+
+  function updateFarewell(dt, c) {
+    const F = farewell;
+    F.t += dt;
+    const t = F.t;
+    const lines = data.farewell?.lines ?? [];
+    const l = farewellLineAt(t);
+    if (l !== F.line) {
+      F.line = l;
+      if (l >= 0 && lines[l]) {
+        sayIn(ui.sub, lines[l]);
+        ui.sub.classList.remove('is-on');
+        void ui.sub.offsetWidth;
+        ui.sub.classList.add('is-on');
+        const i = keys.indexOf(lines[l].who);
+        audio?.chirp?.(i, 2);
+        birds[i].hop = 0.6;
+      } else ui.sub.classList.remove('is-on');
+    }
+    if (F.hearts.length && t >= F.hearts[0]) {
+      F.hearts.shift();
+      hearts?.(c.x, c.headY + 0.45, c.z);
+    }
+    if (t >= FAREWELL.rise && !F.rising) { F.rising = true; audio?.farewell?.(FAREWELL.climb); }
+    const alive = farewellAlive(t);
+    const fade = farewellFade(t);
+    const poses = birds.map((b, i) => {
+      b.prev.copy(b.pos);
+      const p = farewellPose(t, i, c, F.a0);
+      const w = smooth(t / FAREWELL.gather);
+      b.pos.set(lerp(F.from[i].x, p.x, w), lerp(F.from[i].y, p.y, w), lerp(F.from[i].z, p.z, w));
+      b.bird.setAlive(alive, fade);
+      return { ghost: alive < 0.5, hidden: t >= FAREWELL.fade[1] };
+    });
+    // gone: a shower of gold where they were, drifting down
+    if (t >= FAREWELL.fade[1] && !F.gone) {
+      F.gone = true;
+      ui.sub.classList.remove('is-on');
+      audio?.chime?.(1046.5);
+      birds.forEach((b) => {
+        for (let k = 0; k < 70; k += 1) sparks.emit(b.pos.x, b.pos.y, b.pos.z, featherCols[k % featherCols.length], { v: 1.4, life: 2.8, jitter: 0.15 });
+      });
+    }
+    if (t >= FAREWELL.end) finishFarewell();
+    return poses;
+  }
+
+  function finishFarewell() {
+    farewell = null;
+    gone = true;
+    armed = false;
+    birds.forEach((b) => { b.bird.group.visible = false; b.scale = 1; b.bird.group.scale.setScalar(1); });
+    ui.root.classList.remove('is-farewell');
+    ui.sub.classList.remove('is-on');
+    audio?.duck?.(false);
+    onEnd?.();
+  }
+
+  function comeBack() {
+    arrive = { t: 0, revived: false };
+    birds.forEach((b) => { b.bird.group.visible = true; b.bird.setAlive(0, 0); b.sh = null; b.loop = null; b.scale = 1; });
+    audio?.spirits?.(RETURN.revive);
+  }
+
+  function updateArrive(dt, c) {
+    const A = arrive;
+    A.t += dt;
+    const t = A.t;
+    if (t >= RETURN.revive && !A.revived) {
+      A.revived = true;
+      audio?.revive?.();
+      window.setTimeout(() => audio?.chirp?.(0, 3), 300);
+      window.setTimeout(() => audio?.chirp?.(1, 3), 600);
+      for (let k = 0; k < 90; k += 1) sparks.emit(c.x, c.headY + 0.35, c.z, featherCols[k % featherCols.length], { v: 2, life: 2, jitter: 0.2 });
+      if (data.farewell?.back) { queue.unshift(data.farewell.back); queue.after = 0; }
+    }
+    const alive = smooth((t - RETURN.revive) / 0.6);
+    const fade = smooth(t / 0.7);
+    const w = smooth((t - RETURN.down) / (RETURN.settle - RETURN.down));
+    const poses = birds.map((b, i) => {
+      b.prev.copy(b.pos);
+      const p = returnPose(t, i, c);
+      const q = companionSlot(i, c, clock);
+      b.pos.set(lerp(p.x, q.x, w), lerp(p.y, q.y, w), lerp(p.z, q.z, w));
+      b.bird.setAlive(alive, fade);
+      return { ghost: !A.revived };
+    });
+    if (t >= RETURN.settle) {
+      arrive = null;
+      gone = false;
+      company = true;
+      nextChatter = clock + 25;
+      nextLoop = clock + 8;
+      nextPerch = clock + SHOULDER.first;
+    }
+    return poses;
   }
 
   function updateBubbles(c) {
@@ -898,25 +1221,38 @@ export function createBirds({ scene, renderer, audio, data, say, hearts, onStart
   }
 
   return {
-    get showing() { return !!film; },
+    get showing() { return !!film || !!farewell; },
+    get gone() { return gone; },
     get with() { return company; },
     /** Every frame. `c`: { x, z, yaw, headY, riding, quiet, busy } -- where she is and what is going on. */
     update(dt, c) {
       clock += dt;
       lastC = c;
-      if (!film && !company) {
+      // how fast she is going: running shakes them off her shoulder (a jump of metres is a teleport, not a run)
+      herStep.x = 0; herStep.z = 0;
+      if (herPrev && dt > 0) {
+        const dx = c.x - herPrev.x;
+        const dz = c.z - herPrev.z;
+        const d = Math.hypot(dx, dz);
+        if (d < 1) { herStep.x = dx; herStep.z = dz; }
+        herSpeed += (Math.min(20, d / dt) - herSpeed) * (1 - Math.exp(-dt * 8));
+      }
+      herPrev = { x: c.x, z: c.z };
+      if (!film && !company && !farewell && !arrive) {
         const entry = trackEntry(armed, c.x, c.z);
         armed = entry.armed;
-        if (entry.fire && !c.busy) start();
+        if (entry.fire && !c.busy) (gone ? comeBack() : start());
         else if (entry.fire) armed = true; // try again once she is free
       }
       let poses = null;
       if (film) updateFilm(dt, c);
+      else if (farewell) poses = updateFarewell(dt, c);
+      else if (arrive) poses = updateArrive(dt, c);
       else if (company) poses = updateCompany(dt, c);
       // the seed button: on the bench, with them, and nothing else on the screen
       const canFeed = company && !feeding && !!c.seated && !!c.feedSpot && !c.quiet && !!data.feed;
       if (ui.feed.hidden === canFeed) ui.feed.hidden = !canFeed;
-      if (!film && !company) { sparks.update(dt); return; }
+      if (!film && !company && !farewell && !arrive) { sparks.update(dt); return; }
       // the birds' pose: facing where they fly, or her (the camera) while hovering
       emitAcc += dt;
       const emitEvery = film && !film.revived ? 1 / 45 : 1 / 14;
@@ -939,18 +1275,29 @@ export function createBirds({ scene, renderer, audio, data, say, hearts, onStart
         b.bird.group.position.copy(b.pos);
         b.bird.pose(dt, {
           speed, faceYaw, turn: dt > 0 ? (b.bird.yaw - before) / dt : 0, hop: 0.05 * Math.abs(Math.sin((b.hop || 0) * 12)),
-          fold: fp?.fold ?? 0, peck: fp?.peck ?? 0,
+          fold: fp?.fold ?? 0, peck: fp?.peck ?? 0, dance: fp?.dance ?? 0, pulse: fp?.pulse ?? 0, spin: fp?.spin ?? 0,
         });
-        const ghost = film && !film.revived;
-        if (emitting && !fp?.fold && (ghost || speed > 0.6 || (film && film.t < SHOW.perch))) {
+        // smaller on her shoulder (see SHOULDER)
+        b.scale += ((fp?.small ? SHOULDER.scale : 1) - b.scale) * (1 - Math.exp(-dt * 6));
+        b.bird.group.scale.setScalar(b.scale);
+        const ghost = (film && !film.revived) || fp?.ghost;
+        if (emitting && !fp?.fold && !fp?.hidden && (ghost || speed > 0.6 || (film && film.t < SHOW.perch))) {
           sparks.emit(b.pos.x, b.pos.y, b.pos.z, ghost ? sparkGhost : sparkGold, { v: 0.15, life: ghost ? 1.3 : 0.9 });
         }
-        b.bird.group.visible = !(film && film.t < SHOW.enter);
+        b.bird.group.visible = !(film && film.t < SHOW.enter) && !fp?.hidden;
       });
       sparks.update(dt);
     },
     /** The film's camera, mixed with the walking one: `{ pos, look, blend }`, or null when there is no film. */
     shot(c) {
+      if (farewell) {
+        const t = farewell.t;
+        tmp.addVectors(birds[0].pos, birds[1].pos).multiplyScalar(0.5);
+        // looking at her head while they circle it, then up after them as they climb (not all the way: she stays in it)
+        const look = { x: lerp(c.x, tmp.x, 0.6), y: lerp(c.headY, tmp.y, 0.75), z: lerp(c.z, tmp.z, 0.6) };
+        const blend = smooth(t / 1.4) * (1 - smooth((t - (FAREWELL.end - 1.3)) / 1.3));
+        return { pos: c.cameraPos ? { x: c.cameraPos.x, y: c.cameraPos.y, z: c.cameraPos.z } : look, look, blend };
+      }
       if (!film) return null;
       const s = shotAt(film.t, c);
       return { pos: s.pos, look: s.look, blend: cameraBlend(film.t, end) };
@@ -974,6 +1321,12 @@ export function createBirds({ scene, renderer, audio, data, say, hearts, onStart
     },
     /** Something happened ('cats', 'room', 'forgiven', 'letter', 'ride'): they have a word to say about it, once. */
     event(name) {
+      // the letter read: time to say goodbye (once a visit)
+      if (name === 'letter' && data.farewell && company && !used.has('farewell') && lastC) {
+        used.add('farewell');
+        startFarewell(lastC);
+        return;
+      }
       if (!company || used.has(name) || !data.moments?.[name]) return;
       used.add(name);
       queue.push(...data.moments[name]);
@@ -983,7 +1336,10 @@ export function createBirds({ scene, renderer, audio, data, say, hearts, onStart
     feed: () => feedNow(),
     get feeding() { return !!feeding; },
     // for checks from outside the page (the dev hook)
-    debug: () => ({ film: film && { ...film }, company, feeding: feeding && { t: +feeding.t.toFixed(2), standing: feeding.standing, left: feeding.seeds.filter((x) => !x.eaten).length }, positions: birds.map((b) => b.pos.toArray().map((v) => +v.toFixed(2))) }),
+    debug: () => ({ film: film && { ...film }, company, gone, farewell: farewell && +farewell.t.toFixed(2), arrive: arrive && +arrive.t.toFixed(2), perched: birds.map((b) => b.sh?.phase ?? null), dance: birds.map((b) => +b.dance.toFixed(2)), herSpeed: +herSpeed.toFixed(2), feeding: feeding && { t: +feeding.t.toFixed(2), standing: feeding.standing, left: feeding.seeds.filter((x) => !x.eaten).length }, positions: birds.map((b) => b.pos.toArray().map((v) => +v.toFixed(2))) }),
     startNow: () => { if (!film && !company) start(); },
+    perchNow: (i = 0) => { if (company && !birds[i].sh) perchOn(birds[i]); },
+    farewellNow: () => { if (company && lastC && !farewell) { used.add('farewell'); startFarewell(lastC); } },
+    comeBackNow: () => { if (gone && !arrive) comeBack(); },
   };
 }
