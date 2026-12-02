@@ -52,23 +52,100 @@ test('the Pages build publishes the edition at /NANA/NAZI/', () => {
 });
 
 test('NAZI photos are re-encoded: no EXIF (location, phone, dates) is published', () => {
-  for (const m of [...allMemories, { image: soloVideo.poster }]) {
+  for (const m of [...allMemories, { image: soloVideo.poster }, { image: edition.surprise.image }]) {
     const bytes = readFileSync(local(`nazi-public/${assetPath(m.image)}`));
     assert.equal(bytes.indexOf(Buffer.from('Exif\0\0')), -1, `${m.image} still carries EXIF`);
   }
 });
 
-test('the NAZI look: his beard and red jacket, her highlights — and nobody else changes', async () => {
-  const p = edition.characterPalette;
-  assert.match(p.beard, /^#[0-9a-f]{6}$/i);
-  assert.equal(p.freckles, false);
-  assert.match(p.hairStreak, /^#[0-9a-f]{6}$/i);
-  assert.equal(edition.rescueLook.beard, p.beard);
+test('the NAZI look: their own faces and hair, and nobody else changes', async () => {
+  const { her, him } = edition.likeness;
+  for (const key of ['hairRoot', 'hairMid', 'hairEnds', 'highlight', 'brow', 'iris', 'lip']) assert.match(her[key], /^#[0-9a-f]{6}$/i, key);
+  for (const key of ['hair', 'beard', 'brow', 'iris', 'lip']) assert.match(him[key], /^#[0-9a-f]{6}$/i, key);
+  assert.equal(edition.rescueLook.boyHair, him.hair);
+  assert.match(edition.characterPalette.hairStreak, /^#[0-9a-f]{6}$/i);
   const sale = await import('../src/sale-content.js');
   const { edition: original } = await import('../src/memories.js');
   for (const other of [sale.edition, original]) {
-    assert.equal(other.characterPalette?.beard, undefined);
+    assert.equal(other.likeness, undefined);
     assert.equal(other.characterPalette?.hairStreak, undefined);
     assert.equal(other.rescueLook, undefined);
   }
+});
+
+test('the likeness is opt-in: characters.js keeps the storybook heads when an edition has none', () => {
+  const src = readFileSync(local('src/characters.js'), 'utf8');
+  assert.match(src, /if \(HER_LIKE\) \{[\s\S]{0,200}addHerHair[\s\S]{0,1200}addPrincessFace\(head\)/);
+  assert.match(src, /if \(HIS_LIKE\) \{[\s\S]{0,200}addHisHair[\s\S]{0,400}addBoyFace\(boyHead, skinMat\)/);
+  assert.match(src, /\(HER_LIKE \? \[\] : \[-1, 1\]\)\.map/, 'braids only without a likeness');
+});
+
+test('the apology is a surprise at the end of the hall, big, and not one of the hall photos', () => {
+  const s = edition.surprise;
+  assert.ok(s, 'edition.surprise');
+  assert.ok(existsSync(local(`nazi-public/${assetPath(s.image)}`)), s.image);
+  assert.ok(!allMemories.some((m) => m.image === s.image), 'the surprise would be spoiled on the wall');
+  assert.match(s.title, /غلط کردیم/);
+  assert.ok(s.zoneZ < -25 && s.zoneZ > -36, 'near the end of the hall, before the letter');
+  const html = read('nazi.html');
+  for (const id of ['glitch', 'glitch-canvas', 'glitch-term', 'glitch-alert', 'glitch-label', 'surprise-dialog', 'surprise-photo', 'surprise-title', 'surprise-ok', 'surprise-no']) {
+    assert.match(html, new RegExp(`id="${id}"`), id);
+  }
+  // there is no way out but to forgive: no close button, and Esc is swallowed
+  const dialog = html.slice(html.indexOf('id="surprise-dialog"'), html.indexOf('</dialog>', html.indexOf('id="surprise-dialog"')));
+  assert.doesNotMatch(dialog, /data-close/);
+  const main = read('src/main.js');
+  assert.match(main, /surpriseDialog\.addEventListener\('cancel', \(event\) => event\.preventDefault\(\)\)/);
+  assert.match(main, /\$\('#surprise-ok'\)\.addEventListener\('click', forgive\)/);
+  // she cannot walk on while it is up, and the game loop is what checks for it
+  assert.match(main, /function startGlitch\(\) \{[^]*?setFilmRunning\?\.\(true\)/);
+  assert.match(main, /function forgive\(\) \{[^]*?setFilmRunning\?\.\(false\)/);
+  assert.match(main, /if \(started\) checkSurprise\(dt\);/);
+  // every visit: being forgiven is not remembered on the device (that read as "it never comes")
+  assert.match(main, /let forgiven = false;/);
+  assert.doesNotMatch(main, /localStorage\.setItem\([^)]*forgiv/i);
+  // the torn copy of the picture is drawn right after the render
+  assert.match(main, /renderer\.render\(scene, camera\);\s*\/\/[^\n]*\n\s*if \(glitch\) glitchFx\?\.draw\(renderer\.domElement\);/);
+  // the melted face, not the laughing one
+  assert.match(s.ok, /🫠/);
+  assert.doesNotMatch(s.ok, /😂/);
+  // and the frames viewer is just the frames again
+  assert.doesNotMatch(main, /stepMemory/);
+  // when it spins away it lands upright (it stays there for the cracked and «می‌بخشم» goes)
+  const spin = main.match(/step\.fx === 'tiny' \? (\d+)/);
+  assert.ok(spin && Number(spin[1]) % 360 === 0, 'the button would be left upside down');
+  // the emoji are written as pictures, not left to the font
+  assert.match(main, /setEmojiText\(\$\('#surprise-ok'\), s\.ok, s\.emojiBase\)/);
+  const css = read('src/style.css');
+  assert.match(css, /dialog\.surprise-sheet\b/);
+  assert.match(css, /\.glitch \{/);
+});
+
+test('a captured mouse never hides the cursor from something that has to be closed', () => {
+  const main = read('src/main.js');
+  const body = (name) => main.slice(main.indexOf(`function ${name}(`), main.indexOf('\n}\n', main.indexOf(`function ${name}(`)));
+  assert.match(body('openDialog'), /releaseLook\(\)/);
+  assert.match(body('watchLetter'), /releaseLook\(\)/);
+  assert.match(body('lookBlocked'), /letterView/);
+  assert.match(main, /isBlocked: lookBlocked/);
+  // and no dot in the middle of the screen
+  assert.doesNotMatch(read('src/style.css'), /look-locked::after/);
+});
+
+test('on a phone the stick is on the left and the right thumb turns the view', () => {
+  assert.equal(edition.stickLeft, true);
+  const css = read('src/style.css');
+  assert.match(css, /body\.stick-left \.joystick \{[^}]*left:/);
+  assert.match(css, /body\.stick-left \.jump-btn \{[^}]*right:/);
+  // the rescue game's thumb buttons are bigger on touch screens
+  assert.match(css, /@media \(pointer: coarse\) \{\s*\.rescue-touch[^]*?\.rescue-touch button \{ width: 88px; height: 88px;/);
+});
+
+test('no present in this house: no box, no necklace when she walks out of the castle', () => {
+  assert.equal(edition.present, false);
+  const main = read('src/main.js');
+  // the box and the necklace are only built when the edition has a present
+  assert.match(main, /if \(house\.present && edition\.present !== false\) \{\s*(\/\/[^\n]*\n\s*)*giftBox = createGiftBox/);
+  // and with no necklace the walk out of the door never starts the film
+  assert.match(main, /function beginGift\(\) \{\s*if \(!introFairy \|\| !necklace \|\| !giftBox\) return;/);
 });

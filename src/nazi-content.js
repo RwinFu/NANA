@@ -54,10 +54,42 @@ export const edition = {
     coat: '#c8262f', coatLight: '#e2474d', vest: '#25252b', trousers: '#3e5a7c',
     shirt: '#f4f1ea', belt: '#3a2a20', boyHair: '#1d1613', boyHairLight: '#3b2c25',
     boyShoe: '#1f1e23', bowTie: '#2a2a30',
-    beard: '#241a16', freckles: false,
     // the guest page's plain look keeps her hair colour too
     guestHair: '#8a6a50',
   },
+  // Their faces and hair, modelled on the photos (src/likeness.js).
+  likeness: {
+    her: {
+      // long straight hair past the shoulders, parted near the middle: dark-brown roots, warm brown lengths
+      // and lighter honey ends, framing her face
+      hairRoot: '#3b281e', hairMid: '#6f5141', hairEnds: '#a9875f', highlight: '#c8a97c', sheen: '#e9d4b4',
+      part: 0.012, length: 0.46,
+      brow: '#36251d', iris: '#4a2a18', lip: '#c47079', skinShade: '#e7b493', lid: '#c39080',
+      mole: [0.021, -0.05], earring: '#d6dae0',
+      // her height next to his: a little shorter than him, as in the photos (the storybook princess is 0.68)
+      scale: 0.8,
+    },
+    him: {
+      // a skin fade with volume on top, a neat full beard and moustache, thick straight brows
+      hair: '#1d1613', beard: '#221915', brow: '#1b1310', iris: '#2b1a12', lip: '#b06e6c', skinShade: '#e0a888',
+    },
+  },
+  // Their motorbike: a lime-green Benelli 180S like the one in the photo, built at 1:1 from its spec sheet
+  // (src/motorbike.js, src/ride.js). He rides, she sits behind him. It stands in the pit of its own track, east of
+  // the garden (src/moto-track.js), and is ridden only there.
+  motorbike: {
+    model: 'Benelli 180S',
+    color: '#bfd62a',
+    track: true,
+  },
+  // The mouse turns the view as it moves, no button held: one click on the scene captures it, Esc lets it go.
+  mouseLook: true,
+  // No present in this house: the fairy does not come back with a box when she walks out of the castle, and
+  // there is no necklace (src/main.js reads this next to house.present).
+  present: false,
+  // On a phone: the joystick under the left thumb, the right thumb drags the view round.
+  stickLeft: true,
+
   // The same two in the 2-D rescue game: his red jacket, jeans and beard; her highlighted hair.
   rescueLook: {
     tunic: '#c8262f', cape: '#2a2a30', legs: '#34506f', boyHair: '#1d1613', beard: '#241a16',
@@ -85,6 +117,22 @@ export const letterParagraphs = [
 
 export const memoryImage = (filename) => assetUrl(`NAZI/memories/${filename}`);
 
+// Near the end of the hall (z < zoneZ, a few metres before the letter) the house is "hacked" (src/surprise.js),
+// goes black, and the boys' apology fills the screen. She has to forgive them to walk on. Once a visit, the
+// first time she gets there. It is not a hall frame, so nothing gives it away.
+edition.surprise = {
+  image: memoryImage('surprise.jpg'),
+  zoneZ: -31,
+  kicker: 'سیستم هک شد… یه پیام فوری داری 📡',
+  title: 'نازنین، غلط کردیم! 🙏',
+  alt: 'دوازده تا دانیال با تابلوی «نازنین غلط کردیم لطفا مارو ببخش»',
+  ok: 'باشه، بخشیدمتون 🫠',
+  no: 'نمی‌بخشم 😤',
+  after: 'آشتی کردیم ❤️ حالا برو سراغ نامه‌ت…',
+  // the emoji are pictures (src/surprise.js, EMOJI), so they show on phones whose font has no 🫠
+  emojiBase: assetUrl('NAZI/emoji/'),
+};
+
 const frame = (name, color, glow) => ({ name, color, glow });
 const memory = (id, title, caption, chapter, file, metal) => ({
   id, title, caption, chapter, image: memoryImage(file), frame: metal,
@@ -110,7 +158,7 @@ export const memories = [
   memory('autumn-kiss', 'بوسه‌ی پاییزی', 'نزدیک‌تر از این نمیشه.', 'پاییز', 'memory-15.jpg', frame('ابریشم یاسی', '#8e6fb0', '#d9c2ff')),
   memory('by-the-fence', 'سر به سر', 'سرمو که رو شونه‌ت می‌ذارم، دنیا آروم میشه.', 'آرامش', 'memory-16.jpg', frame('عاج صدفی', '#e8dccb', '#fff3e0')),
   memory('moon-street', 'ماه هم بود', 'توی آسمون ماه بود؛ ولی ماهِ من کنارم بود.', 'شهر', 'memory-17.jpg', frame('کاج و طلا', '#2f5e4a', '#ffe27a')),
-  memory('forgive-us', 'نازنین، غلط کردیم!', 'یازده تا دانیال، یه خواهش: لطفاً ما رو ببخش ❤️', 'قاب آخر', 'memory-18.jpg', frame('طلای جشن', '#e6b931', '#fff085')),
+  memory('wanted', 'تحت تعقیب', 'تحت تعقیب برای دزدیدن دلم؛ جایزه: یه عمر کنار هم.', 'خیابون', 'memory-18.jpg', frame('طلای جشن', '#e6b931', '#fff085')),
 ];
 
 // Her room: nine portraits of Nazanin, cropped from the couple photos.

@@ -22,6 +22,7 @@ const SONG_URL = edition.songUrl ? assetUrl(edition.songUrl) : null;
 
 export function createAudio() {
   let ctx = null;
+  let engineNodes = null; // the motorbike's engine, while it runs
   let master = null;
   let sfx = null;
   let musicOn = true;
@@ -297,6 +298,204 @@ export function createAudio() {
       for (let i = 0; i < 4; i += 1) {
         noiseBurst(t + i * 0.075, 0.075, 1800 + (i % 2) * 900, 0.035, 0.9);
       }
+    },
+    // The motorbike's engine: a single-cylinder thump that follows the real rpm (src/ride.js). Called every frame
+    // while riding with on = true, and once with on = false to fade it out. A four-stroke single fires once every
+    // two turns, so the beat is rpm / 120 per second; a sawtooth an octave above gives it the rasp, and a lowpass
+    // that opens with the throttle gives it the bark.
+    engine(on, rpm = 1500, throttle = 0) {
+      const context = ctx;
+      if (!context) return;
+      if (!engineNodes) {
+        if (!on) return;
+        const fire = context.createOscillator();
+        fire.type = 'sawtooth';
+        const body = context.createOscillator();
+        body.type = 'square';
+        const thump = context.createOscillator(); // the firing pulse, as an amplitude wobble
+        thump.type = 'sine';
+        const thumpDepth = context.createGain();
+        thumpDepth.gain.value = 0.5;
+        const filter = context.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.Q.value = 3;
+        const pulse = context.createGain();
+        pulse.gain.value = 0.5;
+        const level = context.createGain();
+        level.gain.value = 0;
+        fire.connect(filter);
+        body.connect(filter);
+        filter.connect(pulse);
+        thump.connect(thumpDepth);
+        thumpDepth.connect(pulse.gain);
+        pulse.connect(level);
+        level.connect(sfx);
+        fire.start();
+        body.start();
+        thump.start();
+        engineNodes = { fire, body, thump, filter, level };
+      }
+      const n = engineNodes;
+      const now = context.currentTime;
+      const beat = Math.max(8, rpm / 120);
+      n.thump.frequency.setTargetAtTime(beat, now, 0.03);
+      n.fire.frequency.setTargetAtTime(beat * 2, now, 0.03);
+      n.body.frequency.setTargetAtTime(beat, now, 0.03);
+      n.filter.frequency.setTargetAtTime(260 + throttle * 1400 + rpm * 0.08, now, 0.05);
+      n.level.gain.setTargetAtTime(on ? 0.05 + throttle * 0.05 : 0, now, on ? 0.08 : 0.25);
+      if (!on) {
+        const nodes = n;
+        engineNodes = null;
+        setTimeout(() => { try { nodes.fire.stop(); nodes.body.stop(); nodes.thump.stop(); } catch { /* already stopped */ } }, 1500);
+      }
+    },
+    // two notes at once, the way a small bike's horn sounds
+    horn() {
+      const context = ensureContext();
+      if (!context) return;
+      if (context.state === 'suspended') context.resume();
+      const t = context.currentTime;
+      [415, 520].forEach((f) => {
+        const osc = context.createOscillator();
+        const gain = context.createGain();
+        osc.type = 'square';
+        osc.frequency.value = f;
+        gain.gain.setValueAtTime(0.0001, t);
+        gain.gain.exponentialRampToValueAtTime(0.06, t + 0.02);
+        gain.gain.setValueAtTime(0.06, t + 0.32);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.4);
+        osc.connect(gain);
+        gain.connect(sfx);
+        osc.start(t);
+        osc.stop(t + 0.42);
+      });
+    },
+    // The house "breaking" before the surprise: stuttering static that gets denser, a buzzing carrier that jumps
+    // about, and a power-down at the end. `seconds` is the length of the glitch (GLITCH_SECONDS in surprise.js).
+    glitch(seconds = 3.6) {
+      const context = ensureContext();
+      if (!context) return;
+      if (context.state === 'suspended') context.resume();
+      const t = context.currentTime;
+      const end = seconds - 0.45; // the blackout is silent
+      for (let w = 0.1; w < end;) {
+        const k = w / end;
+        const len = 0.025 + Math.random() * (k < 0.25 ? 0.05 : 0.14);
+        noiseBurst(t + w, len, 300 + Math.random() * 5200, 0.04 + 0.3 * k * k, 0.6);
+        w += len + Math.random() * 0.16 * (1 - k) + 0.01;
+      }
+      const osc = context.createOscillator();
+      const gain = context.createGain();
+      osc.type = 'square';
+      for (let w = 0.6; w < end; w += 0.06) osc.frequency.setValueAtTime(60 + Math.random() * 900, t + w);
+      osc.frequency.setValueAtTime(220, t + end);
+      osc.frequency.exponentialRampToValueAtTime(28, t + end + 0.35);
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.setValueAtTime(0.0001, t + 0.6);
+      gain.gain.exponentialRampToValueAtTime(0.05, t + end - 0.2);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + end + 0.4);
+      osc.connect(gain);
+      gain.connect(sfx);
+      osc.start(t);
+      osc.stop(t + end + 0.45);
+      // a modem's chatter under it while the terminal types: quick high beeps
+      for (let w = 0.55; w < end - 0.3; w += 0.05 + Math.random() * 0.06) {
+        const beep = context.createOscillator();
+        const bg = context.createGain();
+        beep.type = 'square';
+        beep.frequency.value = 1200 + Math.floor(Math.random() * 6) * 300;
+        bg.gain.setValueAtTime(0.018, t + w);
+        bg.gain.setValueAtTime(0.0001, t + w + 0.03);
+        beep.connect(bg);
+        bg.connect(sfx);
+        beep.start(t + w);
+        beep.stop(t + w + 0.035);
+      }
+    },
+    // The "نمی‌بخشم" button's sounds (src/main.js, dodgeNo): a laser zap, an error buzz, a whoosh, a crack
+    zap() {
+      const context = ensureContext();
+      if (!context) return;
+      if (context.state === 'suspended') context.resume();
+      const t = context.currentTime;
+      const osc = context.createOscillator();
+      const gain = context.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(1800, t);
+      osc.frequency.exponentialRampToValueAtTime(90, t + 0.22);
+      gain.gain.setValueAtTime(0.08, t);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.25);
+      osc.connect(gain); gain.connect(sfx);
+      osc.start(t); osc.stop(t + 0.26);
+      noiseBurst(t, 0.12, 3000, 0.12, 0.8);
+    },
+    denied() {
+      const context = ensureContext();
+      if (!context) return;
+      if (context.state === 'suspended') context.resume();
+      const t = context.currentTime;
+      [0, 0.17].forEach((w) => {
+        const osc = context.createOscillator();
+        const gain = context.createGain();
+        osc.type = 'square';
+        osc.frequency.value = 140;
+        gain.gain.setValueAtTime(0.0001, t + w);
+        gain.gain.exponentialRampToValueAtTime(0.09, t + w + 0.01);
+        gain.gain.setValueAtTime(0.09, t + w + 0.12);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t + w + 0.14);
+        osc.connect(gain); gain.connect(sfx);
+        osc.start(t + w); osc.stop(t + w + 0.15);
+      });
+    },
+    whoosh() {
+      const context = ensureContext();
+      if (!context) return;
+      if (context.state === 'suspended') context.resume();
+      const t = context.currentTime;
+      const src = context.createBufferSource();
+      src.buffer = noiseBuffer();
+      const band = context.createBiquadFilter();
+      band.type = 'bandpass';
+      band.Q.value = 2;
+      band.frequency.setValueAtTime(300, t);
+      band.frequency.exponentialRampToValueAtTime(4000, t + 0.35);
+      const gain = context.createGain();
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.exponentialRampToValueAtTime(0.35, t + 0.12);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.4);
+      src.connect(band); band.connect(gain); gain.connect(sfx);
+      src.start(t, 0, 0.42); src.stop(t + 0.42);
+    },
+    crack() {
+      const context = ensureContext();
+      if (!context) return;
+      if (context.state === 'suspended') context.resume();
+      const t = context.currentTime;
+      noiseBurst(t, 0.05, 5200, 0.4, 0.7);
+      noiseBurst(t + 0.04, 0.09, 2400, 0.3, 1);
+      noiseBurst(t + 0.1, 0.18, 700, 0.22, 1.2);
+      [2600, 3400, 2100].forEach((f, i) => tone(f, t + 0.05 + i * 0.05, 0.12, 0.05, sfx));
+    },
+    // a cartoon "boing" and a two-note giggle: something silly is about to happen
+    boing() {
+      const context = ensureContext();
+      if (!context) return;
+      if (context.state === 'suspended') context.resume();
+      const t = context.currentTime;
+      const osc = context.createOscillator();
+      const gain = context.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(180, t);
+      osc.frequency.exponentialRampToValueAtTime(720, t + 0.16);
+      osc.frequency.exponentialRampToValueAtTime(260, t + 0.5);
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.exponentialRampToValueAtTime(0.22, t + 0.03);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.6);
+      osc.connect(gain);
+      gain.connect(sfx);
+      osc.start(t);
+      osc.stop(t + 0.62);
+      [880, 1175, 880, 1175].forEach((f, i) => tone(f, t + 0.55 + i * 0.09, 0.14, 0.09, sfx));
     },
     fanfare() {
       const context = ensureContext();

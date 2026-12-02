@@ -13,7 +13,11 @@ import { createFrameCost } from './frame-cost.js';
 import { buildWorld, LAYOUT } from './world.js';
 import { createCouple } from './characters.js';
 import { createEnvelope } from './envelope.js';
-import { createControls, isSolid } from './controls.js';
+import { createControls, isSolid, setParkedBike, setTrack } from './controls.js';
+import { TRACK, buildMotoTrack, trackWalkable, trackSolid, rideable, trackInfo, createLapTimer } from './moto-track.js';
+import { createMotorbike } from './motorbike.js';
+import { createRide } from './ride.js';
+import { createBikeHud } from './bike-hud.js';
 import { createAudio } from './audio.js';
 import { createFx } from './fx.js';
 import { createTrail } from './trail.js';
@@ -27,6 +31,7 @@ import {
   GIFT_SECONDS, giftReady, giftBeat, necklacePose, NECK_POSE, GIFT_LINES, GIFT_AFTER,
 } from './gift.js';
 import { giftCamera, giftCameraBlend, keepCameraClear } from './gift-camera.js';
+import { GLITCH_SECONDS, inSurpriseZone, surpriseReady, createGlitchFx, setEmojiText, NO_STEPS, dodgeTarget } from './surprise.js';
 import { composePostcard, canvasToBlob } from './postcard.js';
 import { createRescueGame, showHowTo } from './rescue.js';
 import { house, GUEST_AS, GUEST_AS_DEFAULT, GUEST_AS_LABEL } from './guest.js';
@@ -231,6 +236,14 @@ let decor = null;
 let trail = null;
 let houseSparkles = null;
 let footprints = null;
+// the motorbike (edition.motorbike): set up with the world, so declared with it -- see the section below
+let motorbike = null; // the model (src/motorbike.js)
+let ride = null; // its motion (src/ride.js): parked or ridden, it is always where the ride says
+let bikeHud = null;
+let riding = false;
+let motoTrack = null; // the track it is ridden on (src/moto-track.js)
+let lapTimer = null;
+let lookHintShown = 0;
 let envelope = null;
 let controls = null;
 // Her bouquet, and how many roses she has bought. These belong up here with the other scene refs:
@@ -374,7 +387,9 @@ if (renderer) {
   // The present's own props: the box the fairy carries, and the necklace inside it. The necklace is built
   // once and lives on her neck afterwards, so there is one necklace and not one per scene. A guest has no
   // present and no fairy (see src/guest.js), so neither is built -- and nothing downstream can show them.
-  if (house.present) {
+  // An edition can leave the present out (edition.present === false): the fairy still flies the intro, but she
+  // never comes back with a box, and there is no necklace to put on -- nothing below is built, so nothing shows.
+  if (house.present && edition.present !== false) {
     giftBox = createGiftBox((o) => o);
     giftBox.visible = false;
     scene.add(giftBox.group);
@@ -396,6 +411,28 @@ if (renderer) {
   if (necklace) hero.dressSpace.add(necklace.worn);
   // Start in the garden, not at the origin: the origin is the middle of the door, and the couple sank into it before the walk began
   hero.root.position.copy(LAYOUT.spawn);
+  // Their motorbike, parked in the garden (only an edition that has one, and only in the family's house: a
+  // guest walks in alone, and the bike is for two). Built before the environment map is handed out, so its
+  // paint and chrome get the same reflections as the characters.
+  if (edition.motorbike && !house.person) {
+    // the bike lives at its track, east of the garden, and is only ridden there
+    motoTrack = buildMotoTrack(scene);
+    setTrack({
+      walkable: trackWalkable,
+      solid: trackSolid,
+      rideable,
+      offroad: (x, z) => !trackInfo(x, z).onTrack,
+    });
+    lapTimer = createLapTimer();
+    const park = TRACK.pit;
+    motorbike = createMotorbike({ color: edition.motorbike.color });
+    ride = createRide({ x: park.x, z: park.z, heading: park.heading });
+    motorbike.setStand(true);
+    motorbike.pose(ride.state);
+    scene.add(motorbike.group);
+    setParkedBike(ride.state);
+    bikeHud = createBikeHud(ride.spec);
+  }
   // A soft studio reflection for the characters' glossy parts (hair, eyes, gold, shoes)
   const pmrem = new THREE.PMREMGenerator(renderer);
   hero.setEnvironment(pmrem.fromScene(new RoomEnvironment(), 0.04).texture);
@@ -428,9 +465,14 @@ if (renderer) {
     // Not hero.root: the model object is what carries setFacing(), which is how a heading becomes a drawn
     // facing. Passing the root meant the call was skipped and she was never turned at all.
     playerModel: hero,
-    isBlocked: () => !started || anyDialogOpen(),
+    isBlocked: lookBlocked,
     onTapFrame: tapFrame,
+    // the mouse turns the view without a button held (pointer lock), in an edition that asks for it
+    mouseLook: !!edition.mouseLook,
+    onLockedClick: lockedClick,
+    onLookLock: lookLockChanged,
   });
+  controls.onHorn = () => audio.horn();
 
   // Compile every shader now, while the loading screen is still up. Left to itself, three.js compiles a
   // material the first time it is *drawn*, which is why the game hitches when the couple first reach the
@@ -476,6 +518,8 @@ function toast(text, ms = 2800) {
 let lastFocus = null;
 function openDialog(dialog) {
   if (dialog.open) return;
+  // anything opened has buttons on it: a captured mouse has no cursor to press them with
+  releaseLook();
   const active = document.activeElement;
   if (active && active !== document.body) lastFocus = active;
   dialog.showModal();
@@ -518,6 +562,197 @@ function openMemory(index) {
   showMemory(index);
   openDialog(dom.memory);
   $('#memory-next').focus({ preventScroll: true });
+}
+
+// ---------- the surprise: "Nazanin, we messed up" (edition.surprise, src/surprise.js) ----------------------
+//
+// Near the end of the hall, just before the letter, the house breaks: the picture shakes, tears and fills with
+// static, goes black, and the boys' apology is there, full screen. The only way on is to forgive them.
+// Every visit (every time the page is opened), the first time she gets to the end of the hall. It used to be
+// remembered on the device once forgiven, which read as "it never comes" to anyone who had seen it once.
+const surpriseDialog = document.getElementById('surprise-dialog');
+let glitch = null; // { t } while the house is being "hacked"
+let glitchFx = null;
+let forgiven = false; // for this visit
+let noTries = 0; // how many goes at "نمی‌بخشم" (NO_STEPS in src/surprise.js)
+let noBusy = false; // a step is still playing: the next go waits for it
+let noHome = null; // where the button sits in the layout, before it starts running
+
+function checkSurprise(dt) {
+  if (glitch) {
+    glitch.t += dt;
+    glitchFx?.update(glitch.t);
+    if (glitch.t >= GLITCH_SECONDS) openSurprise();
+    return;
+  }
+  const s = edition.surprise;
+  if (!s || !surpriseDialog || !hero) return;
+  const { x, z } = hero.root.position;
+  if (!surpriseReady({
+    started, forgiven, running: surpriseDialog.open,
+    inZone: inSurpriseZone(x, z, { zoneZ: s.zoneZ }),
+    busy: riding || benchSeated || !!gift || !!letterView || anyDialogOpen(),
+  })) return;
+  startGlitch();
+}
+
+function startGlitch() {
+  if (glitch || !surpriseDialog) return;
+  glitch = { t: 0 };
+  releaseLook();
+  controls?.setJoystick(0, 0, false);
+  controls?.setFilmRunning?.(true);
+  dom.prompt.hidden = true;
+  if (!glitchFx) {
+    glitchFx = createGlitchFx({
+      target: renderer.domElement,
+      overlay: $('#glitch'),
+      canvas: $('#glitch-canvas'),
+      term: $('#glitch-term'),
+      alert: $('#glitch-alert'),
+      label: $('#glitch-label'),
+    });
+  }
+  glitchFx.start();
+  audio.glitch(GLITCH_SECONDS);
+  // the photo is loaded while the screen is breaking, so it is all there the moment it appears
+  new Image().src = edition.surprise.image;
+}
+
+function openSurprise() {
+  const s = edition.surprise;
+  glitch = null;
+  glitchFx?.stop();
+  setEmojiText($('#surprise-kicker'), s.kicker, s.emojiBase);
+  setEmojiText($('#surprise-title'), s.title, s.emojiBase);
+  setEmojiText($('#surprise-ok'), s.ok, s.emojiBase);
+  const noBtn = $('#surprise-no');
+  noTries = 0;
+  noBusy = false;
+  noHome = null;
+  noBtn.hidden = false;
+  noBtn.className = 'surprise-no';
+  setEmojiText(noBtn, s.no, s.emojiBase);
+  noBtn.style.transform = '';
+  noBtn.style.scale = '';
+  $('#surprise-ok').style.transform = '';
+  const img = $('#surprise-photo');
+  img.alt = s.alt;
+  img.src = s.image;
+  openDialog(surpriseDialog);
+  $('#surprise-ok').focus({ preventScroll: true });
+  audio.boing();
+}
+
+// Something left behind where the button was a moment ago (its ghost, or ACCESS DENIED), fixed over the card
+function leaveBehind(rect, className, content, ms) {
+  const el = document.createElement('div');
+  el.className = className;
+  el.setAttribute('aria-hidden', 'true');
+  if (content instanceof Node) el.append(content);
+  else el.textContent = content;
+  Object.assign(el.style, { left: `${rect.left}px`, top: `${rect.top}px`, width: `${rect.width}px`, height: `${rect.height}px` });
+  surpriseDialog.append(el);
+  setTimeout(() => el.remove(), ms);
+}
+// The effects run through the Web Animations API and use `translate`/`scale`/`filter`, never `transform` or the
+// `animation` property: the button is placed with an inline transform, and both the card and the button already
+// have a CSS entrance animation that would replay if a class swapped it out.
+const GLITCH_KEYS = [
+  { filter: 'none', clipPath: 'inset(0 0 0 0)', translate: '0 0' },
+  { filter: 'drop-shadow(4px 0 #ff2a6d) drop-shadow(-4px 0 #05d9e8) hue-rotate(90deg)', clipPath: 'inset(0 0 55% 0)', translate: '-10px 0' },
+  { filter: 'invert(1)', clipPath: 'inset(45% 0 0 0)', translate: '12px 0' },
+  { filter: 'drop-shadow(-5px 0 #ff2a6d) drop-shadow(5px 0 #05d9e8)', clipPath: 'inset(20% 0 30% 0)', translate: '-6px 2px' },
+  { filter: 'none', clipPath: 'inset(0 0 0 0)', translate: '0 0' },
+];
+const SHAKE_KEYS = [0, -14, 12, -9, 7, -4, 0].map((x) => ({ translate: `${x}px 0` }));
+const CAUGHT_KEYS = [0, -6, 6, -6, 6, -4, 4, 0].map((x, i) => ({ translate: `${x}px 0`, rotate: `${i % 2 ? 4 : -4}deg` }));
+const play = (el, keys, ms, easing = 'steps(1, end)') => el.animate?.(keys, { duration: ms, easing });
+
+// A go at "نمی‌بخشم". Each one is more of a show than the last (NO_STEPS), and the last turns it into «می‌بخشم».
+function dodgeNo(event) {
+  event?.preventDefault?.();
+  const noBtn = $('#surprise-no');
+  if (noBtn.classList.contains('is-turned')) { forgive(); return; } // it says «می‌بخشم» now
+  if (noBusy || noTries >= NO_STEPS.length) return;
+  const step = NO_STEPS[noTries];
+  noTries += 1;
+  noBusy = true;
+  const base = edition.surprise.emojiBase;
+  const was = noBtn.getBoundingClientRect();
+  if (!noHome) noHome = was; // still in its place: nothing has moved it yet
+  $('#surprise-ok').style.transform = `scale(${Math.min(1.4, 1 + noTries * 0.08).toFixed(2)})`;
+  let ms = 420;
+  if (step.fx === 'glitch') {
+    leaveBehind(was, 'surprise-ghost', noBtn.cloneNode(true), 600);
+    play(noBtn, GLITCH_KEYS, 420);
+    audio.zap();
+  } else if (step.fx === 'denied') {
+    leaveBehind(was, 'surprise-denied', 'ACCESS DENIED', 1100);
+    play(surpriseDialog, SHAKE_KEYS, 450, 'ease-out');
+    play(noBtn, GLITCH_KEYS, 420);
+    audio.denied();
+  } else if (step.fx === 'tiny') {
+    noBtn.style.scale = '0.55';
+    audio.whoosh();
+  } else if (step.fx === 'crack') {
+    noBtn.style.scale = '';
+    noBtn.classList.add('is-cracked');
+    play(noBtn, CAUGHT_KEYS, 600, 'linear');
+    play(surpriseDialog, SHAKE_KEYS, 300, 'ease-out');
+    audio.crack();
+    ms = 650;
+  }
+  if (step.fx === 'turn') {
+    // the «ن» struck off and falling: two halves held together with joiners, so the word still joins up
+    const n = document.createElement('span');
+    n.className = 'no-n';
+    n.textContent = 'ن\u200d';
+    const rest = document.createElement('span');
+    rest.textContent = '\u200dمی‌بخشم';
+    noBtn.replaceChildren(n, rest);
+    audio.chime(659.25);
+    setTimeout(() => {
+      setEmojiText(noBtn, step.line, base);
+      noBtn.classList.remove('is-cracked');
+      noBtn.classList.add('is-turned');
+      const r = noBtn.getBoundingClientRect();
+      fx.burst(r.left + r.width / 2, r.top + r.height / 2, '#ff758f', 26);
+      audio.chime(987.77);
+      noBusy = false;
+    }, 1000);
+    return;
+  }
+  setEmojiText(noBtn, step.line, base);
+  if (step.move) {
+    const { dx, dy } = dodgeTarget(surpriseDialog.getBoundingClientRect(), noHome);
+    // a whole number of turns when it spins away: it stays where it lands for the last two goes, so it must land upright
+    const spin = step.fx === 'tiny' ? 720 : (Math.random() - 0.5) * 24;
+    noBtn.style.transform = `translate(${dx.toFixed(0)}px, ${dy.toFixed(0)}px) rotate(${spin.toFixed(0)}deg)`;
+  }
+  setTimeout(() => { noBusy = false; }, ms);
+}
+
+function forgive() {
+  forgiven = true;
+  closeDialog(surpriseDialog);
+  controls?.setFilmRunning?.(false);
+  fx.burst(window.innerWidth * 0.3, window.innerHeight * 0.4, '#ff758f', 40);
+  fx.burst(window.innerWidth * 0.7, window.innerHeight * 0.4, '#ffd98a', 40);
+  audio.fanfare();
+  toast(edition.surprise.after, 5200);
+}
+
+if (surpriseDialog) {
+  // the only way out is to forgive: Esc does not close it
+  surpriseDialog.addEventListener('cancel', (event) => event.preventDefault());
+  $('#surprise-ok').addEventListener('click', forgive);
+  const noBtn = $('#surprise-no');
+  // with a mouse it runs as soon as the pointer gets near it; on a touch screen, when it is tapped
+  noBtn.addEventListener('pointerenter', (e) => {
+    if (e.pointerType === 'mouse' && !noBtn.classList.contains('is-turned') && !noBtn.classList.contains('is-cracked')) dodgeNo(e);
+  });
+  noBtn.addEventListener('click', dodgeNo);
 }
 
 dom.memory.addEventListener('keydown', (event) => {
@@ -588,6 +823,8 @@ function openLetter({ fromScreen = false } = {}) {
 // happening three metres away. The envelope itself never touches the camera.
 function watchLetter() {
   if (!started || !envelope) return;
+  // the letter takes the camera and then opens a reader with a close button: let the mouse go now
+  releaseLook();
   // stop the walk: the stick is held outside the game loop, so it has to be let go of explicitly
   controls?.setJoystick(0, 0, false);
   // already coming in, or watching: nothing to do. On the way out, come back.
@@ -688,26 +925,27 @@ function tapFrame(ndc) {
   if (hits.length && hits[0].distance < 12) {
     const frame = world.frames.find((f) => f.photo === hits[0].object);
     if (frame) openMemory(frame.index);
-    return;
+    return true;
   }
   if (world.video && nearVideoScreen()) {
     const videoHits = raycaster.intersectObject(world.video.screen, false);
     if (videoHits.length && videoHits[0].distance < VIDEO_RADIUS + 2) {
       openVideo();
-      return;
+      return true;
     }
   }
   if (world.flowers && nearFlowerShop()) {
     const shopHits = raycaster.intersectObject(world.flowers.shop.group, true);
     if (shopHits.length && shopHits[0].distance < world.flowers.radius + 2.5) {
       buyFlower();
-      return;
+      return true;
     }
   }
   if (envelope) {
     const envHits = raycaster.intersectObjects(envelope.hitTargets, false);
-    if (envHits.length && envHits[0].distance < 14) openEnvelope();
+    if (envHits.length && envHits[0].distance < 14) { openEnvelope(); return true; }
   }
+  return false;
 }
 
 function nearestFrame() {
@@ -727,6 +965,83 @@ function nearestFrame() {
 function nearEnvelope() {
   const { x, z } = LAYOUT.envelope;
   return !!controls && controls.isNear(x, z, ENVELOPE_RADIUS);
+}
+
+// ---------- the motorbike -------------------------------------------------
+const BIKE_RADIUS = 2.0;
+function nearBike() {
+  if (!motorbike || !controls || riding) return false;
+  return controls.isNear(ride.state.x, ride.state.z, BIKE_RADIUS);
+}
+// Where they step off: beside the bike on its stand side (its left), or the other side, or behind it
+function stepOffSpot() {
+  const st = ride.state;
+  const fx = Math.sin(st.heading);
+  const fz = Math.cos(st.heading);
+  const spots = [[fz, -fx, 1.1], [-fz, fx, 1.1], [-fx, -fz, 1.6], [fx, fz, 1.7]];
+  for (const [dx, dz, d] of spots) {
+    const x = st.x + dx * d;
+    const z = st.z + dz * d;
+    if (!isSolid(x, 0, z) && !isSolid(x + dx * 0.95, 0, z + dz * 0.95)) return { x, z };
+  }
+  return { x: st.x + fz * 1.1, z: st.z - fx * 1.1 };
+}
+function toggleRide() {
+  if (!motorbike || !controls || !hero) return;
+  if (!riding) {
+    if (gift || benchSeated) return;
+    if (hero.isHolding()) hero.toggleHolding(); // (setRide ends a dance in progress)
+    riding = true;
+    setParkedBike(null);
+    motorbike.setStand(false);
+    controls.setRide(ride);
+    lapTimer?.reset();
+    bikeHud?.show(true);
+    audio.chime(392);
+    toast(coarse
+      ? 'سوار شدیم 🏍️ جوی‌استیک: بالا گاز، پایین ترمز، چپ و راست فرمون — دکمه‌ی پرش بوق می‌زنه'
+      : 'سوار شدیم 🏍️ W گاز · S ترمز · A و D فرمون · Space بوق', 5200);
+  } else {
+    // (rolling forward, no; paddling it backwards with his feet is slow enough to just put the stand down)
+    if (ride.state.speed > 1.2) { toast('اول وایسا، بعد پیاده شو 🙂', 1800); return; }
+    riding = false;
+    ride.state.speed = 0;
+    ride.state.steer = 0;
+    ride.state.lean = 0;
+    const spot = stepOffSpot();
+    controls.setRide(null, spot);
+    hero.root.position.set(spot.x, 0, spot.z);
+    motorbike.setStand(true);
+    setParkedBike(ride.state);
+    bikeHud?.show(false);
+    audio.engine(false);
+    toast('موتور رو پارک کردیم ✨', 2000);
+  }
+  updatePrompt();
+}
+function updateBike(dt) {
+  if (!motorbike) return;
+  motorbike.pose(ride.state, dt);
+  motorbike.group.updateMatrixWorld(true);
+  hero.setRide(riding ? { bike: motorbike, lean: ride.state.lean } : null);
+  if (riding) {
+    if (lapTimer) {
+      const ev = lapTimer.update(ride.state.x, ride.state.z, dt);
+      if (ev.start) toast('🏁 زمان‌گیری شروع شد', 1600);
+      if (ev.lap) {
+        toast(`دور ${formatNumber(ev.lap)}: ${lapClock(ev.time)}${ev.record ? ' — رکورد! 🏆' : ''}`, 2600);
+        if (ev.record) audio.chime(880);
+      }
+    }
+    bikeHud?.update(ride, lapTimer);
+    audio.engine(true, ride.state.rpm, ride.state.throttle);
+  }
+  motoTrack?.update(dt, { racing: riding && !!lapTimer?.running });
+}
+function lapClock(t) {
+  const m = Math.floor(t / 60);
+  const sec = t - m * 60;
+  return `${formatNumber(m)}:${sec < 10 ? '۰' : ''}${formatNumber(Number(sec.toFixed(1)))}`;
 }
 
 let benchSeated = false;
@@ -1136,12 +1451,15 @@ function buyFlower() {
 }
 
 function updatePrompt() {
-  if (!started || anyDialogOpen() || letterView) {
+  if (!started || anyDialogOpen() || letterView || glitch) {
     dom.prompt.hidden = true;
     return;
   }
   nearFrame = nearestFrame();
-  if (benchSeated || controls.isNear(GARDEN_BENCH.x, GARDEN_BENCH.z, 2.5)) {
+  if (riding || nearBike()) {
+    promptTarget = { type: 'bike' };
+    dom.promptLabel.textContent = riding ? 'پیاده شدن' : 'سوار موتور بشیم 🏍️';
+  } else if (benchSeated || controls.isNear(GARDEN_BENCH.x, GARDEN_BENCH.z, 2.5)) {
     promptTarget = { type: 'bench' };
     dom.promptLabel.textContent = benchSeated ? 'بلند شدن' : 'کنار هم بشینیم';
   } else if (nearFlowerShop()) {
@@ -1167,7 +1485,9 @@ function updatePrompt() {
 
 function interact() {
   if (!promptTarget) return;
-  if (promptTarget.type === 'bench') {
+  if (promptTarget.type === 'bike') {
+    toggleRide();
+  } else if (promptTarget.type === 'bench') {
     toggleBench();
   } else if (promptTarget.type === 'frame') {
     openMemory(promptTarget.index);
@@ -1181,9 +1501,34 @@ function interact() {
 }
 dom.promptBtn.addEventListener('click', interact);
 
+// With the mouse captured (edition.mouseLook) a click is "do it": the prompt's action, or the frame in the middle
+function lockedClick() {
+  if (!started || anyDialogOpen() || letterView || glitch) return;
+  if (promptTarget) interact();
+  else tapFrame(new THREE.Vector2(0, 0));
+}
+// The mouse stays captured only while she is walking: not before the start, not under a dialog, not while
+// the letter has the camera (the rescue game is played before `started`). Hoisted: the controls are made in the start-up block.
+function lookBlocked() {
+  return !started || anyDialogOpen() || !!letterView || !!glitch;
+}
+function releaseLook() {
+  if (typeof document !== 'undefined' && document.pointerLockElement) document.exitPointerLock?.();
+}
+function lookLockChanged(on) {
+  document.body.classList.toggle('look-locked', on);
+  if (on && lookHintShown < 1) {
+    lookHintShown += 1;
+    toast('موس رو تکون بده تا دوربین بچرخه · کلیک = دکمه‌ی پایین صفحه · Esc موس رو آزاد می‌کنه', 4200);
+  } else if (!on && started && !anyDialogOpen() && lookHintShown < 3) {
+    lookHintShown += 1;
+    toast('برای چرخوندن دوربین با موس، یه بار روی صفحه کلیک کن', 2600);
+  }
+}
+
 window.addEventListener('keydown', (event) => {
   if (!started || anyDialogOpen()) return;
-  if (letterView) return; // the letter has the camera: walk keys wait until it has let go
+  if (letterView || glitch) return; // the letter (or the surprise) has the screen: keys wait until it has let go
   if (event.target instanceof HTMLElement && event.target.closest('input, textarea, select')) return;
   if (event.code === 'KeyE') {
     event.preventDefault();
@@ -1220,6 +1565,7 @@ function syncCoupleUi() {
 function toggleHold() {
   if (!hero) return;
   if (house.person) { toast('اینجا تنها قدم می‌زنی ✨', 2200); return; }
+  if (riding) { toast('دستاش به فرمونه 🏍️', 2000); return; }
   const on = hero.toggleHolding();
   toast(on ? 'دستش را گرفت' : 'دستش را رها کرد', 2200);
   syncCoupleUi();
@@ -1229,6 +1575,7 @@ function cycleDance() {
   if (!hero) return;
   if (house.person) { toast('رقص دو نفره است؛ اینجا تنهایی ✨', 2200); return; }
   if (benchSeated) { toast('برای رقص اول از نیمکت بلند شو ✨'); return; }
+  if (riding) { toast('برای رقص اول از موتور پیاده شو ✨'); return; }
   const name = hero.nextDance();
   toast(name ? `رقص «${name}»` : 'رقص تمام شد', 2600);
   syncCoupleUi();
@@ -1271,6 +1618,8 @@ dom.musicBtn.addEventListener('click', () => {
 });
 
 // ---------- joystick (touch) ----------------------------------------------
+// edition.stickLeft: the stick goes under the left thumb (style.css), so the right one is free to drag the view
+document.body.classList.toggle('stick-left', !!edition.stickLeft);
 
 const JOY_RADIUS = 56;
 let joyPointer = null;
@@ -1343,6 +1692,8 @@ function setFormError(message) {
 
 function start(state) {
   started = true;
+  // the click that started the game is still a user gesture, so the mouse can be captured right away
+  if (edition.mouseLook) controls?.lockLook();
   townVisited = false;
   audio.unlock();
   setMusicUi();
@@ -1371,7 +1722,8 @@ function start(state) {
   window.setTimeout(() => {
     dom.intro.hidden = true;
   }, 900);
-  toast(coarse ? 'با جوی‌استیک پایین صفحه حرکت کن' : 'با W A S D حرکت کن و با E نزدیک قاب‌ها بشو', 4200);
+  const touchHint = edition.stickLeft ? 'با جوی‌استیک سمت چپ راه برو · با انگشت راست صفحه رو بکش تا دوربین بچرخه' : 'با جوی‌استیک پایین صفحه حرکت کن';
+  toast(coarse ? touchHint : 'با W A S D حرکت کن و با E نزدیک قاب‌ها بشو', 4200);
 }
 
 store.subscribe((state) => {
@@ -1504,6 +1856,8 @@ function frame() {
     // The present's camera. While the film owns the view, the follow camera still updates underneath it
     // (so its own easing never jumps when the film hands back) but the camera is placed by the film.
     if (!letterView || letterView.phase === 'out') controls.update(dt);
+    else releaseLook(); // controls.update lets go of the mouse itself; while the letter has the camera it is not run
+    updateBike(dt);
     if (gift) recordWalkPose();
     placeGiftCamera(dt);
     // The letter's own clock is behind the camera's: it only starts when onOpened fires, so the wax
@@ -1601,10 +1955,13 @@ function frame() {
   if (started) checkTownWalk();
   if (started) checkGift();
   if (started) updateGift(dt);
+  if (started) checkSurprise(dt);
 
   adaptQuality(dt);
   if (frameCost) frameCost.measureDraw(() => renderer.render(scene, camera), frameStart);
   else renderer.render(scene, camera);
+  // the hack tears up a copy of the frame just drawn (it has to be read in the same task as the render)
+  if (glitch) glitchFx?.draw(renderer.domElement);
 }
 
 if (renderer && frameCost) {
@@ -1637,5 +1994,5 @@ if (house.rescue) {
 if (import.meta.env.DEV) {
   // `scene`, `renderer` and `world` are here for measurements taken from outside the page (the same
   // reason the rest of this hook exists): a frame-rate change has to be proved, not assumed.
-  window.__home = { audio, controls, camera, isSolid, store, openMemory, openFinale, start: () => dom.setup.requestSubmit(), hero: () => hero, cats: () => cats, footprints: () => footprints, scene: () => scene, renderer: () => renderer, world: () => world };
+  window.__home = { audio, controls, camera, isSolid, store, openMemory, openFinale, start: () => dom.setup.requestSubmit(), hero: () => hero, cats: () => cats, footprints: () => footprints, scene: () => scene, renderer: () => renderer, world: () => world, ride: () => ride, motorbike: () => motorbike, toggleRide, riding: () => riding, surprise: startGlitch, surpriseTick: (dt) => checkSurprise(dt) };
 }

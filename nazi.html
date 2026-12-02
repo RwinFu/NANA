@@ -121,6 +121,27 @@
         </div>
       </dialog>
 
+      <!-- The surprise (edition.surprise, src/surprise.js): the house glitches near the end of the hall, then the
+           boys' apology fills the screen. There is no close button: the way on is to forgive. -->
+      <div class="glitch" id="glitch" aria-hidden="true" hidden>
+        <canvas class="glitch-canvas" id="glitch-canvas"></canvas>
+        <div class="glitch-scan"></div>
+        <div class="glitch-term" id="glitch-term"></div>
+        <p class="glitch-alert" id="glitch-alert" hidden>⚠ SYSTEM HACKED ⚠</p>
+        <p class="glitch-label" id="glitch-label" hidden>NO SIGNAL</p>
+      </div>
+      <dialog class="surprise-sheet" id="surprise-dialog" aria-labelledby="surprise-title">
+        <p class="surprise-kicker" id="surprise-kicker"></p>
+        <figure class="surprise-frame">
+          <img id="surprise-photo" alt="" />
+        </figure>
+        <h2 class="surprise-title" id="surprise-title"></h2>
+        <div class="surprise-answers">
+          <button class="surprise-ok" id="surprise-ok" type="button"></button>
+          <button class="surprise-no" id="surprise-no" type="button"></button>
+        </div>
+      </dialog>
+
       <dialog class="sheet video-sheet" id="video-dialog" aria-label="ویدیوی اتاق">
         <button class="close" type="button" data-close aria-label="بستن">×</button>
         <div class="video-media">
