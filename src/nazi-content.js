@@ -133,6 +133,73 @@ edition.surprise = {
   emojiBase: assetUrl('NAZI/emoji/'),
 };
 
+// Joli and Boomer: Nazanin's two cockatiels, who have died. The first time she walks in through the castle's front
+// door (every visit), the hall goes dark, the two of them come back as spirits, circle her, light up and are alive
+// again -- "come down from the sky to visit" -- and then stay with her for the rest of the visit: beside her head,
+// round the house, on the bike, and on the garden bench she can feed them. src/birds.js has the film and the birds; the look is from her description:
+//   Joli   -- grey (a "normal grey" cockatiel): yellow face, orange cheeks, white bars on the wings
+//   Boomer -- white (a lutino): cream-white with a yellow face and crest, orange cheeks, red eyes
+edition.birds = {
+  joli: {
+    name: 'جولی',
+    color: '#c4c6cc', // the colour of her name in the subtitles
+    look: {
+      body: '#8d8e94', belly: '#a3a4a9', wing: '#717278', patch: '#f4f2ec', tail: '#4f5055',
+      face: '#f5d54c', cheek: '#f08b2e', crest: '#d8cd8e', crestTip: '#8d8e94',
+      beak: '#a7a3a0', eye: '#120d0c', feet: '#c9a69f',
+    },
+  },
+  boomer: {
+    name: 'بومر',
+    color: '#ffe48a',
+    look: {
+      body: '#fbf7ea', belly: '#fffdf4', wing: '#f6eed2', patch: '#fff8dc', tail: '#f1e5b4',
+      face: '#f8dc55', cheek: '#f28a2e', crest: '#f6e27a', crestTip: '#f8dc55',
+      beak: '#ead0b0', eye: '#7c1322', feet: '#f0c4b8',
+    },
+  },
+  // The film says very little: their names, and why they are here. No whispers, no subtitles.
+  whispers: [],
+  title: 'جولی و بومر',
+  subtitle: 'از آسمون اومدن که بهمون سر بزنن 🪶',
+  lines: [],
+  // afterwards, now and then, in a bubble over whoever is talking
+  chatter: [
+    { who: 'joli', text: 'سرمو بخارون… لطفاً؟ 🥺' },
+    { who: 'boomer', text: 'من خوشگل‌ترم، ولی به جولی نگو 🤫' },
+    { who: 'joli', text: 'یادته رو شونه‌ت خوابم می‌برد؟' },
+    { who: 'boomer', text: 'فیو فیووو 🎶 این آهنگ مخصوص توئه' },
+    { who: 'joli', text: 'دانیال رو تأیید می‌کنیم. فعلاً. 🧐' },
+    { who: 'boomer', text: 'تخمه نداری؟ هیچی؟ 🌻' },
+    { who: 'joli', text: 'ما همیشه پیشتیم، حتی وقتی نمی‌بینیمون 💛' },
+    { who: 'boomer', text: 'کاکلم چطوره؟ مرتبه؟ 💅' },
+    { who: 'joli', text: 'چقدر دلمون برات تنگ شده بود… 🥹' },
+    { who: 'boomer', text: 'هنوزم صبحا زودتر از همه بیدار میشم، فقط بدون 😏' },
+  ],
+  // once each, when it happens
+  moments: {
+    cats: [{ who: 'boomer', text: 'اون دوتا گربه رو از ما دور نگه دار! 😳' }, { who: 'joli', text: 'میشا داره نگامون می‌کنه… 👀' }],
+    room: [{ who: 'joli', text: 'وای چقدر خوشگل افتادی تو این عکسا 😍' }],
+    forgiven: [{ who: 'boomer', text: 'ما از اول می‌دونستیم می‌بخشیشون 😏' }],
+    letter: [{ who: 'joli', text: 'دانیال قشنگ نوشته بود… ولی ما بیشتر دوستت داریم 😏' }],
+    ride: [{ who: 'boomer', text: 'یواش‌تر! پرامون ریخت! 😳' }, { who: 'joli', text: 'ما خودمون بال داریم‌ها، ولی باشه 😅' }],
+    // the first time she sits on the bench with them
+    bench: [{ who: 'boomer', text: 'گشنمونه… دون داری؟ 🥺' }],
+  },
+  // On the garden bench she can feed them: a button (or F) throws a handful of seeds on the ground in front of the
+  // bench, they land, fold their wings and peck them up one by one, and say thank you (src/birds.js, feed).
+  feed: {
+    button: 'دون بده 🌻',
+    thanks: [
+      { who: 'joli', text: 'مرسی نازنینم! خیلی چسبید 🌻' },
+      { who: 'boomer', text: 'هنوزم بهترین تخمه‌ها رو تو میدی 😍' },
+      { who: 'joli', text: 'دقیقاً مثل قدیما… 💛' },
+      { who: 'boomer', text: 'یه مشت دیگه؟ فقط یکی! 🥺' },
+    ],
+  },
+  skip: 'رد کردن',
+};
+
 const frame = (name, color, glow) => ({ name, color, glow });
 const memory = (id, title, caption, chapter, file, metal) => ({
   id, title, caption, chapter, image: memoryImage(file), frame: metal,

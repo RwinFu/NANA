@@ -32,6 +32,7 @@ import {
 } from './gift.js';
 import { giftCamera, giftCameraBlend, keepCameraClear } from './gift-camera.js';
 import { GLITCH_SECONDS, inSurpriseZone, surpriseReady, createGlitchFx, setEmojiText, NO_STEPS, dodgeTarget } from './surprise.js';
+import { createBirds } from './birds.js';
 import { composePostcard, canvasToBlob } from './postcard.js';
 import { createRescueGame, showHowTo } from './rescue.js';
 import { house, GUEST_AS, GUEST_AS_DEFAULT, GUEST_AS_LABEL } from './guest.js';
@@ -232,6 +233,8 @@ const camera = new THREE.PerspectiveCamera(
 let world = null;
 let hero = null;
 let cats = null;
+let birds = null; // Joli and Boomer (edition.birds, src/birds.js)
+let birdHeadY = null; // the top of her head, for them to fly round
 let decor = null;
 let trail = null;
 let houseSparkles = null;
@@ -438,6 +441,27 @@ if (renderer) {
   hero.setEnvironment(pmrem.fromScene(new RoomEnvironment(), 0.04).texture);
   pmrem.dispose();
   cats = createCats(scene, hero, { frames: world.frames, butterflies: () => (decor ? decor.butterflies : []) });
+  // Her two cockatiels, who come back the first time she walks in through the front door (only in her own house:
+  // a guest is not her)
+  if (edition.birds && !house.person) {
+    birds = createBirds({
+      scene,
+      renderer,
+      audio,
+      data: edition.birds,
+      say: (el, text) => setEmojiText(el, text, edition.surprise?.emojiBase ?? ''),
+      hearts: (x, y, z) => world.burstHearts(new THREE.Vector3(x, y, z), 3),
+      onStart() {
+        releaseLook();
+        controls?.setJoystick(0, 0, false);
+        controls?.setFilmRunning?.(true);
+        dom.prompt.hidden = true;
+      },
+      onEnd() {
+        controls?.setFilmRunning?.(false);
+      },
+    });
+  }
   decor = buildDecor(scene, { hero });
   trail = createTrail(scene);
   houseSparkles = createHouseSparkles(scene);
@@ -741,6 +765,7 @@ function forgive() {
   fx.burst(window.innerWidth * 0.7, window.innerHeight * 0.4, '#ffd98a', 40);
   audio.fanfare();
   toast(edition.surprise.after, 5200);
+  birds?.event('forgiven');
 }
 
 if (surpriseDialog) {
@@ -1451,7 +1476,7 @@ function buyFlower() {
 }
 
 function updatePrompt() {
-  if (!started || anyDialogOpen() || letterView || glitch) {
+  if (!started || anyDialogOpen() || letterView || glitch || birds?.showing) {
     dom.prompt.hidden = true;
     return;
   }
@@ -1528,9 +1553,17 @@ function lookLockChanged(on) {
 
 window.addEventListener('keydown', (event) => {
   if (!started || anyDialogOpen()) return;
+  if (birds?.showing) {
+    // the birds' film has the screen; Esc, Enter or Space skip it
+    if (['Escape', 'Enter', 'Space'].includes(event.code)) { event.preventDefault(); birds.skip(); }
+    return;
+  }
   if (letterView || glitch) return; // the letter (or the surprise) has the screen: keys wait until it has let go
   if (event.target instanceof HTMLElement && event.target.closest('input, textarea, select')) return;
-  if (event.code === 'KeyE') {
+  if (event.code === 'KeyF' && benchSeated && birds?.with) {
+    event.preventDefault();
+    birds.feed(); // a handful of seeds for Joli and Boomer
+  } else if (event.code === 'KeyE') {
     event.preventDefault();
     interact();
   } else if (event.code === 'KeyG') {
@@ -1828,6 +1861,65 @@ function adaptQuality(dt) {
   renderer.setPixelRatio(scale);
 }
 
+// ---------- Joli and Boomer (edition.birds, src/birds.js) ------------------------------------------------------
+// Every frame, after the walking camera is placed: they are told where she is and what is going on, and while
+// their film runs its camera is mixed over the walking one (all of it from a moment after the start to a moment
+// before the end, so it eases in and hands back).
+const birdCamPos = new THREE.Vector3();
+const birdCamLook = new THREE.Vector3();
+const birdCatPos = new THREE.Vector3();
+function placeBirds(dt) {
+  if (!hero) return;
+  const { x, y, z } = hero.root.position;
+  if (birdHeadY === null) {
+    hero.root.updateMatrixWorld(true);
+    // the top of her head, not of her tiara (measured: 1.87 with it, the head itself about a quarter metre lower)
+    birdHeadY = Math.min(1.8, Math.max(1, hero.measure().princessTop - y - 0.25));
+  }
+  // which side of her Danial is, so they perch on her and not on him
+  const boy = hero.root.getObjectByName('boy');
+  let away = null;
+  if (boy?.visible && !riding) {
+    boy.getWorldPosition(birdCatPos);
+    const dx = x - birdCatPos.x;
+    const dz = z - birdCatPos.z;
+    const d = Math.hypot(dx, dz);
+    if (d > 0.3 && d < 3) away = { x: dx / d, z: dz / d };
+  }
+  const busy = riding || benchSeated || !!gift || !!letterView || !!glitch || anyDialogOpen();
+  const c = {
+    x, z,
+    yaw: hero.drawnFacing?.() ?? hero.root.rotation.y,
+    // on the bike her head is higher; sitting on the bench, lower
+    headY: y + birdHeadY + (riding ? 0.35 : 0) - (benchSeated ? 0.42 : 0),
+    riding,
+    seated: benchSeated,
+    // where the seeds go when she feeds them: the ground in front of the bench (it faces the castle, -z)
+    feedSpot: benchSeated ? { x: GARDEN_BENCH.x, y: 0, z: GARDEN_BENCH.z - 1.0 } : null,
+    away,
+    busy,
+    quiet: !!letterView || !!glitch || anyDialogOpen(),
+    cameraPos: camera.position,
+    aspect: camera.aspect,
+  };
+  birds.update(dt, c);
+  const shot = birds.shot(c);
+  if (shot && shot.blend > 0) {
+    const followLook = controls.focus;
+    camera.position.lerp(birdCamPos.set(shot.pos.x, shot.pos.y, shot.pos.z), shot.blend);
+    camera.lookAt(followLook.lerp(birdCamLook.set(shot.look.x, shot.look.y, shot.look.z), shot.blend));
+  }
+  if (!birds.with) return;
+  // the moments they have something to say about
+  const room = LAYOUT.room;
+  if (x < room.x1 - 0.3 && x > room.x0 && z > room.z0 && z < room.z1) birds.event('room');
+  if (riding) birds.event('ride');
+  if (benchSeated) birds.event('bench');
+  if (cats?.group.visible && cats.group.children.some((cat) => cat.visible && cat.getWorldPosition(birdCatPos).distanceTo(hero.root.position) < 2.2)) {
+    birds.event('cats');
+  }
+}
+
 const clock = new THREE.Clock();
 // The castle entrance, see buildWorld (the front doors are centred on this z)
 const DOOR_Z = 0.12;
@@ -1889,7 +1981,7 @@ function frame() {
         // 'out': controls.update has just placed the follow camera, so ease from the held pose to it
         camera.position.lerpVectors(v.fromPos, camera.position.clone(), e);
         camera.lookAt(new THREE.Vector3().lerpVectors(v.fromLook, controls.focus, e));
-        if (k >= 1) letterView = null;
+        if (k >= 1) { letterView = null; birds?.event('letter'); }
       }
     }
     if (transition && !letterView) {
@@ -1902,6 +1994,7 @@ function frame() {
       camera.lookAt(new THREE.Vector3().lerpVectors(transition.lookFrom, controls.focus, e));
       if (k >= 1) transition = null;
     }
+    if (birds) placeBirds(dt);
   } else if (introPlaying) {
     updateIntro(t - introT0, dt);
   } else {
@@ -1957,6 +2050,7 @@ function frame() {
   if (started) updateGift(dt);
   if (started) checkSurprise(dt);
 
+  birds?.overlay(camera);
   adaptQuality(dt);
   if (frameCost) frameCost.measureDraw(() => renderer.render(scene, camera), frameStart);
   else renderer.render(scene, camera);
@@ -1994,5 +2088,5 @@ if (house.rescue) {
 if (import.meta.env.DEV) {
   // `scene`, `renderer` and `world` are here for measurements taken from outside the page (the same
   // reason the rest of this hook exists): a frame-rate change has to be proved, not assumed.
-  window.__home = { audio, controls, camera, isSolid, store, openMemory, openFinale, start: () => dom.setup.requestSubmit(), hero: () => hero, cats: () => cats, footprints: () => footprints, scene: () => scene, renderer: () => renderer, world: () => world, ride: () => ride, motorbike: () => motorbike, toggleRide, riding: () => riding, surprise: startGlitch, surpriseTick: (dt) => checkSurprise(dt) };
+  window.__home = { audio, controls, camera, isSolid, store, openMemory, openFinale, start: () => dom.setup.requestSubmit(), hero: () => hero, cats: () => cats, footprints: () => footprints, scene: () => scene, renderer: () => renderer, world: () => world, ride: () => ride, motorbike: () => motorbike, toggleRide, riding: () => riding, surprise: startGlitch, surpriseTick: (dt) => checkSurprise(dt), birds: () => birds, birdsTick: (dt) => placeBirds(dt), bench: () => toggleBench() };
 }

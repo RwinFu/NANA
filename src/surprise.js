@@ -266,7 +266,8 @@ export function createGlitchFx({ target, overlay, canvas, term, alert, label }) 
 
 // ---------- emoji as pictures --------------------------------------------------------------------------------
 // The surprise's emoji are drawn from Twemoji SVGs (nazi-public/NAZI/emoji, CC-BY 4.0), not the system font:
-// an older phone or Windows has no 🫠 at all and shows an empty box. Only the ones the surprise uses are shipped.
+// an older phone or Windows has no 🫠 at all and shows an empty box. Only the ones the edition uses are shipped
+// (the surprise, and Joli and Boomer's lines in src/birds.js).
 export const EMOJI = {
   '🫠': '1fae0',
   '🙏': '1f64f',
@@ -278,6 +279,19 @@ export const EMOJI = {
   '❤': '2764',
   '👉': '1f449',
   '🚫': '1f6ab',
+  // Joli and Boomer (src/birds.js)
+  '🥹': '1f979',
+  '💛': '1f49b',
+  '🪶': '1fab6',
+  '🌻': '1f33b',
+  '🤫': '1f92b',
+  '🎶': '1f3b6',
+  '🧐': '1f9d0',
+  '💅': '1f485',
+  '😳': '1f633',
+  '👀': '1f440',
+  '😏': '1f60f',
+  '😍': '1f60d',
 };
 const EMOJI_RE = new RegExp(`(${Object.keys(EMOJI).sort((a, b) => b.length - a.length).join('|')})`, 'u');
 
