@@ -75,9 +75,17 @@ export function bikeOffroad(x, z) {
   return !!track && track.offroad(x, z);
 }
 
+// A memory she has walked into (src/memory-trips.js) is a world of its own, far from the castle, with its own
+// ground and its own edges. While she is in one, its rule replaces the castle's: `fn(x, y, z, margin)`, or null.
+let solidOverride = null;
+export function setSolidOverride(fn) {
+  solidOverride = typeof fn === 'function' ? fn : null;
+}
+
 // Solid geometry, shared by the player and the camera.
 // Walls are thin boxes; the door is an opening in the facade.
 export function isSolid(x, y, z, margin = PLAYER_RADIUS) {
+  if (solidOverride) return solidOverride(x, y, z, margin);
   if (isCastleSolid(x, y, z, margin)) return true;
   if (inParkedBike(x, y, z, margin)) return true;
   if (track && track.solid(x, y, z, margin)) return true;
@@ -206,6 +214,10 @@ export function createControls({ camera, canvas, player, playerModel, isBlocked,
   // The camera and the look controls stay live -- it is a cutscene, not a lockout of the whole game.
   let filmRunning = false;
   const benchSeat = new THREE.Vector3(GARDEN_BENCH.x - 0.43, 0, GARDEN_BENCH.z);
+  // the garden bench's seat, facing the castle; a memory's own seat (a rock, a log) replaces it while she sits there
+  const seatAt = benchSeat.clone();
+  let seatHeading = Math.PI;
+  let standAt = null;
   let jumpY = 0; // height above the ground
   let jumpVy = 0;
   let jumpBuf = 0;
@@ -443,8 +455,8 @@ export function createControls({ camera, canvas, player, playerModel, isBlocked,
       return;
     }
     if (benchSeated) {
-      pos.lerp(benchSeat, 1 - Math.exp(-dt * 5));
-      heading = lerpAngle(heading, Math.PI, 1 - Math.exp(-dt * 5));
+      pos.lerp(seatAt, 1 - Math.exp(-dt * 5));
+      heading = lerpAngle(heading, seatHeading, 1 - Math.exp(-dt * 5));
     }
     updateJump(dt);
 
@@ -620,16 +632,55 @@ export function createControls({ camera, canvas, player, playerModel, isBlocked,
     set onHorn(fn) {
       onHorn = fn;
     },
-    setBenchSeated(value) {
+    // `seat`: { x, z, heading, stand: { x, z } } for a seat other than the garden bench (a memory's rock or log)
+    setBenchSeated(value, seat = null) {
       benchSeated = value;
       keys.clear();
       running = false;
       joystick.x = joystick.y = 0;
       jumpY = jumpVy = jumpBuf = 0;
-      if (!value) {
+      if (value) {
+        if (seat) {
+          seatAt.set(seat.x, 0, seat.z);
+          seatHeading = seat.heading ?? Math.PI;
+          standAt = seat.stand ?? null;
+        } else {
+          seatAt.copy(benchSeat);
+          seatHeading = Math.PI;
+          standAt = null;
+        }
+      } else if (standAt) {
+        pos.set(standAt.x, 0, standAt.z);
+        standAt = null;
+      } else {
         // Stand up in front of the seat, safely outside its collision box and the fountain.
         pos.set(GARDEN_BENCH.x - 0.43, 0, GARDEN_BENCH.z - 1.05);
       }
+    },
+    // Put them somewhere at once (into a memory and back out of it): where they stand, which way she faces, and
+    // where the follow camera sits round them (`yaw`, `pitch`), with no easing from where they were.
+    teleport(x, z, faceHeading, view = {}) {
+      pos.set(x, 0, z);
+      heading = faceHeading;
+      jumpY = jumpVy = jumpBuf = 0;
+      keys.clear();
+      running = false;
+      joystick.x = joystick.y = 0;
+      spin = { yaw: 0, pitch: 0 };
+      if (view.yaw != null) yaw = yawT = view.yaw;
+      if (view.pitch != null) pitch = pitchT = view.pitch;
+      if (view.distance != null) targetDistance = distance = clampDistance(view.distance);
+      player.position.set(pos.x, 0, pos.z);
+      if (playerModel?.setFacing) playerModel.setFacing(heading);
+      lookAt.set(pos.x, 1.5, pos.z);
+      camDist = distance;
+      placeCamera(0);
+    },
+    get view() {
+      return { yaw, pitch, distance };
+    },
+    get heading() {
+      return heading;
     },
     dispose,
     get position() {

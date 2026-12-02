@@ -1686,3 +1686,80 @@ dialog.surprise-sheet img.emoji { display: inline-block; width: 1.15em; height: 
 .bird-feed[hidden] { display: none; }
 @keyframes bird-feed-in { from { opacity: 0; transform: translateY(10px) scale(0.8); } to { opacity: 1; transform: none; } }
 @media (pointer: fine) { .bird-feed::after { content: ' (F)'; font-weight: 500; opacity: 0.7; } }
+
+/* ---------- walking into a photo (src/memory-trips.js) ----------------------------------------------------------
+   The photo comes out of its frame and fills the screen (.trip-photo, placed and scaled from script), a breath of
+   warm light (.trip-veil) while the place is put together behind it, the photo dissolves into the place, its name
+   comes up as a title, and Danial's lines are a bubble low on the screen. While she walks about in there, a soft
+   golden edge round the screen says this is a memory, and a button at the top takes her back. */
+.trip { position: fixed; inset: 0; z-index: 33; pointer-events: none; }
+.trip[hidden] { display: none; }
+.trip.is-in, .trip.is-out { pointer-events: auto; } /* the way in and out is a scene: nothing under it is pressed */
+.trip-vignette {
+  position: absolute; inset: 0; opacity: 0; transition: opacity 1.6s ease;
+  background: radial-gradient(ellipse 78% 70% at 50% 48%, rgba(255, 236, 190, 0) 58%, rgba(255, 214, 140, 0.16) 80%, rgba(120, 72, 20, 0.42) 100%);
+}
+.trip.is-in .trip-vignette, .trip.is-stay .trip-vignette { opacity: 1; }
+.trip-photo {
+  position: absolute; display: block; object-fit: cover; transform-origin: 0 0; opacity: 0; will-change: transform, opacity;
+  box-shadow: 0 0 0 3px rgba(255, 226, 150, 0.55), 0 18px 60px rgba(30, 16, 4, 0.45);
+}
+.trip-veil {
+  position: absolute; inset: 0; opacity: 0;
+  background: radial-gradient(circle at 50% 45%, #fffdf4 0%, #fff3d2 45%, #ffe2a2 100%);
+}
+.trip-title {
+  position: absolute; left: 0; right: 0; top: 9vh; text-align: center; opacity: 0; direction: rtl;
+  transform: translateY(12px) scale(0.97); transition: opacity 0.9s ease, transform 1.4s cubic-bezier(.2, .7, .2, 1);
+}
+.trip-title.is-on { opacity: 1; transform: none; }
+.trip-title h2 {
+  margin: 0; font: 400 clamp(34px, 6.4vw, 66px)/1.2 'Lalezar', 'Vazirmatn Variable', system-ui, sans-serif;
+  color: #fff8e2; text-shadow: 0 0 22px rgba(255, 215, 120, 0.9), 0 0 60px rgba(255, 180, 80, 0.55), 0 3px 0 rgba(110, 64, 18, 0.5);
+}
+.trip-kicker {
+  margin: 0 0 0.2em; font: 600 clamp(14px, 2.2vw, 19px)/1.4 'Vazirmatn Variable', system-ui, sans-serif;
+  color: #fff; letter-spacing: 0.12em; text-shadow: 0 2px 10px rgba(0, 0, 0, 0.65);
+}
+.trip-line {
+  position: absolute; left: 50%; bottom: calc(max(18px, env(safe-area-inset-bottom)) + 96px); translate: -50% 0;
+  margin: 0; max-width: min(88vw, 560px); width: max-content; padding: 12px 20px; direction: rtl; text-align: center;
+  font: 600 clamp(15px, 2.4vw, 20px)/1.6 'Vazirmatn Variable', system-ui, sans-serif; color: #3b2a1f;
+  background: rgba(255, 253, 246, 0.96); border-radius: 20px;
+  box-shadow: 0 8px 26px rgba(40, 20, 10, 0.32), 0 0 0 2px #ffd98a;
+  opacity: 0; transform: translateY(10px) scale(0.92); transition: opacity 0.4s ease, transform 0.5s cubic-bezier(.3, 1.5, .5, 1);
+}
+.trip-line.is-on { opacity: 1; transform: none; }
+.trip-who { color: #2f63b0; font-weight: 800; margin-inline-end: 0.4em; }
+.trip .emoji { height: 1.15em; width: auto; vertical-align: -0.2em; margin: 0 0.08em; }
+.trip-back {
+  position: absolute; top: calc(max(14px, env(safe-area-inset-top)) + 64px); left: 50%; translate: -50% 0;
+  pointer-events: auto; padding: 10px 20px; border: 1px solid rgba(255, 226, 150, 0.8); border-radius: 999px; cursor: pointer;
+  font: 700 clamp(14px, 2vw, 16px)/1 'Vazirmatn Variable', system-ui, sans-serif; color: #fff8e2;
+  background: rgba(60, 36, 12, 0.5); backdrop-filter: blur(6px); box-shadow: 0 6px 18px rgba(30, 16, 4, 0.3);
+  opacity: 0; visibility: hidden; transition: opacity 0.6s ease, visibility 0s linear 0.6s;
+}
+.trip.is-stay .trip-back { opacity: 1; visibility: visible; transition: opacity 0.8s ease 0.6s, visibility 0s; }
+.trip-back:hover { background: rgba(80, 48, 16, 0.65); }
+@media (pointer: fine) { .trip-back::after { content: ' (Esc)'; font-weight: 500; opacity: 0.7; } }
+.trip-skip {
+  position: absolute; left: max(14px, env(safe-area-inset-left)); bottom: max(18px, env(safe-area-inset-bottom));
+  pointer-events: auto; padding: 8px 16px; border: 1px solid rgba(255, 255, 255, 0.45); border-radius: 999px;
+  background: rgba(0, 0, 0, 0.45); color: #fff; font: 600 14px/1 'Vazirmatn Variable', system-ui, sans-serif; cursor: pointer;
+  opacity: 0; visibility: hidden; backdrop-filter: blur(4px); transition: opacity 0.4s ease;
+}
+.trip.is-in .trip-skip, .trip.is-out .trip-skip { opacity: 0.85; visibility: visible; transition: opacity 0.5s ease 1.2s; }
+/* the viewer's door, under a photo that can be walked into */
+dialog.memory-sheet .chip.memory-trip {
+  display: block; height: auto; margin: 12px auto 0; padding: 10px 22px; border: 0; border-radius: 999px; cursor: pointer;
+  font: 700 15px/1 'Vazirmatn Variable', system-ui, sans-serif; color: #4a2c12;
+  background: linear-gradient(180deg, #ffe9a6, #ffc957); box-shadow: 0 6px 18px rgba(120, 70, 10, 0.3), inset 0 -2px 0 rgba(150, 90, 20, 0.3);
+}
+dialog.memory-sheet .chip.memory-trip[hidden] { display: none; }
+dialog.memory-sheet .chip.memory-trip:hover { filter: brightness(1.05); }
+.memory-trip .emoji { height: 1.1em; width: auto; vertical-align: -0.2em; }
+@media (max-width: 760px) {
+  .trip-line { bottom: calc(max(18px, env(safe-area-inset-bottom)) + 254px); }
+  .trip-title { top: 13vh; }
+}
+@media (prefers-reduced-motion: reduce) { .trip-title, .trip-line { transition-duration: 0.2s; } }

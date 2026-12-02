@@ -184,6 +184,8 @@ edition.birds = {
     ride: [{ who: 'boomer', text: 'یواش‌تر! پرامون ریخت! 😳' }, { who: 'joli', text: 'ما خودمون بال داریم‌ها، ولی باشه 😅' }],
     // the first time she sits on the bench with them
     bench: [{ who: 'boomer', text: 'گشنمونه… دون داری؟ 🥺' }],
+    // the first time she walks into a photo with them (edition.trips)
+    trip: [{ who: 'boomer', text: 'وای! اینجا رو یادمه! 😍' }, { who: 'joli', text: 'چه هوای خوبیه اینجا… 🪶' }],
   },
   // On the garden bench she can feed them: a button (or F) throws a handful of seeds on the ground in front of the
   // bench, they land, fold their wings and peck them up one by one, and say thank you (src/birds.js, feed).
@@ -206,6 +208,46 @@ edition.birds = {
     back: { who: 'joli', text: 'برگشتیم! 🪶' },
   },
   skip: 'رد کردن',
+};
+
+// Four of the hall's frames are doors (src/memory-trips.js): she steps in front of one and walks into the photo --
+// the place it was taken, built round the two of them, in the pose of the picture -- walks about, and comes back
+// through a golden frame. Keyed by the memory's id; `world` is which place (src/memory-worlds.js). Danial says two
+// lines in each: one as the photo comes alive, one a little later.
+edition.trips = {
+  hint: 'بعضی قاب‌ها در دارن… ✨ اونایی که گرد طلایی دورشونه رو امتحان کن',
+  enter: 'رفتن توی خاطره ✨',
+  viewer: 'رفتن توی این خاطره ✨',
+  back: 'برگشت به راهرو ↩',
+  sit: 'کنار هم بشینیم',
+  stand: 'بلند شدن',
+  kicker: 'یه خاطره',
+  who: 'دانیال',
+  skip: 'رد کردن',
+  count: '{n} از {total} خاطره‌ی جادویی رو رفتی ✨',
+  allDone: 'همه‌ی خاطره‌های جادویی رو رفتی 💛 هر وقت دلت خواست، برگرد',
+  places: {
+    'mountain-hug': {
+      world: 'mountain',
+      title: 'بالای کوه',
+      lines: ['یادته؟ یه دنیا برف و کوه جلومون بود…', 'ولی من فقط گرمای بغل تو رو یادمه 🤍'],
+    },
+    fog: {
+      world: 'fog',
+      title: 'توی مه',
+      lines: ['هوا اون‌قدر مه بود که جاده پیدا نبود…', 'ولی خنده‌ی تو همه‌جا رو روشن کرده بود ☁️💛'],
+    },
+    'spring-kiss': {
+      world: 'spring',
+      title: 'بوسه‌ی بهاری',
+      lines: ['آفتاب بود و سبزه و تو…', 'بهار اون روز کامل بود 🌿'],
+    },
+    'moon-street': {
+      world: 'street',
+      title: 'ماه هم بود',
+      lines: ['اون شب ماه توی آسمون بود…', 'ولی ماهِ من کنارم وایساده بود 🌙'],
+    },
+  },
 };
 
 const frame = (name, color, glow) => ({ name, color, glow });

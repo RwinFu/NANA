@@ -608,6 +608,10 @@ function createSparks(count) {
       p.age = 0; p.life = life;
       p.r = color.r; p.g = color.g; p.b = color.b;
     },
+    // every spark still alive moves with the birds when they are carried somewhere else (into a memory and back)
+    shift(dx, dz) {
+      parts.forEach((p) => { p.x += dx; p.z += dz; });
+    },
     update(dt) {
       for (let k = 0; k < count; k += 1) {
         const p = parts[k];
@@ -1338,6 +1342,22 @@ export function createBirds({ scene, renderer, audio, data, say, hearts, onStart
       queue.push(...data.moments[name]);
     },
     skip,
+    /**
+     * She has walked into a memory (src/memory-trips.js), or back out of one: the birds go with her. Their meshes
+     * and sparks move to that world's scene, and everything they know about where she is moves by the same jump,
+     * so they arrive beside her (a jump of a few hundred metres is not a run that shakes them off her shoulder).
+     */
+    moveTo(target, dx, dz) {
+      birds.forEach((b) => {
+        target.add(b.bird.group);
+        b.pos.x += dx; b.pos.z += dz;
+        b.prev.x += dx; b.prev.z += dz;
+        b.bird.group.position.copy(b.pos);
+      });
+      target.add(sparks.points);
+      sparks.shift(dx, dz);
+      if (herPrev) { herPrev.x += dx; herPrev.z += dz; }
+    },
     /** Throw them a handful of seeds (on the bench). True if it did. */
     feed: () => feedNow(),
     get feeding() { return !!feeding; },
