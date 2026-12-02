@@ -31,6 +31,7 @@ import {
   GIFT_SECONDS, giftReady, giftBeat, necklacePose, NECK_POSE, GIFT_LINES, GIFT_AFTER,
 } from './gift.js';
 import { giftCamera, giftCameraBlend, keepCameraClear } from './gift-camera.js';
+import { GLITCH_SECONDS, inSurpriseZone, surpriseReady, createGlitchFx } from './surprise.js';
 import { composePostcard, canvasToBlob } from './postcard.js';
 import { createRescueGame, showHowTo } from './rescue.js';
 import { house, GUEST_AS, GUEST_AS_DEFAULT, GUEST_AS_LABEL } from './guest.js';
@@ -558,67 +559,138 @@ function showMemory(index) {
 }
 
 function openMemory(index) {
-  memorySteps = 0;
   showMemory(index);
   openDialog(dom.memory);
   $('#memory-next').focus({ preventScroll: true });
 }
 
-// The surprise (edition.surprise): while she is stepping through the photos, the boys' apology jumps in
-// over them, big. Once per visit; the frames are still there underneath when she closes it.
-let memorySteps = 0;
-let surpriseShown = false;
-let surpriseTimer = 0;
+// ---------- the surprise: "Nazanin, we messed up" (edition.surprise, src/surprise.js) ----------------------
+//
+// Near the end of the hall, just before the letter, the house breaks: the picture shakes, tears and fills with
+// static, goes black, and the boys' apology is there, full screen. The only way on is to forgive them. Once
+// forgiven it is remembered on this device (FORGIVEN_KEY); ?surprise on the address shows it again.
+const FORGIVEN_KEY = 'nazanin-forgiven-v1';
 const surpriseDialog = document.getElementById('surprise-dialog');
-function stepMemory(by) {
-  showMemory(memoryIndex + by);
-  memorySteps += 1;
+let glitch = null; // { t } while the house is "breaking"
+let glitchFx = null;
+let forgiven = (() => {
+  try {
+    if (new URLSearchParams(location.search).has('surprise')) return false;
+    return localStorage.getItem(FORGIVEN_KEY) === 'yes';
+  } catch { return false; }
+})();
+const NO_LINES = ['مطمئنی؟ 🥺', 'دوازده نفریم‌ها! 😅', 'نمیشه که…', 'یه بار دیگه فکر کن 🙏', 'اون یکی دکمه 👉'];
+let noTries = 0;
+
+function checkSurprise(dt) {
+  if (glitch) {
+    glitch.t += dt;
+    glitchFx?.update(glitch.t);
+    if (glitch.t >= GLITCH_SECONDS) openSurprise();
+    return;
+  }
   const s = edition.surprise;
-  if (!s || !surpriseDialog || surpriseShown || surpriseTimer || memorySteps < s.after) return;
-  surpriseTimer = setTimeout(() => {
-    surpriseTimer = 0;
-    if (dom.memory.open && !surpriseShown) openSurprise();
-  }, s.delay * 1000);
+  if (!s || !surpriseDialog || !hero) return;
+  const { x, z } = hero.root.position;
+  if (!surpriseReady({
+    started, forgiven, running: surpriseDialog.open,
+    inZone: inSurpriseZone(x, z, { zoneZ: s.zoneZ }),
+    busy: riding || benchSeated || !!gift || !!letterView || anyDialogOpen(),
+  })) return;
+  startGlitch();
 }
+
+function startGlitch() {
+  if (glitch || !surpriseDialog) return;
+  glitch = { t: 0 };
+  releaseLook();
+  controls?.setJoystick(0, 0, false);
+  controls?.setFilmRunning?.(true);
+  dom.prompt.hidden = true;
+  if (!glitchFx) {
+    glitchFx = createGlitchFx({
+      target: renderer.domElement,
+      overlay: $('#glitch'),
+      noise: $('#glitch-noise'),
+      label: $('#glitch-label'),
+    });
+  }
+  glitchFx.start();
+  audio.glitch(GLITCH_SECONDS);
+  // the photo is loaded while the screen is breaking, so it is all there the moment it appears
+  new Image().src = edition.surprise.image;
+}
+
 function openSurprise() {
   const s = edition.surprise;
-  if (!s || !surpriseDialog) return;
-  surpriseShown = true;
+  glitch = null;
+  glitchFx?.stop();
   $('#surprise-kicker').textContent = s.kicker;
   $('#surprise-title').textContent = s.title;
   $('#surprise-ok').textContent = s.ok;
+  const noBtn = $('#surprise-no');
+  noTries = 0;
+  noBtn.hidden = false;
+  noBtn.textContent = s.no;
+  noBtn.style.transform = '';
+  $('#surprise-ok').style.transform = '';
   const img = $('#surprise-photo');
   img.alt = s.alt;
   img.src = s.image;
   openDialog(surpriseDialog);
   $('#surprise-ok').focus({ preventScroll: true });
   audio.boing();
-  setTimeout(() => {
-    if (!surpriseDialog.open) return;
-    fx.burst(window.innerWidth * 0.25, window.innerHeight * 0.35, '#ff758f', 36);
-    fx.burst(window.innerWidth * 0.75, window.innerHeight * 0.35, '#ffd98a', 36);
-  }, 520);
 }
+
+// "No" runs away: it jumps somewhere else in the card, says something, and "yes" gets bigger. After a few
+// goes it gives up and leaves only the one answer.
+function dodgeNo(event) {
+  event?.preventDefault?.();
+  const noBtn = $('#surprise-no');
+  noTries += 1;
+  if (noTries > NO_LINES.length) { noBtn.hidden = true; return; }
+  noBtn.textContent = NO_LINES[noTries - 1];
+  const card = surpriseDialog.getBoundingClientRect();
+  // always well up off the row of answers (over the photo), never somewhere a second click could land on "yes":
+  // with the mouse it moves on hover, so the click that follows has to find nothing under it
+  const dx = (Math.random() - 0.5) * card.width * 0.6;
+  const dy = -(90 + Math.random() * card.height * 0.3);
+  noBtn.style.transform = `translate(${dx.toFixed(0)}px, ${dy.toFixed(0)}px) rotate(${((Math.random() - 0.5) * 24).toFixed(0)}deg)`;
+  $('#surprise-ok').style.transform = `scale(${Math.min(1.45, 1 + noTries * 0.09).toFixed(2)})`;
+  audio.boing();
+}
+
+function forgive() {
+  forgiven = true;
+  try { localStorage.setItem(FORGIVEN_KEY, 'yes'); } catch { /* private mode: forgiven for this visit */ }
+  closeDialog(surpriseDialog);
+  controls?.setFilmRunning?.(false);
+  fx.burst(window.innerWidth * 0.3, window.innerHeight * 0.4, '#ff758f', 40);
+  fx.burst(window.innerWidth * 0.7, window.innerHeight * 0.4, '#ffd98a', 40);
+  audio.fanfare();
+  toast(edition.surprise.after, 5200);
+}
+
 if (surpriseDialog) {
-  // preload, so it lands whole instead of drawing in strips while it bounces
-  if (edition.surprise) new Image().src = edition.surprise.image;
-  surpriseDialog.addEventListener('close', () => {
-    if (dom.memory.open) $('#memory-next').focus({ preventScroll: true });
-  });
-  dom.memory.addEventListener('close', () => { clearTimeout(surpriseTimer); surpriseTimer = 0; });
+  // the only way out is to forgive: Esc does not close it
+  surpriseDialog.addEventListener('cancel', (event) => event.preventDefault());
+  $('#surprise-ok').addEventListener('click', forgive);
+  const noBtn = $('#surprise-no');
+  noBtn.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') dodgeNo(e); });
+  noBtn.addEventListener('click', dodgeNo);
 }
 
 dom.memory.addEventListener('keydown', (event) => {
   if (event.key === 'ArrowLeft') {
     event.preventDefault();
-    stepMemory(1);
+    showMemory(memoryIndex + 1);
   } else if (event.key === 'ArrowRight') {
     event.preventDefault();
-    stepMemory(-1);
+    showMemory(memoryIndex - 1);
   }
 });
-$('#memory-prev').addEventListener('click', () => stepMemory(-1));
-$('#memory-next').addEventListener('click', () => stepMemory(1));
+$('#memory-prev').addEventListener('click', () => showMemory(memoryIndex - 1));
+$('#memory-next').addEventListener('click', () => showMemory(memoryIndex + 1));
 
 // Finale: the anniversary note. It has no button of its own any more (the bar's «جشن سالگرد» chip was taken out
 // of the house), so it is not opened by the game itself -- the dialog and this function stay, and the dev hook at
@@ -1304,7 +1376,7 @@ function buyFlower() {
 }
 
 function updatePrompt() {
-  if (!started || anyDialogOpen() || letterView) {
+  if (!started || anyDialogOpen() || letterView || glitch) {
     dom.prompt.hidden = true;
     return;
   }
@@ -1356,14 +1428,14 @@ dom.promptBtn.addEventListener('click', interact);
 
 // With the mouse captured (edition.mouseLook) a click is "do it": the prompt's action, or the frame in the middle
 function lockedClick() {
-  if (!started || anyDialogOpen() || letterView) return;
+  if (!started || anyDialogOpen() || letterView || glitch) return;
   if (promptTarget) interact();
   else tapFrame(new THREE.Vector2(0, 0));
 }
 // The mouse stays captured only while she is walking: not before the start, not under a dialog, not while
 // the letter has the camera (the rescue game is played before `started`). Hoisted: the controls are made in the start-up block.
 function lookBlocked() {
-  return !started || anyDialogOpen() || !!letterView;
+  return !started || anyDialogOpen() || !!letterView || !!glitch;
 }
 function releaseLook() {
   if (typeof document !== 'undefined' && document.pointerLockElement) document.exitPointerLock?.();
@@ -1381,7 +1453,7 @@ function lookLockChanged(on) {
 
 window.addEventListener('keydown', (event) => {
   if (!started || anyDialogOpen()) return;
-  if (letterView) return; // the letter has the camera: walk keys wait until it has let go
+  if (letterView || glitch) return; // the letter (or the surprise) has the screen: keys wait until it has let go
   if (event.target instanceof HTMLElement && event.target.closest('input, textarea, select')) return;
   if (event.code === 'KeyE') {
     event.preventDefault();
@@ -1808,6 +1880,7 @@ function frame() {
   if (started) checkTownWalk();
   if (started) checkGift();
   if (started) updateGift(dt);
+  if (started) checkSurprise(dt);
 
   adaptQuality(dt);
   if (frameCost) frameCost.measureDraw(() => renderer.render(scene, camera), frameStart);
@@ -1844,5 +1917,5 @@ if (house.rescue) {
 if (import.meta.env.DEV) {
   // `scene`, `renderer` and `world` are here for measurements taken from outside the page (the same
   // reason the rest of this hook exists): a frame-rate change has to be proved, not assumed.
-  window.__home = { audio, controls, camera, isSolid, store, openMemory, openFinale, start: () => dom.setup.requestSubmit(), hero: () => hero, cats: () => cats, footprints: () => footprints, scene: () => scene, renderer: () => renderer, world: () => world, ride: () => ride, motorbike: () => motorbike, toggleRide, riding: () => riding };
+  window.__home = { audio, controls, camera, isSolid, store, openMemory, openFinale, start: () => dom.setup.requestSubmit(), hero: () => hero, cats: () => cats, footprints: () => footprints, scene: () => scene, renderer: () => renderer, world: () => world, ride: () => ride, motorbike: () => motorbike, toggleRide, riding: () => riding, surprise: startGlitch, surpriseTick: (dt) => checkSurprise(dt) };
 }

@@ -117,17 +117,18 @@ export const letterParagraphs = [
 
 export const memoryImage = (filename) => assetUrl(`NAZI/memories/${filename}`);
 
-// While she is going through the frames (and probably a little teary), the boys' apology jumps in over
-// them, full screen. Once per visit, after she has stepped through `after` photos and looked at the
-// last one for `delay` seconds. It is not a hall frame, so it is not spoiled by walking past.
+// Near the end of the hall (z < zoneZ, a few metres before the letter) the house glitches as if it were
+// breaking, goes black, and the boys' apology fills the screen. She has to forgive them to walk on; that is
+// remembered on her device (src/main.js, FORGIVEN_KEY). It is not a hall frame, so nothing gives it away.
 edition.surprise = {
   image: memoryImage('surprise.jpg'),
-  after: 4,
-  delay: 1.6,
-  kicker: 'یه لحظه صبر کن… یه چیزی می‌خوان بگن 👀',
+  zoneZ: -31,
+  kicker: 'سیستم هک شد… یه پیام فوری داری 📡',
   title: 'نازنین، غلط کردیم! 🙏',
   alt: 'دوازده تا دانیال با تابلوی «نازنین غلط کردیم لطفا مارو ببخش»',
   ok: 'باشه، بخشیدمتون 😂',
+  no: 'نمی‌بخشم 😤',
+  after: 'آشتی کردیم ❤️ حالا برو سراغ نامه‌ت…',
 };
 
 const frame = (name, color, glow) => ({ name, color, glow });

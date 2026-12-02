@@ -80,20 +80,32 @@ test('the likeness is opt-in: characters.js keeps the storybook heads when an ed
   assert.match(src, /\(HER_LIKE \? \[\] : \[-1, 1\]\)\.map/, 'braids only without a likeness');
 });
 
-test('the apology is a surprise over the frames, big, not one of the hall photos', () => {
+test('the apology is a surprise at the end of the hall, big, and not one of the hall photos', () => {
   const s = edition.surprise;
   assert.ok(s, 'edition.surprise');
   assert.ok(existsSync(local(`nazi-public/${assetPath(s.image)}`)), s.image);
   assert.ok(!allMemories.some((m) => m.image === s.image), 'the surprise would be spoiled on the wall');
   assert.match(s.title, /غلط کردیم/);
-  assert.ok(s.after >= 2 && s.delay > 0);
+  assert.ok(s.zoneZ < -25 && s.zoneZ > -36, 'near the end of the hall, before the letter');
   const html = read('nazi.html');
-  for (const id of ['surprise-dialog', 'surprise-photo', 'surprise-title', 'surprise-ok']) assert.match(html, new RegExp(`id="${id}"`));
+  for (const id of ['glitch', 'glitch-noise', 'glitch-label', 'surprise-dialog', 'surprise-photo', 'surprise-title', 'surprise-ok', 'surprise-no']) {
+    assert.match(html, new RegExp(`id="${id}"`), id);
+  }
+  // there is no way out but to forgive: no close button, and Esc is swallowed
+  const dialog = html.slice(html.indexOf('id="surprise-dialog"'), html.indexOf('</dialog>', html.indexOf('id="surprise-dialog"')));
+  assert.doesNotMatch(dialog, /data-close/);
   const main = read('src/main.js');
-  // the photo buttons and arrow keys go through the step that counts towards it
-  assert.match(main, /'#memory-next'\)\.addEventListener\('click', \(\) => stepMemory\(1\)\)/);
-  assert.match(main, /'#memory-prev'\)\.addEventListener\('click', \(\) => stepMemory\(-1\)\)/);
-  assert.match(read('src/style.css'), /dialog\.surprise-sheet\b/);
+  assert.match(main, /surpriseDialog\.addEventListener\('cancel', \(event\) => event\.preventDefault\(\)\)/);
+  assert.match(main, /\$\('#surprise-ok'\)\.addEventListener\('click', forgive\)/);
+  // she cannot walk on while it is up, and the game loop is what checks for it
+  assert.match(main, /function startGlitch\(\) \{[^]*?setFilmRunning\?\.\(true\)/);
+  assert.match(main, /function forgive\(\) \{[^]*?setFilmRunning\?\.\(false\)/);
+  assert.match(main, /if \(started\) checkSurprise\(dt\);/);
+  // and the frames viewer is just the frames again
+  assert.doesNotMatch(main, /stepMemory/);
+  const css = read('src/style.css');
+  assert.match(css, /dialog\.surprise-sheet\b/);
+  assert.match(css, /\.glitch \{/);
 });
 
 test('a captured mouse never hides the cursor from something that has to be closed', () => {

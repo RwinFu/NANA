@@ -370,6 +370,35 @@ export function createAudio() {
         osc.stop(t + 0.42);
       });
     },
+    // The house "breaking" before the surprise: stuttering static that gets denser, a buzzing carrier that jumps
+    // about, and a power-down at the end. `seconds` is the length of the glitch (GLITCH_SECONDS in surprise.js).
+    glitch(seconds = 2.9) {
+      const context = ensureContext();
+      if (!context) return;
+      if (context.state === 'suspended') context.resume();
+      const t = context.currentTime;
+      const end = seconds - 0.45; // the blackout is silent
+      for (let w = 0.1; w < end;) {
+        const k = w / end;
+        const len = 0.025 + Math.random() * (k < 0.25 ? 0.05 : 0.14);
+        noiseBurst(t + w, len, 300 + Math.random() * 5200, 0.04 + 0.3 * k * k, 0.6);
+        w += len + Math.random() * 0.16 * (1 - k) + 0.01;
+      }
+      const osc = context.createOscillator();
+      const gain = context.createGain();
+      osc.type = 'square';
+      for (let w = 0.6; w < end; w += 0.06) osc.frequency.setValueAtTime(60 + Math.random() * 900, t + w);
+      osc.frequency.setValueAtTime(220, t + end);
+      osc.frequency.exponentialRampToValueAtTime(28, t + end + 0.35);
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.setValueAtTime(0.0001, t + 0.6);
+      gain.gain.exponentialRampToValueAtTime(0.05, t + end - 0.2);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + end + 0.4);
+      osc.connect(gain);
+      gain.connect(sfx);
+      osc.start(t);
+      osc.stop(t + end + 0.45);
+    },
     // a cartoon "boing" and a two-note giggle: something silly is about to happen
     boing() {
       const context = ensureContext();
