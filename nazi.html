@@ -121,6 +121,16 @@
         </div>
       </dialog>
 
+      <!-- The surprise: opened over the memory frames once per visit (edition.surprise in src/nazi-content.js) -->
+      <dialog class="surprise-sheet" id="surprise-dialog" aria-labelledby="surprise-title">
+        <p class="surprise-kicker" id="surprise-kicker"></p>
+        <figure class="surprise-frame">
+          <img id="surprise-photo" alt="" />
+        </figure>
+        <h2 class="surprise-title" id="surprise-title"></h2>
+        <button class="surprise-ok" id="surprise-ok" type="button" data-close></button>
+      </dialog>
+
       <dialog class="sheet video-sheet" id="video-dialog" aria-label="ویدیوی اتاق">
         <button class="close" type="button" data-close aria-label="بستن">×</button>
         <div class="video-media">

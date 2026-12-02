@@ -3,7 +3,8 @@
 Usage: python tools/nazi-media/prepare_nazi.py <folder with the original photos>
 
 Writes nazi-public/NAZI/memories/: memory-01..18.jpg (hall), solo-01..09.jpg (crops of Nazanin for her
-room), video.mp4 (a silent slow-zoom slideshow for the room's screen) and video-poster.jpg.
+room), surprise.jpg (the boys' apology, kept out of the hall: it is the surprise that interrupts her looking
+through the photos, shown big -- see edition.surprise), video.mp4 (a silent slow-zoom slideshow for the room's screen) and video-poster.jpg.
 Every output is re-encoded from pixels only, so EXIF metadata (GPS, phone model, dates) is dropped.
 Requires Pillow; the video uses imageio-ffmpeg's bundled ffmpeg.
 """
@@ -40,8 +41,11 @@ HALL = [
     '20-30-25',  # 15 autumn kiss
     '20-30-19',  # 16 by the fence
     '20-30-21',  # 17 street, the moon in the sky
-    '20-30-52',  # 18 "Nazanin, we messed up, please forgive us"
+    '20-30-06',  # 18 the WANTED tee
 ]
+
+# "Nazanin, we messed up, please forgive us": not a hall frame, the surprise. Bigger, because it fills the screen.
+SURPRISE = '20-30-52'
 
 # Her room: Nazanin on her own, cropped from the couple photos. Boxes are (left, top, right, bottom).
 SOLO = [
@@ -72,6 +76,7 @@ def main():
         save(load(stamp), OUT / f'memory-{i:02d}.jpg')
     for i, (stamp, box) in enumerate(SOLO, 1):
         save(load(stamp).crop(box), OUT / f'solo-{i:02d}.jpg')
+    save(load(SURPRISE), OUT / 'surprise.jpg', max_size=1800, quality=86)
 
     first = ImageOps.fit(load(VIDEO[0]), (720, 1280), method=Image.Resampling.LANCZOS)
     save(first, OUT / 'video-poster.jpg', max_size=854, quality=84)

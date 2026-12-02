@@ -998,10 +998,15 @@ const TURN_ACCEL = 60; // radians/second squared: the ramp at the start and the 
     });
 
     // what only the ride turns, put back for the walk (rideNow sets them again while riding)
+    // (anything the walk itself does not set every frame has to be put back here, or it stays the way the ride
+    // left it: his legs splayed round the tank, her body still back on the pillion)
     body.rotation.x = 0;
+    body.position.x = 0;
+    body.position.z = 0;
     boyBody.rotation.x = 0;
     boyBody.position.z = 0;
     freeArm.rotation.y = 0;
+    legs.forEach((hip) => { hip.rotation.y = 0; hip.rotation.z = 0; });
     if (rideAmount > 0.001) rideNow(rideAmount);
     stretchInnerArm(holdAmount, s, amount * walk);
   }
@@ -1052,7 +1057,7 @@ const TURN_ACCEL = 60; // radians/second squared: the ramp at the start and the 
     // legs: thighs forward and splayed round the tank, shins back down to the pegs
     legs.forEach((hip, i) => {
       const side = i === 0 ? -1 : 1;
-      hip.rotation.set(lerp(hip.rotation.x, -0.95 - a, k), 0, lerp(hip.rotation.z, side * 0.24, k));
+      hip.rotation.set(lerp(hip.rotation.x, -0.95 - a, k), 0, side * 0.24 * k);
       shins[i].rotation.x = lerp(shins[i].rotation.x, 1.25, k);
     });
     // his right hand on the right grip: the free arm, aimed from its shoulder and stretched to reach

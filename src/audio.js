@@ -370,6 +370,27 @@ export function createAudio() {
         osc.stop(t + 0.42);
       });
     },
+    // a cartoon "boing" and a two-note giggle: something silly is about to happen
+    boing() {
+      const context = ensureContext();
+      if (!context) return;
+      if (context.state === 'suspended') context.resume();
+      const t = context.currentTime;
+      const osc = context.createOscillator();
+      const gain = context.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(180, t);
+      osc.frequency.exponentialRampToValueAtTime(720, t + 0.16);
+      osc.frequency.exponentialRampToValueAtTime(260, t + 0.5);
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.exponentialRampToValueAtTime(0.22, t + 0.03);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.6);
+      osc.connect(gain);
+      gain.connect(sfx);
+      osc.start(t);
+      osc.stop(t + 0.62);
+      [880, 1175, 880, 1175].forEach((f, i) => tone(f, t + 0.55 + i * 0.09, 0.14, 0.09, sfx));
+    },
     fanfare() {
       const context = ensureContext();
       if (!context) return;

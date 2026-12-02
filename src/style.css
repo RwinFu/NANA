@@ -1437,19 +1437,62 @@ dialog.video-sheet .video-frame {
 .bike-hud-laptime { font-size: 16px; font-weight: 900; color: #fff; min-width: 4.2ch; text-align: center; direction: ltr; }
 .bike-hud-best { opacity: 0.7; }
 
-/* the mouse captured for looking around (controls.js, edition.mouseLook): a small dot marks the middle, which is
-   what a click there acts on */
-body.look-locked::after {
-  content: '';
-  position: fixed;
-  top: 50%;
-  left: 50%;
-  width: 6px;
-  height: 6px;
-  margin: -3px 0 0 -3px;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.8);
-  box-shadow: 0 0 0 1.5px rgba(0, 0, 0, 0.35);
-  pointer-events: none;
-  z-index: 4;
+
+/* The NAZANIN edition (edition.stickLeft): the stick under the left thumb and the right thumb free to turn the
+   view by dragging, the way phone games are held. The page is right-to-left, so inline-start was the right. */
+body.stick-left .joystick { inset-inline-start: auto; left: calc(env(safe-area-inset-left, 0px) + 22px); bottom: calc(env(safe-area-inset-bottom, 0px) + 26px); }
+body.stick-left .jump-btn { inset-inline-end: auto; right: calc(env(safe-area-inset-right, 0px) + 22px); bottom: calc(env(safe-area-inset-bottom, 0px) + 26px); }
+@media (max-width: 720px) {
+  body.stick-left .joystick { left: calc(env(safe-area-inset-left, 0px) + 14px); width: 124px; height: 124px; }
+  body.stick-left .joystick-knob { width: 54px; height: 54px; }
+  body.stick-left .jump-btn { right: calc(env(safe-area-inset-right, 0px) + 14px); }
+}
+
+/* The rescue game's touch buttons, big enough for thumbs that are not looking at them */
+@media (pointer: coarse) {
+  .rescue-touch { bottom: calc(env(safe-area-inset-bottom, 0px) + 16px); padding: 0 calc(env(safe-area-inset-right, 0px) + 18px) 0 calc(env(safe-area-inset-left, 0px) + 18px); }
+  .rescue-touch-group { gap: 18px; }
+  .rescue-touch button { width: 88px; height: 88px; font-size: 34px; border-width: 2px; background: rgba(10, 6, 20, 0.6); }
+  .rescue-touch button:active, .rescue-touch button.is-down { transform: scale(0.93); background: rgba(255, 143, 184, 0.45); }
+  .rescue-btn { min-height: 56px; padding: 14px 26px; font-size: 18px; }
+}
+@media (pointer: coarse) and (max-height: 420px) {
+  .rescue-touch button { width: 80px; height: 80px; }
+}
+
+/* ---------- the surprise over the memory frames (edition.surprise) ---------- */
+dialog.surprise-sheet {
+  width: min(96vw, 980px);
+  max-width: none;
+  max-height: 96dvh;
+  margin: auto;
+  padding: 14px 14px 18px;
+  border: 0;
+  border-radius: 26px;
+  background: radial-gradient(circle at 50% 0%, #fff7d6 0%, #ffe1ea 60%, #ffc7d8 100%);
+  color: #5a1d33;
+  text-align: center;
+  overflow: hidden;
+  box-shadow: 0 30px 90px rgba(0, 0, 0, 0.55), 0 0 0 6px #ffd24a, 0 0 0 12px #ff6f9a;
+}
+dialog.surprise-sheet[open] { display: flex; flex-direction: column; align-items: center; gap: 8px; animation: surprise-in 0.75s cubic-bezier(0.2, 1.6, 0.4, 1) both; }
+dialog.surprise-sheet::backdrop { background: rgba(255, 210, 74, 0.25); backdrop-filter: blur(3px); animation: surprise-flash 0.5s ease-out both; }
+.surprise-kicker { margin: 0; font-size: clamp(14px, 2.6vw, 20px); font-weight: 700; opacity: 0.85; animation: surprise-fade 0.4s 0.2s both; }
+.surprise-frame { margin: 0; flex: 1 1 auto; min-height: 0; display: flex; justify-content: center; }
+.surprise-frame img { display: block; max-width: 100%; max-height: calc(96dvh - 170px); object-fit: contain; border-radius: 16px; border: 5px solid #fff; box-shadow: 0 10px 28px rgba(90, 29, 51, 0.35); animation: surprise-wobble 2.6s 1s ease-in-out infinite; }
+.surprise-title { margin: 2px 0 0; font-size: clamp(24px, 5.4vw, 44px); font-weight: 900; color: #e0245e; text-shadow: 0 3px 0 #fff, 0 6px 14px rgba(224, 36, 94, 0.3); animation: surprise-pop 0.6s 0.45s cubic-bezier(0.2, 1.8, 0.4, 1) both; }
+.surprise-ok { margin-top: 4px; min-height: 52px; padding: 12px 30px; border: 0; border-radius: 999px; background: #e0245e; color: #fff; font: inherit; font-size: clamp(16px, 3vw, 20px); font-weight: 800; cursor: pointer; box-shadow: 0 6px 0 #a3123e; animation: surprise-fade 0.4s 1.1s both; }
+.surprise-ok:active { transform: translateY(3px); box-shadow: 0 3px 0 #a3123e; }
+@keyframes surprise-in {
+  0% { opacity: 0; transform: scale(0.15) rotate(-14deg); }
+  60% { opacity: 1; transform: scale(1.06) rotate(3deg); }
+  80% { transform: scale(0.97) rotate(-1.5deg); }
+  100% { transform: none; }
+}
+@keyframes surprise-flash { from { background: rgba(255, 255, 255, 0.95); } }
+@keyframes surprise-pop { from { opacity: 0; transform: scale(0.3); } }
+@keyframes surprise-fade { from { opacity: 0; transform: translateY(8px); } }
+@keyframes surprise-wobble { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-1.2deg); } 75% { transform: rotate(1.2deg); } }
+@media (prefers-reduced-motion: reduce) {
+  dialog.surprise-sheet[open], .surprise-frame img, .surprise-title, .surprise-ok, .surprise-kicker { animation: none; }
 }

@@ -84,6 +84,8 @@ export const edition = {
   },
   // The mouse turns the view as it moves, no button held: one click on the scene captures it, Esc lets it go.
   mouseLook: true,
+  // On a phone: the joystick under the left thumb, the right thumb drags the view round.
+  stickLeft: true,
 
   // The same two in the 2-D rescue game: his red jacket, jeans and beard; her highlighted hair.
   rescueLook: {
@@ -112,6 +114,19 @@ export const letterParagraphs = [
 
 export const memoryImage = (filename) => assetUrl(`NAZI/memories/${filename}`);
 
+// While she is going through the frames (and probably a little teary), the boys' apology jumps in over
+// them, full screen. Once per visit, after she has stepped through `after` photos and looked at the
+// last one for `delay` seconds. It is not a hall frame, so it is not spoiled by walking past.
+edition.surprise = {
+  image: memoryImage('surprise.jpg'),
+  after: 4,
+  delay: 1.6,
+  kicker: 'یه لحظه صبر کن… یه چیزی می‌خوان بگن 👀',
+  title: 'نازنین، غلط کردیم! 🙏',
+  alt: 'دوازده تا دانیال با تابلوی «نازنین غلط کردیم لطفا مارو ببخش»',
+  ok: 'باشه، بخشیدمتون 😂',
+};
+
 const frame = (name, color, glow) => ({ name, color, glow });
 const memory = (id, title, caption, chapter, file, metal) => ({
   id, title, caption, chapter, image: memoryImage(file), frame: metal,
@@ -137,7 +152,7 @@ export const memories = [
   memory('autumn-kiss', 'بوسه‌ی پاییزی', 'نزدیک‌تر از این نمیشه.', 'پاییز', 'memory-15.jpg', frame('ابریشم یاسی', '#8e6fb0', '#d9c2ff')),
   memory('by-the-fence', 'سر به سر', 'سرمو که رو شونه‌ت می‌ذارم، دنیا آروم میشه.', 'آرامش', 'memory-16.jpg', frame('عاج صدفی', '#e8dccb', '#fff3e0')),
   memory('moon-street', 'ماه هم بود', 'توی آسمون ماه بود؛ ولی ماهِ من کنارم بود.', 'شهر', 'memory-17.jpg', frame('کاج و طلا', '#2f5e4a', '#ffe27a')),
-  memory('forgive-us', 'نازنین، غلط کردیم!', 'یازده تا دانیال، یه خواهش: لطفاً ما رو ببخش ❤️', 'قاب آخر', 'memory-18.jpg', frame('طلای جشن', '#e6b931', '#fff085')),
+  memory('wanted', 'تحت تعقیب', 'تحت تعقیب برای دزدیدن دلم؛ جایزه: یه عمر کنار هم.', 'خیابون', 'memory-18.jpg', frame('طلای جشن', '#e6b931', '#fff085')),
 ];
 
 // Her room: nine portraits of Nazanin, cropped from the couple photos.

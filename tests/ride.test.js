@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import * as THREE from 'three';
 import { createRide, steerLimit, rpmAt, engineTorque, BENELLI_180S } from '../src/ride.js';
 import { createMotorbike } from '../src/motorbike.js';
+import { createCouple } from '../src/characters.js';
 import { edition } from '../src/nazi-content.js';
 import { TRACK, trackSamples, trackInfo, rideable, trackWalkable, trackSolid, tyreStacks, createLapTimer } from '../src/moto-track.js';
 import { isSolid, setTrack, bikeBlocked } from '../src/controls.js';
@@ -243,4 +244,49 @@ test('NAZI: the mouse turns the view without a button held (pointer lock), and a
   assert.match(controls, /movementX/);
   assert.match(controls, /LOOK_EASE/);
   assert.match(read('src/main.js'), /mouseLook: !!edition\.mouseLook/);
+});
+
+// A canvas that draws nothing, so the couple can be built under node (as in turning.test.js)
+function stubCanvas() {
+  const gradient = { addColorStop() {} };
+  const ctx = new Proxy({}, {
+    get: (target, key) => {
+      if (key === 'createLinearGradient' || key === 'createRadialGradient') return () => gradient;
+      if (key === 'createImageData') return (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) });
+      if (key === 'getImageData') return (x, y, w, h) => ({ data: new Uint8ClampedArray(w * h * 4) });
+      if (key === 'measureText') return () => ({ width: 10 });
+      if (key in target) return target[key];
+      return () => {};
+    },
+    set: (target, key, value) => { target[key] = value; return true; },
+  });
+  return { width: 1, height: 1, getContext: () => ctx, toDataURL: () => 'data:,' };
+}
+function withCanvas(fn) {
+  const previous = globalThis.document;
+  const never = new Promise(() => {});
+  globalThis.document = { createElement: () => stubCanvas(), fonts: { ready: never, load: () => never } };
+  try { return fn(); } finally { globalThis.document = previous; }
+}
+
+test('after a ride his legs close again and she is back on her feet: nothing the ride set is left behind', () => {
+  const hero = withCanvas(() => createCouple('#ff758f'));
+  const bike = createMotorbike({ color: '#bfd62a' });
+  hero.root.add(bike.group); // (as in the game, the bike is where they are)
+  // his hip joints: the two groups at (+-0.13, 0.62) in his body
+  const hips = [];
+  hero.root.traverse((o) => { if (o.isGroup && Math.abs(Math.abs(o.position.x) - 0.13) < 1e-6 && Math.abs(o.position.y - 0.62) < 1e-6) hips.push(o); });
+  assert.equal(hips.length, 2);
+  const dt = 1 / 60;
+  let t = 0;
+  for (let i = 0; i < 120; i++) { hero.setRide({ bike, lean: 0.2 }); hero.animate(dt, (t += dt), false, false); }
+  assert.ok(hips.some((h) => Math.abs(h.rotation.z) > 0.15), 'on the bike his knees are round the tank');
+  for (let i = 0; i < 240; i++) { hero.setRide(null); hero.animate(dt, (t += dt), true, false); }
+  for (const h of hips) assert.ok(Math.abs(h.rotation.z) < 1e-6, `his leg is still splayed: ${h.rotation.z}`);
+  const fresh = withCanvas(() => createCouple('#ff758f'));
+  for (let i = 0; i < 240; i++) fresh.animate(dt, i * dt, true, false);
+  // her body, the first thing under the root, is where a couple that never rode has it
+  const bodyOf = (h) => h.root.children.find((c) => c.isGroup);
+  assert.ok(Math.abs(bodyOf(hero).position.z - bodyOf(fresh).position.z) < 1e-3);
+  assert.ok(Math.abs(bodyOf(hero).position.x - bodyOf(fresh).position.x) < 1e-3);
 });

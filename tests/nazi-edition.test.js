@@ -52,7 +52,7 @@ test('the Pages build publishes the edition at /NANA/NAZI/', () => {
 });
 
 test('NAZI photos are re-encoded: no EXIF (location, phone, dates) is published', () => {
-  for (const m of [...allMemories, { image: soloVideo.poster }]) {
+  for (const m of [...allMemories, { image: soloVideo.poster }, { image: edition.surprise.image }]) {
     const bytes = readFileSync(local(`nazi-public/${assetPath(m.image)}`));
     assert.equal(bytes.indexOf(Buffer.from('Exif\0\0')), -1, `${m.image} still carries EXIF`);
   }
@@ -78,4 +78,40 @@ test('the likeness is opt-in: characters.js keeps the storybook heads when an ed
   assert.match(src, /if \(HER_LIKE\) \{[\s\S]{0,200}addHerHair[\s\S]{0,1200}addPrincessFace\(head\)/);
   assert.match(src, /if \(HIS_LIKE\) \{[\s\S]{0,200}addHisHair[\s\S]{0,400}addBoyFace\(boyHead, skinMat\)/);
   assert.match(src, /\(HER_LIKE \? \[\] : \[-1, 1\]\)\.map/, 'braids only without a likeness');
+});
+
+test('the apology is a surprise over the frames, big, not one of the hall photos', () => {
+  const s = edition.surprise;
+  assert.ok(s, 'edition.surprise');
+  assert.ok(existsSync(local(`nazi-public/${assetPath(s.image)}`)), s.image);
+  assert.ok(!allMemories.some((m) => m.image === s.image), 'the surprise would be spoiled on the wall');
+  assert.match(s.title, /غلط کردیم/);
+  assert.ok(s.after >= 2 && s.delay > 0);
+  const html = read('nazi.html');
+  for (const id of ['surprise-dialog', 'surprise-photo', 'surprise-title', 'surprise-ok']) assert.match(html, new RegExp(`id="${id}"`));
+  const main = read('src/main.js');
+  // the photo buttons and arrow keys go through the step that counts towards it
+  assert.match(main, /'#memory-next'\)\.addEventListener\('click', \(\) => stepMemory\(1\)\)/);
+  assert.match(main, /'#memory-prev'\)\.addEventListener\('click', \(\) => stepMemory\(-1\)\)/);
+  assert.match(read('src/style.css'), /dialog\.surprise-sheet\b/);
+});
+
+test('a captured mouse never hides the cursor from something that has to be closed', () => {
+  const main = read('src/main.js');
+  const body = (name) => main.slice(main.indexOf(`function ${name}(`), main.indexOf('\n}\n', main.indexOf(`function ${name}(`)));
+  assert.match(body('openDialog'), /releaseLook\(\)/);
+  assert.match(body('watchLetter'), /releaseLook\(\)/);
+  assert.match(body('lookBlocked'), /letterView/);
+  assert.match(main, /isBlocked: lookBlocked/);
+  // and no dot in the middle of the screen
+  assert.doesNotMatch(read('src/style.css'), /look-locked::after/);
+});
+
+test('on a phone the stick is on the left and the right thumb turns the view', () => {
+  assert.equal(edition.stickLeft, true);
+  const css = read('src/style.css');
+  assert.match(css, /body\.stick-left \.joystick \{[^}]*left:/);
+  assert.match(css, /body\.stick-left \.jump-btn \{[^}]*right:/);
+  // the rescue game's thumb buttons are bigger on touch screens
+  assert.match(css, /@media \(pointer: coarse\) \{\s*\.rescue-touch[^]*?\.rescue-touch button \{ width: 88px; height: 88px;/);
 });

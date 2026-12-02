@@ -462,7 +462,7 @@ if (renderer) {
     // Not hero.root: the model object is what carries setFacing(), which is how a heading becomes a drawn
     // facing. Passing the root meant the call was skipped and she was never turned at all.
     playerModel: hero,
-    isBlocked: () => !started || anyDialogOpen(),
+    isBlocked: lookBlocked,
     onTapFrame: tapFrame,
     // the mouse turns the view without a button held (pointer lock), in an edition that asks for it
     mouseLook: !!edition.mouseLook,
@@ -515,6 +515,8 @@ function toast(text, ms = 2800) {
 let lastFocus = null;
 function openDialog(dialog) {
   if (dialog.open) return;
+  // anything opened has buttons on it: a captured mouse has no cursor to press them with
+  releaseLook();
   const active = document.activeElement;
   if (active && active !== document.body) lastFocus = active;
   dialog.showModal();
@@ -554,22 +556,67 @@ function showMemory(index) {
 }
 
 function openMemory(index) {
+  memorySteps = 0;
   showMemory(index);
   openDialog(dom.memory);
   $('#memory-next').focus({ preventScroll: true });
 }
 
+// The surprise (edition.surprise): while she is stepping through the photos, the boys' apology jumps in
+// over them, big. Once per visit; the frames are still there underneath when she closes it.
+let memorySteps = 0;
+let surpriseShown = false;
+let surpriseTimer = 0;
+const surpriseDialog = document.getElementById('surprise-dialog');
+function stepMemory(by) {
+  showMemory(memoryIndex + by);
+  memorySteps += 1;
+  const s = edition.surprise;
+  if (!s || !surpriseDialog || surpriseShown || surpriseTimer || memorySteps < s.after) return;
+  surpriseTimer = setTimeout(() => {
+    surpriseTimer = 0;
+    if (dom.memory.open && !surpriseShown) openSurprise();
+  }, s.delay * 1000);
+}
+function openSurprise() {
+  const s = edition.surprise;
+  if (!s || !surpriseDialog) return;
+  surpriseShown = true;
+  $('#surprise-kicker').textContent = s.kicker;
+  $('#surprise-title').textContent = s.title;
+  $('#surprise-ok').textContent = s.ok;
+  const img = $('#surprise-photo');
+  img.alt = s.alt;
+  img.src = s.image;
+  openDialog(surpriseDialog);
+  $('#surprise-ok').focus({ preventScroll: true });
+  audio.boing();
+  setTimeout(() => {
+    if (!surpriseDialog.open) return;
+    fx.burst(window.innerWidth * 0.25, window.innerHeight * 0.35, '#ff758f', 36);
+    fx.burst(window.innerWidth * 0.75, window.innerHeight * 0.35, '#ffd98a', 36);
+  }, 520);
+}
+if (surpriseDialog) {
+  // preload, so it lands whole instead of drawing in strips while it bounces
+  if (edition.surprise) new Image().src = edition.surprise.image;
+  surpriseDialog.addEventListener('close', () => {
+    if (dom.memory.open) $('#memory-next').focus({ preventScroll: true });
+  });
+  dom.memory.addEventListener('close', () => { clearTimeout(surpriseTimer); surpriseTimer = 0; });
+}
+
 dom.memory.addEventListener('keydown', (event) => {
   if (event.key === 'ArrowLeft') {
     event.preventDefault();
-    showMemory(memoryIndex + 1);
+    stepMemory(1);
   } else if (event.key === 'ArrowRight') {
     event.preventDefault();
-    showMemory(memoryIndex - 1);
+    stepMemory(-1);
   }
 });
-$('#memory-prev').addEventListener('click', () => showMemory(memoryIndex - 1));
-$('#memory-next').addEventListener('click', () => showMemory(memoryIndex + 1));
+$('#memory-prev').addEventListener('click', () => stepMemory(-1));
+$('#memory-next').addEventListener('click', () => stepMemory(1));
 
 // Finale: the anniversary note. It has no button of its own any more (the bar's «جشن سالگرد» chip was taken out
 // of the house), so it is not opened by the game itself -- the dialog and this function stay, and the dev hook at
@@ -627,6 +674,8 @@ function openLetter({ fromScreen = false } = {}) {
 // happening three metres away. The envelope itself never touches the camera.
 function watchLetter() {
   if (!started || !envelope) return;
+  // the letter takes the camera and then opens a reader with a close button: let the mouse go now
+  releaseLook();
   // stop the walk: the stick is held outside the game loop, so it has to be let go of explicitly
   controls?.setJoystick(0, 0, false);
   // already coming in, or watching: nothing to do. On the way out, come back.
@@ -1309,6 +1358,14 @@ function lockedClick() {
   if (promptTarget) interact();
   else tapFrame(new THREE.Vector2(0, 0));
 }
+// The mouse stays captured only while she is walking: not before the start, not under a dialog, not while
+// the letter has the camera (the rescue game is played before `started`). Hoisted: the controls are made in the start-up block.
+function lookBlocked() {
+  return !started || anyDialogOpen() || !!letterView;
+}
+function releaseLook() {
+  if (typeof document !== 'undefined' && document.pointerLockElement) document.exitPointerLock?.();
+}
 function lookLockChanged(on) {
   document.body.classList.toggle('look-locked', on);
   if (on && lookHintShown < 1) {
@@ -1412,6 +1469,8 @@ dom.musicBtn.addEventListener('click', () => {
 });
 
 // ---------- joystick (touch) ----------------------------------------------
+// edition.stickLeft: the stick goes under the left thumb (style.css), so the right one is free to drag the view
+document.body.classList.toggle('stick-left', !!edition.stickLeft);
 
 const JOY_RADIUS = 56;
 let joyPointer = null;
@@ -1514,7 +1573,8 @@ function start(state) {
   window.setTimeout(() => {
     dom.intro.hidden = true;
   }, 900);
-  toast(coarse ? 'با جوی‌استیک پایین صفحه حرکت کن' : 'با W A S D حرکت کن و با E نزدیک قاب‌ها بشو', 4200);
+  const touchHint = edition.stickLeft ? 'با جوی‌استیک سمت چپ راه برو · با انگشت راست صفحه رو بکش تا دوربین بچرخه' : 'با جوی‌استیک پایین صفحه حرکت کن';
+  toast(coarse ? touchHint : 'با W A S D حرکت کن و با E نزدیک قاب‌ها بشو', 4200);
 }
 
 store.subscribe((state) => {
@@ -1647,6 +1707,7 @@ function frame() {
     // The present's camera. While the film owns the view, the follow camera still updates underneath it
     // (so its own easing never jumps when the film hands back) but the camera is placed by the film.
     if (!letterView || letterView.phase === 'out') controls.update(dt);
+    else releaseLook(); // controls.update lets go of the mouse itself; while the letter has the camera it is not run
     updateBike(dt);
     if (gift) recordWalkPose();
     placeGiftCamera(dt);
