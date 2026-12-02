@@ -149,3 +149,17 @@ test('no present in this house: no box, no necklace when she walks out of the ca
   // and with no necklace the walk out of the door never starts the film
   assert.match(main, /function beginGift\(\) \{\s*if \(!introFairy \|\| !necklace \|\| !giftBox\) return;/);
 });
+
+test('on a phone the surprise photo gets the screen: full-screen card, and photo beside the words when sideways', () => {
+  const css = read('src/style.css');
+  const phone = css.slice(css.indexOf('@media (max-width: 720px), (max-height: 520px) {\n  dialog.surprise-sheet'));
+  assert.ok(phone.length > 0, 'the phone rules for the surprise');
+  assert.match(phone, /dialog\.surprise-sheet \{[^}]*width: 100vw;[^}]*height: 100dvh;/);
+  // sideways the photo spans every row of its own column, at the full height of the screen
+  const side = css.slice(css.indexOf('@media (orientation: landscape) and (max-height: 520px) {\n  dialog.surprise-sheet'));
+  assert.match(side, /display: grid;/);
+  assert.match(side, /\.surprise-frame \{ grid-column: 1; grid-row: 1 \/ -1;/);
+  assert.match(side, /\.surprise-frame img \{ max-height: calc\(100dvh - 26px/);
+  // and the photo is centred in its frame, not stretched to it (that left bands above and below it)
+  assert.match(css, /\.surprise-frame \{[^}]*align-items: center;/);
+});
