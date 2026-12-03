@@ -403,7 +403,10 @@ test('nothing of hers is in front of the necklace, from any shot of the film', a
 
   const occluders = [];
   hero.dressSpace.traverse((o) => { if (o.isMesh && !n.worn.getObjectById(o.id)) occluders.push(o); });
-  assert.ok(occluders.length > 100, 'her body and clothes are all there to block the view');
+  // (counted in triangles, not meshes: the parts that never move against each other are welded into one mesh
+  // per material -- src/merge-static.js -- so the same body and clothes are far fewer meshes)
+  const triangles = occluders.reduce((sum, o) => sum + (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3, 0);
+  assert.ok(occluders.length > 20 && triangles > 50000, 'her body and clothes are all there to block the view');
 
   const neck = new THREE.Vector3(0, NECK_POSE.y, 0);
   hero.dressSpace.localToWorld(neck);

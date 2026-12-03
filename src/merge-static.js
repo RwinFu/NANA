@@ -28,6 +28,7 @@
 import * as THREE from 'three';
 
 const NEEDED = 'normal,position,uv';
+const WITH_COLOR = 'color,normal,position,uv';
 // A background (the sky dome, the ground, the castle walls) is enormous and overlaps everything. It is
 // never the thing an ornament is fighting with for the depth test, and welding it buys nothing.
 const BACKGROUND_RADIUS = 40;
@@ -56,6 +57,8 @@ function underDynamicBranch(object) {
 function canMerge(mesh, keepMaterials) {
   const material = mesh.material;
   if (!mesh.isMesh || mesh.isInstancedMesh || mesh.isSkinnedMesh) return false;
+  // a hidden part would come back into view inside the weld
+  if (!mesh.visible) return false;
   if (Array.isArray(material) || !material) return false;
   if (material.transparent || material.opacity < 1 || material.isShaderMaterial) return false;
   if (mesh.renderOrder !== 0) return false;
@@ -67,8 +70,11 @@ function canMerge(mesh, keepMaterials) {
   if (!geometry || !geometry.attributes.position) return false;
   if (geometry.morphAttributes && Object.keys(geometry.morphAttributes).length) return false;
   if (geometry.isInstancedBufferGeometry) return false;
-  // exactly the three attributes the weld copies by hand, and no others (no skinIndex, no vertex colour)
-  if (Object.keys(geometry.attributes).sort().join(',') !== NEEDED) return false;
+  // exactly the three attributes the weld copies by hand, and no others (no skinIndex), or those three and a
+  // float vertex colour (her locks of hair are shaded root to tip)
+  const names = Object.keys(geometry.attributes).sort().join(',');
+  if (names === WITH_COLOR) return geometry.attributes.color.array instanceof Float32Array && !geometry.attributes.color.isInterleavedBufferAttribute;
+  if (names !== NEEDED) return false;
   return true;
 }
 
@@ -131,7 +137,12 @@ function isAnimating(object) {
 }
 
 // Weld every eligible sibling group under `root`; returns how many draw calls were removed.
-export function mergeStaticMeshes(root, { keepMaterials = new Set(), maxRadius = Infinity } = {}) {
+// `ignoreConflicts` and `keepOrder` are for a character (src/characters.js): every part of a face sits on the head,
+// so the conflict test would refuse all of it, but a character is built with each part a few millimetres proud
+// of the one under it, on purpose. There the weld takes the place of its first part among its siblings, so the
+// order they are drawn in stays as it was.
+// `shallow`: only the root's own children, not the branches under it.
+export function mergeStaticMeshes(root, { keepMaterials = new Set(), maxRadius = Infinity, ignoreConflicts = false, keepOrder = false, shallow = false } = {}) {
   if (!root) return 0;
   root.updateMatrixWorld(true);
   const parents = [];
@@ -140,18 +151,18 @@ export function mergeStaticMeshes(root, { keepMaterials = new Set(), maxRadius =
     if (o.isGroup || o.isMesh || o === root) parents.push(o);
     if (o.isMesh && !o.isInstancedMesh) meshes.push(o);
   });
-  const inConflict = buildConflictTest(meshes);
+  const inConflict = ignoreConflicts ? () => false : buildConflictTest(meshes);
   let saved = 0;
-  for (const parent of parents) saved += mergeChildrenOf(parent, keepMaterials, inConflict, maxRadius);
+  for (const parent of shallow ? [root] : parents) saved += mergeChildrenOf(parent, keepMaterials, inConflict, maxRadius, keepOrder);
   return saved;
 }
 
-function mergeChildrenOf(parent, keepMaterials, inConflict, maxRadius) {
+function mergeChildrenOf(parent, keepMaterials, inConflict, maxRadius, keepOrder = false) {
   const buckets = new Map();
   for (const child of parent.children) {
     if (!child.isMesh || !canMerge(child, keepMaterials)) continue;
     if (inConflict(child)) continue;
-    const key = `${child.material.uuid}|${child.material.fog ? 1 : 0}`;
+    const key = `${child.material.uuid}|${child.material.fog ? 1 : 0}|${'color' in child.geometry.attributes ? child.geometry.attributes.color.itemSize : 0}`;
     const list = buckets.get(key);
     if (list) list.push(child);
     else buckets.set(key, [child]);
@@ -171,7 +182,13 @@ function mergeChildrenOf(parent, keepMaterials, inConflict, maxRadius) {
     // and never learned the clip's own shape. The parts are marked at their source, but the weld refuses
     // the group as well, so the next such group cannot quietly break the picture.
     if (isAnimating(parent)) continue;
-    parent.add(merged);
+    if (keepOrder) {
+      // in the first part's place among its siblings
+      const at = parent.children.indexOf(list[0]);
+      merged.parent = parent;
+      parent.children.splice(at, 0, merged);
+      merged.dispatchEvent({ type: 'added' });
+    } else parent.add(merged);
     for (const part of list) parent.remove(part);
     // Geometries and the shared material may still be used by a mesh that stayed; world.dispose() owns them.
     saved += list.length - 1;
@@ -185,7 +202,7 @@ function weld(parts) {
   const material = parts[0].material;
   const first = parts[0].geometry;
   const indexed = !!first.index;
-  const names = NEEDED.split(',');
+  const names = ('color' in first.attributes ? WITH_COLOR : NEEDED).split(',');
 
   let vertexCount = 0;
   let indexCount = 0;

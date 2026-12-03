@@ -233,7 +233,8 @@ export function createTrips({ scene, renderer, camera, controls, hero, audio, da
     const points = new THREE.Points(geo, new THREE.PointsMaterial({
       size: 0.07, map: dustTex, color: '#ffe2a0', transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending,
     }));
-    points.frustumCulled = false;
+    // culled like anything else: its bounds are set round the frame below, so a frame behind her costs no draw
+    geo.boundingSphere = new THREE.Sphere(f.center.clone(), 2);
     scene.add(points);
     const seeds = Array.from({ length: DUST }, (_, i) => ({ p: (i / DUST) * 7 + n, s: 0.12 + ((i * 37) % 11) / 40, a: ((i * 53) % 17) / 17 }));
     return { f, points, pos, geo, seeds };
@@ -269,6 +270,8 @@ export function createTrips({ scene, renderer, camera, controls, hero, audio, da
         d.pos[i * 3 + 2] = centre.z + x;
       });
       d.geo.attributes.position.needsUpdate = true;
+      d.geo.boundingSphere.center.copy(centre);
+      d.geo.boundingSphere.radius = Math.max(w, h) * 0.5 + 0.7;
       d.points.material.opacity = 0.55 + 0.35 * Math.sin(t * 1.7) * 0.5 + (near < 4 ? 0.3 : 0);
     });
   }
@@ -421,6 +424,17 @@ export function createTrips({ scene, renderer, camera, controls, hero, audio, da
       frameRect: null,
     };
     if (fromRect) trip.t = TRIP.approach; // the viewer's photo is already up close: no walk to the frame
+    // the place is built and its shaders compiled while the camera walks up to the frame and the photo grows, not
+    // in the one frame the veil turns white: building it and compiling its shaders there was a visible stall.
+    // (the next task, so the click itself stays quick; compileAsync hands the shaders to the driver's own threads
+    // where it can, and swapIn's compile then only has the couple's outfit left to do)
+    const warmFor = trip;
+    setTimeout(() => {
+      if (trip !== warmFor || trip.swapped) return;
+      const w = worldFor(place, f.memory.image);
+      if (w.compiled || w.warming) return;
+      w.warming = renderer.compileAsync?.(w.scene, camera)?.catch?.(() => {});
+    }, 0);
     hooks.onFilm(true);
     hooks.releaseLook();
     // stop a dance; the place has its own pose for them
