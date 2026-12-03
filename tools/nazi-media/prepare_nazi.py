@@ -6,6 +6,8 @@ Writes nazi-public/NAZI/memories/: memory-01..18.jpg (hall), solo-01..09.jpg (cr
 room), surprise.jpg (the boys' apology, kept out of the hall: it is the surprise that interrupts her looking
 through the photos, shown big -- see edition.surprise), video.mp4 (a silent slow-zoom slideshow for the room's screen) and video-poster.jpg.
 Every output is rewritten without metadata, so EXIF (GPS, phone model, dates) is dropped.
+Afterwards run tools/nazi-media/to_webp.mjs: it turns the photos that get >=10% lighter as WebP (with no
+visible difference) into WebP and updates their names in the edition.
 
 Light without losing anything: the originals are already web-sized JPEGs (Telegram, at most 1280 px), so
 the hall photos and the surprise are not decoded and re-compressed at all. mozjpeg rewrites the same DCT

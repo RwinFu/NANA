@@ -3,8 +3,9 @@
 // This module replaces memories.js at build time (vite.nazi.config.js), so neither the original
 // personal content nor the sale edition's text enters this build.
 //
-// Photos: nazi-public/NAZI/memories/ — memory-01..18.jpg (hall), solo-01..09.jpg (her room),
-// video.mp4 + video-poster.jpg (the room's screen), all made by tools/nazi-media/prepare_nazi.py.
+// Photos: nazi-public/NAZI/memories/ — memory-01..18 (hall), solo-01..09 (her room),
+// video.mp4 + video-poster (the room's screen), all made by tools/nazi-media/prepare_nazi.py; the ones that
+// get noticeably smaller as WebP with no visible difference were then converted by tools/nazi-media/to_webp.mjs.
 import { assetUrl } from './guest.js';
 
 export const edition = {
@@ -312,18 +313,18 @@ const memory = (id, title, caption, chapter, file, metal) => ({
 // The hall is their own photos, in story order (see tools/nazi-media/prepare_nazi.py for which is which).
 export const memories = [
   memory('sunflowers', 'آفتابگردون‌ها', 'یه بغل آفتابگردون، برای کسی که خودش آفتابه.', 'گل', 'memory-01.jpg', frame('رزگلد', '#d88a8a', '#ffb7c0')),
-  memory('autumn-park', 'پاییزِ ما', 'برگ‌ها زرد بودن و من فقط تو رو می‌دیدم.', 'پاییز', 'memory-02.jpg', frame('طلای گرم', '#c9a25b', '#ffe9b0')),
+  memory('autumn-park', 'پاییزِ ما', 'برگ‌ها زرد بودن و من فقط تو رو می‌دیدم.', 'پاییز', 'memory-02.webp', frame('طلای گرم', '#c9a25b', '#ffe9b0')),
   memory('mountain-hug', 'بالای کوه', 'یه دنیا برف و کوه جلومون بود؛ بغل تو گرم‌تر از همه‌ش.', 'کوه', 'memory-03.jpg', frame('نقره', '#b8c2d4', '#e3ecff')),
-  memory('mountain-wind', 'باد و خنده', 'باد موهات رو می‌برد و خنده‌ت دل منو.', 'کوه', 'memory-04.jpg', frame('فیروزه', '#5fb9d6', '#b8efff')),
-  memory('fog', 'توی مه', 'هوا مه‌آلود بود؛ خنده‌ی تو همه‌جا رو روشن کرده بود.', 'جاده', 'memory-05.jpg', frame('یشم', '#2c6e5a', '#9fe6c8')),
-  memory('long-road', 'جاده‌ی بی‌انتها', 'هر جاده‌ای که باشه، فقط کنار تو.', 'سفر', 'memory-06.jpg', frame('لاجورد', '#2d4f8a', '#9ec7ff')),
-  memory('motorbike', 'موتورسواری', 'یه بوس قبل از رفتن، که راه قشنگ‌تر بشه.', 'ماجراجویی', 'memory-07.jpg', frame('برنز', '#73573c', '#ffc78a')),
-  memory('billiards', 'بیلیارد', 'من شوت می‌زنم، ولی برنده همیشه تویی.', 'بازی', 'memory-08.jpg', frame('مخمل یاقوتی', '#7e1522', '#ff6b7a')),
-  memory('tilted-mirror', 'آینه‌ی کج', 'آینه کج بود؛ ولی ما درست کنار هم بودیم.', 'آینه', 'memory-09.jpg', frame('طلایی', '#d4af37', '#ffe27a')),
+  memory('mountain-wind', 'باد و خنده', 'باد موهات رو می‌برد و خنده‌ت دل منو.', 'کوه', 'memory-04.webp', frame('فیروزه', '#5fb9d6', '#b8efff')),
+  memory('fog', 'توی مه', 'هوا مه‌آلود بود؛ خنده‌ی تو همه‌جا رو روشن کرده بود.', 'جاده', 'memory-05.webp', frame('یشم', '#2c6e5a', '#9fe6c8')),
+  memory('long-road', 'جاده‌ی بی‌انتها', 'هر جاده‌ای که باشه، فقط کنار تو.', 'سفر', 'memory-06.webp', frame('لاجورد', '#2d4f8a', '#9ec7ff')),
+  memory('motorbike', 'موتورسواری', 'یه بوس قبل از رفتن، که راه قشنگ‌تر بشه.', 'ماجراجویی', 'memory-07.webp', frame('برنز', '#73573c', '#ffc78a')),
+  memory('billiards', 'بیلیارد', 'من شوت می‌زنم، ولی برنده همیشه تویی.', 'بازی', 'memory-08.webp', frame('مخمل یاقوتی', '#7e1522', '#ff6b7a')),
+  memory('tilted-mirror', 'آینه‌ی کج', 'آینه کج بود؛ ولی ما درست کنار هم بودیم.', 'آینه', 'memory-09.webp', frame('طلایی', '#d4af37', '#ffe27a')),
   memory('night-walk', 'شب‌گردی', 'شب‌های شهر، با کاپشن‌های مشکی و دلای روشن.', 'شب', 'memory-10.jpg', frame('مس شب‌تاب', '#8a5a3c', '#ffc78a')),
-  memory('elevator', 'توی آسانسور', 'چند ثانیه‌ی کوتاه، که یه عمر یادم می‌مونه.', 'آینه', 'memory-11.jpg', frame('مروارید', '#e6e9ee', '#cfe4ff')),
-  memory('corridor-mirror', 'قابِ آینه', 'هر عکسی که تو توش باشی، عکس قشنگیه.', 'آینه', 'memory-12.jpg', frame('چوب گردو', '#6b4c30', '#ffd9a0')),
-  memory('red-light', 'نور قرمز', 'یه شب معمولی که با تو خاص شد.', 'شب', 'memory-13.jpg', frame('کوارتز صورتی', '#d699a4', '#ffc2d1')),
+  memory('elevator', 'توی آسانسور', 'چند ثانیه‌ی کوتاه، که یه عمر یادم می‌مونه.', 'آینه', 'memory-11.webp', frame('مروارید', '#e6e9ee', '#cfe4ff')),
+  memory('corridor-mirror', 'قابِ آینه', 'هر عکسی که تو توش باشی، عکس قشنگیه.', 'آینه', 'memory-12.webp', frame('چوب گردو', '#6b4c30', '#ffd9a0')),
+  memory('red-light', 'نور قرمز', 'یه شب معمولی که با تو خاص شد.', 'شب', 'memory-13.webp', frame('کوارتز صورتی', '#d699a4', '#ffc2d1')),
   memory('spring-kiss', 'بوسه‌ی بهاری', 'آفتاب، سبزه، و تو؛ بهار کامل بود.', 'بهار', 'memory-14.jpg', frame('زمرد و مس', '#1f4738', '#ffb27a')),
   memory('autumn-kiss', 'بوسه‌ی پاییزی', 'نزدیک‌تر از این نمیشه.', 'پاییز', 'memory-15.jpg', frame('ابریشم یاسی', '#8e6fb0', '#d9c2ff')),
   memory('by-the-fence', 'سر به سر', 'سرمو که رو شونه‌ت می‌ذارم، دنیا آروم میشه.', 'آرامش', 'memory-16.jpg', frame('عاج صدفی', '#e8dccb', '#fff3e0')),
@@ -338,10 +339,10 @@ export const soloMemories = [
   memory('nz-fence', 'نازنینم', 'قشنگ‌ترین دختر دنیا.', 'پرتره', 'solo-03.jpg', frame('یاقوت', '#8a1d2f', '#ff7a8f')),
   memory('nz-street', 'آفتاب من', 'هرجا باشی، هوا خوبه.', 'آفتاب', 'solo-04.jpg', frame('فیروزه', '#5fb9d6', '#b8efff')),
   memory('nz-spring', 'بهارِ من', 'تو که باشی، همیشه بهاره.', 'بهار', 'solo-05.jpg', frame('یشم', '#2c6e5a', '#9fe6c8')),
-  memory('nz-laugh', 'خنده‌ی بلند', 'قشنگ‌ترین صدای دنیا، خنده‌ی توئه.', 'خنده', 'solo-06.jpg', frame('نقره ماه', '#b8c2d4', '#e3ecff')),
+  memory('nz-laugh', 'خنده‌ی بلند', 'قشنگ‌ترین صدای دنیا، خنده‌ی توئه.', 'خنده', 'solo-06.webp', frame('نقره ماه', '#b8c2d4', '#e3ecff')),
   memory('nz-wind', 'دختر باد', 'عینک آفتابی، موهای رقصون، یه دنیا انرژی.', 'کوه', 'solo-07.jpg', frame('یاسی', '#8e6fb0', '#d9c2ff')),
-  memory('nz-blonde', 'دلبر', 'چطور میشه این‌قدر قشنگ بود؟', 'دلبری', 'solo-08.jpg', frame('طلای قرمز', '#b33a3a', '#ffb0a0')),
-  memory('nz-billiards', 'برنده‌ی همیشگی', 'بازی رو هم که نبری، دل منو بردی.', 'بازی', 'solo-09.jpg', frame('عاج', '#e8dccb', '#fff3e0')),
+  memory('nz-blonde', 'دلبر', 'چطور میشه این‌قدر قشنگ بود؟', 'دلبری', 'solo-08.webp', frame('طلای قرمز', '#b33a3a', '#ffb0a0')),
+  memory('nz-billiards', 'برنده‌ی همیشگی', 'بازی رو هم که نبری، دل منو بردی.', 'بازی', 'solo-09.webp', frame('عاج', '#e8dccb', '#fff3e0')),
 ];
 
 // The room's screen: a silent slow-zoom slideshow of their photos (tools/nazi-media/prepare_nazi.py).
