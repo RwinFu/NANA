@@ -1064,7 +1064,7 @@ export function createTrips({ scene, renderer, camera, controls, hero, audio, da
     }
     if (walkOut()) return;
     // on the long road, the first time (until she has let one go): the crate of lanterns at the roadside
-    if (trip.world?.lantern && !trip.lanternHinted && !flight && since > 6.5 && !wishes.length && lanternData.hint) {
+    if (trip.world?.lantern && !trip.lanternHinted && !flight && since > 5.2 && !wishes.length && lanternData.hint) {
       trip.lanternHinted = true;
       hooks.toast(lanternData.hint, 5200);
     }

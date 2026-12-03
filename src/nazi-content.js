@@ -307,10 +307,12 @@ edition.trips = {
   // heart window at the end of the hall too, from then on. `spot` is in the place's coordinates (src/memory-worlds.js, the plain).
   lantern: {
     world: 'plain',
-    spot: { x: 2.1, z: 2.7, turn: -0.4 },
+    // right beside them at the road's edge, in front of the camera once the photo comes alive: near enough that
+    // «فانوس آرزو هوا کنیم» is offered the moment they arrive
+    spot: { x: 1.45, z: -1.55, turn: -0.4 },
     storageKey: 'nazanin-house-v1:wishes',
     label: 'فانوس آرزو هوا کنیم 🏮',
-    hint: 'کنار جاده یه جعبه فانوس هست 🏮 برو کنارش و یه آرزو کن',
+    hint: 'کنار جاده، پیش پامون یه جعبه فانوس هست 🏮 بیا یه آرزو کنیم',
     title: 'فانوس آرزو 🏮',
     note: 'آرزوت رو بنویس، یا فقط توی دلت بگو. نوشته‌ت فقط توی گوشی خودت می‌مونه 🤍',
     placeholder: 'آرزوم اینه که…',

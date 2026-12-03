@@ -33,13 +33,16 @@ test('the NAZI edition has a lantern on the long road, with Danial\'s two lines'
   assert.doesNotMatch(JSON.stringify(data), /کادو|هدیه|گردنبند/);
 });
 
-test('the crate stands on walkable ground at the roadside, clear of where they arrive and of the golden frame', () => {
+test('the crate stands on walkable ground at the roadside, right beside where they arrive, clear of the golden frame', () => {
   const built = WORLD_BUILDERS.plain();
   const { spot } = edition.trips.lantern;
   const s = STAGING.plain;
   assert.ok(built.walk(spot.x, spot.z, 0.6), 'she can walk round it');
   assert.ok(Math.abs(built.height(spot.x, spot.z)) < 0.1, 'on the flat');
-  assert.ok(Math.hypot(spot.x - s.spot.x, spot.z - s.spot.z) > 2, 'not where they come out of the dust');
+  const d = Math.hypot(spot.x - s.spot.x, spot.z - s.spot.z);
+  assert.ok(d > 1.4, 'not where they come out of the dust');
+  assert.ok(d < 1.9, 'near enough that the lantern is offered the moment they arrive (nearStand: 1.9 m)');
+  assert.ok(spot.z < s.spot.z, 'ahead of them, where the follow camera looks');
   assert.ok(Math.hypot(spot.x - s.gate.x, spot.z - s.gate.z) > 3, 'not in front of the way home');
 });
 
