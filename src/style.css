@@ -1662,19 +1662,25 @@ dialog.surprise-sheet img.emoji { display: inline-block; width: 1.15em; height: 
 .bird-skip[hidden] { display: none; }
 /* the bubbles' own layer: over the walk-in photo overlay (.trip, 33), under the dialogs (40) */
 .bird-talk { position: fixed; inset: 0; z-index: 34; pointer-events: none; }
+/* their emoji are pictures (setEmojiText): line-sized, like everywhere else */
+.bird-talk .emoji { height: 1.15em; width: auto; vertical-align: -0.2em; margin: 0 0.08em; }
+/* Light, so they do not cover the view: a see-through cream card, the words dark with a soft light edge so they
+   still read over grass, snow or the night street. No backdrop blur -- it is redrawn every frame as they follow
+   the bird, which costs more than it gives. */
 .bird-bubble {
-  position: absolute; translate: -50% calc(-100% - 12px); max-width: min(64vw, 300px); padding: 9px 14px;
-  direction: rtl; text-align: center; font: 600 clamp(13px, 1.9vw, 16px)/1.5 'Vazirmatn Variable', system-ui, sans-serif;
-  color: #2e2016; background: #fffdf6; border-radius: 18px; box-shadow: 0 6px 22px rgba(40, 20, 10, 0.42), 0 0 0 2px #ffd56a;
-  backdrop-filter: blur(6px); text-shadow: none;
+  position: absolute; translate: -50% calc(-100% - 12px); max-width: min(60vw, 280px); padding: 7px 13px;
+  direction: rtl; text-align: center; font: 600 clamp(13px, 1.8vw, 15px)/1.5 'Vazirmatn Variable', system-ui, sans-serif;
+  color: #2a1c12; background: rgba(255, 252, 242, 0.6); border-radius: 16px;
+  box-shadow: 0 3px 12px rgba(40, 20, 10, 0.16), 0 0 0 1.5px rgba(255, 213, 106, 0.7);
+  text-shadow: 0 0 6px rgba(255, 252, 242, 0.95), 0 0 2px rgba(255, 252, 242, 0.9);
   opacity: 0; transform: scale(0.6); transform-origin: 50% 110%; transition: opacity 0.25s ease, transform 0.35s cubic-bezier(.3, 1.6, .5, 1);
 }
 .bird-bubble::after {
-  content: ''; position: absolute; left: 50%; bottom: -9px; translate: -50% 0; border: 9px solid transparent; border-bottom: 0;
-  border-top-color: #fffdf6;
+  content: ''; position: absolute; left: 50%; bottom: -8px; translate: -50% 0; border: 8px solid transparent; border-bottom: 0;
+  border-top-color: rgba(255, 252, 242, 0.6);
 }
-.bird-bubble-0 { box-shadow: 0 6px 22px rgba(40, 20, 10, 0.42), 0 0 0 2px #b4b7bf; }
-.bird-bubble.is-on { opacity: 1; transform: none; }
+.bird-bubble-0 { box-shadow: 0 3px 12px rgba(40, 20, 10, 0.16), 0 0 0 1.5px rgba(180, 183, 191, 0.75); }
+.bird-bubble.is-on { opacity: 0.94; transform: none; }
 .bird-bubble[hidden] { display: none; }
 @media (prefers-reduced-motion: reduce) { .bird-flash.is-on { animation-duration: 0.5s; } }
 /* the seed button, on the bench with them: just above the bench's own prompt, so both are under the thumb */

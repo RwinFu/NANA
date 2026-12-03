@@ -15,6 +15,7 @@ import { createCouple } from './characters.js';
 import { createEnvelope } from './envelope.js';
 import { createControls, isSolid, setParkedBike, setSolidOverride, setTrack } from './controls.js';
 import { createTrips } from './memory-trips.js';
+import { createZoneCull } from './zone-cull.js';
 import { TRACK, buildMotoTrack, trackWalkable, trackSolid, rideable, trackInfo, createLapTimer } from './moto-track.js';
 import { createMotorbike } from './motorbike.js';
 import { createRide } from './ride.js';
@@ -232,6 +233,7 @@ const camera = new THREE.PerspectiveCamera(
   220
 );
 let world = null;
+let zoneCull = null; // src/zone-cull.js
 let hero = null;
 let cats = null;
 let birds = null; // Joli and Boomer (edition.birds, src/birds.js)
@@ -386,6 +388,21 @@ if (renderer) {
   renderer.sortObjects = false;
 
   world = buildWorld(scene, camera);
+  // what is on the other side of the front doorway is drawn only when it can be seen through it (src/zone-cull.js)
+  zoneCull = createZoneCull({
+    camera,
+    roots: [...scene.children],
+    interior: [
+      new THREE.Box3(new THREE.Vector3(-LAYOUT.hallHalfWidth, -1, -LAYOUT.hallLength - 0.5), new THREE.Vector3(LAYOUT.hallHalfWidth, LAYOUT.hallHeight + 0.6, 0)),
+      new THREE.Box3(new THREE.Vector3(LAYOUT.room.ix0, -1, LAYOUT.room.iz0), new THREE.Vector3(-LAYOUT.hallHalfWidth, LAYOUT.room.height + 0.4, LAYOUT.room.iz1)),
+    ],
+    doors: [
+      // the front doorway (round-topped: its rectangle holds the arch), and the slot above the front wall, where
+      // the vault runs on past it to the roof
+      { x0: -LAYOUT.doorHalfWidth - 0.05, x1: LAYOUT.doorHalfWidth + 0.05, y0: -0.1, y1: LAYOUT.doorHeight + LAYOUT.doorHalfWidth + 0.1, z: 0 },
+      { x0: -LAYOUT.hallHalfWidth - 0.4, x1: LAYOUT.hallHalfWidth + 0.4, y0: 7.9, y1: LAYOUT.hallHeight + 0.8, z: 0 },
+    ],
+  });
   introSparkles = createSparkles(scene);
   // The fairy is the present's courier: a guest gets neither.
   if (house.present) introFairy = createFairy(scene);
@@ -2168,6 +2185,8 @@ function frame() {
 
   birds?.overlay(camera);
   adaptQuality(dt);
+  // the castle's far side of the front doorway, only as much of it as can be seen through it (src/zone-cull.js)
+  if (!trips?.scene) zoneCull?.update();
   // in a memory, the place is its own scene (its own sky, light and fog): the castle is not drawn at all
   if (trips?.scene) renderer.render(trips.scene, camera);
   else if (frameCost) frameCost.measureDraw(() => renderer.render(scene, camera), frameStart);
@@ -2206,5 +2225,5 @@ if (house.rescue) {
 if (import.meta.env.DEV) {
   // `scene`, `renderer` and `world` are here for measurements taken from outside the page (the same
   // reason the rest of this hook exists): a frame-rate change has to be proved, not assumed.
-  window.__home = { audio, controls, camera, isSolid, store, openMemory, openFinale, start: () => dom.setup.requestSubmit(), hero: () => hero, cats: () => cats, footprints: () => footprints, scene: () => scene, renderer: () => renderer, world: () => world, ride: () => ride, motorbike: () => motorbike, toggleRide, riding: () => riding, surprise: startGlitch, surpriseTick: (dt) => checkSurprise(dt), birds: () => birds, birdsTick: (dt) => placeBirds(dt), bench: () => toggleBench(), trips: () => trips };
+  window.__home = { audio, controls, camera, isSolid, store, openMemory, openFinale, start: () => dom.setup.requestSubmit(), hero: () => hero, cats: () => cats, footprints: () => footprints, scene: () => scene, renderer: () => renderer, world: () => world, ride: () => ride, motorbike: () => motorbike, toggleRide, riding: () => riding, surprise: startGlitch, surpriseTick: (dt) => checkSurprise(dt), birds: () => birds, birdsTick: (dt) => placeBirds(dt), bench: () => toggleBench(), trips: () => trips, zoneCull: () => zoneCull };
 }

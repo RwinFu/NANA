@@ -144,9 +144,13 @@ test('a guest is never put in an outfit (her house has no walk-in photos either)
   assert.match(src, /if \(!spec \|\| guest \|\| !spec\.her \|\| !spec\.him\) return;/);
 });
 
-test('the birds\' bubbles are solid enough to read over any place', () => {
+test('the birds\' bubbles are light enough to see through and still readable, with line-sized emoji', () => {
   const css = read('src/style.css');
   const bubble = css.match(/\.bird-bubble \{[\s\S]*?\}/)[0];
-  assert.match(bubble, /background: #fffdf6;/);
-  assert.match(bubble, /backdrop-filter/);
+  const alpha = +bubble.match(/background: rgba\(\d+, \d+, \d+, ([\d.]+)\)/)[1];
+  assert.ok(alpha >= 0.45 && alpha <= 0.75, `see-through but not bare (${alpha})`);
+  assert.match(bubble, /text-shadow: 0 0 \d+px rgba\(255/, 'a light edge round the words');
+  assert.doesNotMatch(bubble, /backdrop-filter/, 'no blur redrawn every frame');
+  // they live in .bird-talk, outside .bird-show: its emoji rule does not reach them
+  assert.match(css, /\.bird-talk \.emoji \{ height: 1\.15em;/);
 });

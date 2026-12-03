@@ -8,6 +8,8 @@ import { addPrincessHairDetail, addBoyHair } from './hairdetail.js';
 import { guest, GUEST_LOOK } from './guest.js';
 import { LIKENESS, addHerHair, addHerFace, addHisHair, addHisFace } from './likeness.js';
 import { buildHerOutfit, buildHisOutfit, poseHerLegs, placeLimb } from './outfits.js';
+import { mergeStaticMeshes, markDynamic } from './merge-static.js';
+import { perf } from './perf.js';
 
 // An edition made for two real people describes their faces and hair (edition.likeness, see src/likeness.js).
 const HER_LIKE = LIKENESS.her ?? null;
@@ -399,7 +401,19 @@ export function createCouple(dressColor) {
   // A guest wears no tiara: the crown is what makes her the princess of this story, and the guests are not.
   const tiaraFrom = head.children.length;
   if (!guest) addTiara(head, goldMat);
-  const tiaraParts = head.children.slice(tiaraFrom); // hidden while she wears an outfit of her own (setOutfit)
+  // hidden while she wears an outfit of her own (setOutfit): gathered in one group at the same place among the
+  // head's parts, so it is drawn in the same order and can be welded as a piece of its own
+  const tiaraParts = [];
+  if (head.children.length > tiaraFrom) {
+    const tiara = new THREE.Group();
+    tiara.name = 'tiara';
+    const parts = head.children.slice(tiaraFrom);
+    parts.forEach((p) => head.remove(p));
+    tiara.add(...parts);
+    tiara.parent = head;
+    head.children.splice(tiaraFrom, 0, tiara);
+    tiaraParts.push(tiara);
+  }
 
   // Earrings: gold studs with a pink drop
   const pinkGemMat = physMat({ color: '#ff5f8f', roughness: 0.08, metalness: 0.1, clearcoat: 1, clearcoatRoughness: 0.03, emissive: '#3a0f1f' });
@@ -424,6 +438,7 @@ export function createCouple(dressColor) {
   // Two braids down her back. Each is a physics chain with a braided ribbon and a pink tie at the end
   const tieMat = physMat({ color: '#ffa8c4', roughness: 0.32, sheen: 0.7, sheenColor: new THREE.Color('#ffe0ec'), clearcoat: 0.5, clearcoatRoughness: 0.2 });
   // (a likeness wears her hair down, so there are no braids)
+  const braidFrom = head.children.length;
   const braids = (HER_LIKE ? [] : [-1, 1]).map((side) => {
     const braid = createHairChain({
       parent: head,
@@ -443,6 +458,7 @@ export function createCouple(dressColor) {
     braid.end.add(tie);
     return braid;
   });
+  const braidParts = head.children.slice(braidFrom); // physics chains: they move every frame
 
   // ----- the boy: his own group, moved to his place beside her each frame -----
   const boy = new THREE.Group();
@@ -1298,6 +1314,39 @@ const TURN_ACCEL = 60; // radians/second squared: the ramp at the start and the 
 
   function setFlowerPose(amount) {
     flowerPose = Math.min(1, Math.max(0, amount));
+  }
+
+  // Fewer draw calls, the same picture (src/merge-static.js). The two of them were five hundred little meshes --
+  // every lock of hair, lash, pearl and crystal its own draw call, drawn every frame wherever they are. Parts that
+  // never move against each other (a head's hair and face, the gown's lace, pearls and crystals, his collar,
+  // buttons and coat seams) are welded into one mesh per material, in their own parent's space, so nothing moves.
+  // Kept as they are: whatever is animated or touched on its own after this point -- the blinking eyes, the
+  // braids' physics, the tiara (an outfit hides it), his torso (it breathes; an outfit re-colours it) and his
+  // head itself (it turns).
+  // (`?perf=0` builds them the old way, a mesh per part, like the world: see src/perf.js)
+  if (perf.merge) weldCouple();
+  function weldCouple() {
+    const weld = { ignoreConflicts: true, keepOrder: true };
+    // an eye blinks as a whole (its group is squashed), so its own parts can be welded inside it first
+    [...princessBlinks, ...boyBlinks].forEach((b) => {
+      mergeStaticMeshes(b.mesh, weld);
+      b.mesh.userData.noMerge = true;
+    });
+    tiaraParts.forEach((t) => {
+      mergeStaticMeshes(t, weld);
+      t.userData.noMerge = true;
+    });
+    braidParts.forEach(markDynamic);
+    mergeStaticMeshes(head, weld);
+    mergeStaticMeshes(boyHead, weld);
+    mergeStaticMeshes(skirtPose, weld);
+    torso.userData.noMerge = true;
+    boyHead.userData.noMerge = true;
+    mergeStaticMeshes(boyBody, weld);
+    // her bodice's lace and pearls, the choker, the sash: not the bodice itself (it breathes; an outfit re-colours
+    // it), her head or her shoes (an outfit re-colours them)
+    [bodice, head, ...feet].forEach((m) => { m.userData.noMerge = true; });
+    mergeStaticMeshes(body, { ...weld, shallow: true });
   }
 
   return {
