@@ -13,7 +13,7 @@ const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 const trips = edition.trips;
 const close = (a, b, eps = 1e-6) => Math.abs(a - b) < eps;
 
-test('seven of the hall photos are doors, each into a place that exists, with two lines from Danial and Nazanin\'s answer', () => {
+test('seven of the hall photos are doors, each into a place that exists, with two lines from Danial', () => {
   const ids = Object.keys(trips.places);
   assert.deepEqual(ids.sort(), ['autumn-park', 'fog', 'long-road', 'moon-street', 'mountain-hug', 'mountain-wind', 'spring-kiss']);
   // the second, the fourth and the sixth photo in the hall too
@@ -24,9 +24,9 @@ test('seven of the hall photos are doors, each into a place that exists, with tw
     assert.ok(hall.has(id), `${id} is a hall photo`);
     assert.ok(WORLD_BUILDERS[p.world], `${id}: place ${p.world} is built`);
     assert.ok(STAGING[p.world], `${id}: place ${p.world} is staged`);
-    assert.equal(p.lines.length, 3, `${id}: three lines`);
+    assert.equal(p.lines.length, 2, `${id}: two lines`);
     const said = p.lines.map(lineOf);
-    assert.deepEqual(said.map((l) => l.her), [false, false, true], `${id}: Danial twice, then Nazanin answers`);
+    assert.deepEqual(said.map((l) => l.her), [false, false], `${id}: Danial's, both (no lines for Nazanin)`);
     said.forEach((l) => assert.ok(l.text.length > 6));
     assert.ok(p.title);
   });

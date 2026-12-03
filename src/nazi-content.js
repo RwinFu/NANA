@@ -223,7 +223,7 @@ edition.trips = {
   sit: 'کنار هم بشینیم',
   stand: 'بلند شدن',
   kicker: 'یه خاطره',
-  // the lines are subtitles at the foot of the screen: Danial's (plain strings) and Nazanin's answers ({ who: 'her' })
+  // the lines are subtitles at the foot of the screen: Danial's (plain strings; `{ who: 'her', text }` would be Nazanin's)
   who: 'دانیال',
   whoHer: 'نازنین',
   skip: 'رد کردن',
@@ -233,7 +233,7 @@ edition.trips = {
     'mountain-hug': {
       world: 'mountain',
       title: 'بالای کوه',
-      lines: ['یادته؟ یه دنیا برف و کوه جلومون بود…', 'ولی من فقط گرمای بغل تو رو یادمه 🤍', { who: 'her', text: 'منم سرما رو یادم نیست… فقط تو رو 🤍' }],
+      lines: ['یادته؟ یه دنیا برف و کوه جلومون بود…', 'ولی من فقط گرمای بغل تو رو یادمه 🤍'],
       // what they wore in the photo (src/outfits.js): his red down jacket, her long beige parka with its fur hood
       outfit: {
         her: { top: '#a8927a', coat: { color: '#a8927a', length: 0.66 }, collar: { color: '#cbb89e', fur: true }, zip: '#7d6a55', trousers: '#3d5a86', shoes: '#141212' },
@@ -243,7 +243,7 @@ edition.trips = {
     fog: {
       world: 'fog',
       title: 'توی مه',
-      lines: ['هوا اون‌قدر مه بود که جاده پیدا نبود…', 'ولی خنده‌ی تو همه‌جا رو روشن کرده بود ☁️💛', { who: 'her', text: 'با تو حتی گم شدن هم قشنگه ☁️' }],
+      lines: ['هوا اون‌قدر مه بود که جاده پیدا نبود…', 'ولی خنده‌ی تو همه‌جا رو روشن کرده بود ☁️💛'],
       // his grey zip jacket washed pale at the hem, green zip, white hood lining; her black jacket
       outfit: {
         her: { top: '#1c1c1f', hem: true, collar: { color: '#1c1c1f' }, zip: '#2c2c30', trousers: '#18181b', shoes: '#141414' },
@@ -253,7 +253,7 @@ edition.trips = {
     'spring-kiss': {
       world: 'spring',
       title: 'بوسه‌ی بهاری',
-      lines: ['آفتاب بود و سبزه و تو…', 'بهار اون روز کامل بود 🌿', { who: 'her', text: 'چون تو بودی که کاملش کردی 🌸' }],
+      lines: ['آفتاب بود و سبزه و تو…', 'بهار اون روز کامل بود 🌿'],
       // his blue T-shirt with the white print; her grey vest with the cream fleece lining and the green edge
       outfit: {
         her: { top: '#4a4c50', sleeves: '#2a2a2e', hem: true, collar: { color: '#efe6d2', fur: true }, trim: '#1f8a4c', trousers: '#2a2c33', shoes: '#ece6da' },
@@ -263,7 +263,7 @@ edition.trips = {
     'autumn-park': {
       world: 'autumn',
       title: 'پاییزِ ما',
-      lines: ['برگ‌ها زیر پامون خش‌خش می‌کردن…', 'ولی من فقط صدای خنده‌ی تو رو می‌شنیدم 🍂', { who: 'her', text: 'پاییز با تو قشنگ‌ترین فصل دنیاست 🍁' }],
+      lines: ['برگ‌ها زیر پامون خش‌خش می‌کردن…', 'ولی من فقط صدای خنده‌ی تو رو می‌شنیدم 🍂'],
       // his black denim jacket over a black turtleneck; her grey denim jacket, the long black scarf, dark jeans
       outfit: {
         her: { top: '#5a5f66', hem: true, zip: '#33363b', scarf: { a: '#151515', b: '#1f1f21' }, trousers: '#2b3341', shoes: '#1a1a1a' },
@@ -273,7 +273,7 @@ edition.trips = {
     'mountain-wind': {
       world: 'ridge',
       title: 'باد و خنده',
-      lines: ['باد اون بالا موهات رو با خودش می‌برد…', 'و تو هی می‌خندیدی و دل منو با خودت می‌بردی 🌬️💛', { who: 'her', text: 'دل تو رو که خیلی وقته بردم 😌💛' }],
+      lines: ['باد اون بالا موهات رو با خودش می‌برد…', 'و تو هی می‌خندیدی و دل منو با خودت می‌بردی 🌬️💛'],
       // her beige parka open over the navy sweater, its soft pink lining; his red down jacket with the hood
       outfit: {
         her: { top: '#1f2944', sleeves: '#b5a184', coat: { color: '#b5a184', length: 0.62 }, collar: { color: '#e6d3c8', fur: true }, zip: '#1f2944', trousers: '#4a6488', shoes: '#e8e4dc' },
@@ -283,7 +283,7 @@ edition.trips = {
     'long-road': {
       world: 'plain',
       title: 'جاده‌ی بی‌انتها',
-      lines: ['این جاده تا ته دنیا می‌رفت…', 'هر جا که بره، من فقط کنار تو می‌خوام برم 🛣️🤍', { who: 'her', text: 'منم تا ته دنیا باهات میام 🤍' }],
+      lines: ['این جاده تا ته دنیا می‌رفت…', 'هر جا که بره، من فقط کنار تو می‌خوام برم 🛣️🤍'],
       // his black leather jacket and faded jeans; her short black jacket, the white collar over a navy sweater
       outfit: {
         her: { top: '#1d2442', sleeves: '#141416', coat: { color: '#141416', length: 0.3 }, collar: { color: '#f3f3f1' }, zip: '#141416', trousers: '#121214', shoes: '#141414' },
@@ -293,7 +293,7 @@ edition.trips = {
     'moon-street': {
       world: 'street',
       title: 'ماه هم بود',
-      lines: ['اون شب ماه توی آسمون بود…', 'ولی ماهِ من کنارم وایساده بود 🌙', { who: 'her', text: 'و ماهِ تو فقط به تو نگاه می‌کرد 🌙' }],
+      lines: ['اون شب ماه توی آسمون بود…', 'ولی ماهِ من کنارم وایساده بود 🌙'],
       // his white linen shirt, open at the collar; her dark brown top and the black-and-white scarf
       outfit: {
         her: { top: '#4a3226', scarf: { a: '#1a1a1a', b: '#ece6dc' }, trousers: '#1e1e22', shoes: '#f0ece6' },
