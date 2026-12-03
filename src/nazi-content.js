@@ -302,6 +302,23 @@ edition.trips = {
       },
     },
   },
+  // The wish lantern on the long road (src/wish-lantern.js): a crate of paper lanterns at the roadside. She writes
+  // a wish (it stays on her phone), they let one go, the day turns to sunset, and it becomes a star -- in the
+  // heart window at the end of the hall too, from then on. `spot` is in the place's coordinates (src/memory-worlds.js, the plain).
+  lantern: {
+    world: 'plain',
+    spot: { x: 2.1, z: 2.7, turn: -0.4 },
+    storageKey: 'nazanin-house-v1:wishes',
+    label: 'فانوس آرزو هوا کنیم 🏮',
+    hint: 'کنار جاده یه جعبه فانوس هست 🏮 برو کنارش و یه آرزو کن',
+    title: 'فانوس آرزو 🏮',
+    note: 'آرزوت رو بنویس، یا فقط توی دلت بگو. نوشته‌ت فقط توی گوشی خودت می‌مونه 🤍',
+    placeholder: 'آرزوم اینه که…',
+    release: 'هوا کن 🏮',
+    cancel: 'بعداً',
+    lines: ['آرزوت رو سپردیم به آسمون نازنینم…', 'هر چی که باشه، تا آخرش کنارتم که برآورده بشه ✨'],
+    done: 'یه ستاره‌ی تازه روشن شد ✨ از این به بعد توی پنجره‌ی قلبیِ ته تالار می‌درخشه',
+  },
 };
 
 const frame = (name, color, glow) => ({ name, color, glow });

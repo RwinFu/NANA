@@ -885,7 +885,8 @@ export function buildWorld(scene, camera) {
           ctx.fillRect(0, 0, w, h);
           ctx.strokeStyle = '#ffcf8a';
           ctx.lineWidth = 8;
-          heartPath(ctx, w / 2 - 230, h * 0.12, 460);
+          // (heartPath's x is the heart's middle: it used to be given its left edge, so the heart sat off to the left)
+          heartPath(ctx, w / 2, h * 0.12, 460);
           ctx.stroke();
         }),
         fog: false,

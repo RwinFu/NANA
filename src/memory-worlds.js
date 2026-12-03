@@ -1571,6 +1571,8 @@ function* buildPlainSteps() {
   const group = new THREE.Group();
   const sunDir = new THREE.Vector3(0.55, 0.5, 0.35).normalize();
   const sky = skyDome({ top: '#2f6fc4', mid: '#7fb0e4', horizon: '#dae6ee', sunDir: sunDir.toArray(), sunColor: '#fff4dc', disc: 1, glow: 0.7 });
+  const cloudTops = [];
+  const cloudBases = [];
   // big summer clouds: bright tops, a little grey underneath, low over the fields
   for (let i = 0; i < 22; i += 1) {
     const a = r() * Math.PI * 2;
@@ -1585,6 +1587,8 @@ function* buildPlainSteps() {
     base.position.set(Math.cos(a) * rad, y - s * 0.07, Math.sin(a) * rad);
     base.scale.set(s * 0.9, s * 0.2, 1);
     sky.add(base, top);
+    cloudTops.push(top.material);
+    cloudBases.push(base.material);
   }
   const height = (x, z) => {
     const far = Math.hypot(x, z);
@@ -1716,16 +1720,71 @@ function* buildPlainSteps() {
     (() => { const l = new THREE.DirectionalLight('#cfe0ff', 0.4); l.position.set(-10, 8, -20); return l; })(),
   ];
   lights.forEach((l) => group.add(l));
+  const background = new THREE.Color('#dae6ee');
+  const fog = new THREE.Fog('#dae6ee', 70, 520);
+  const dusk = plainDusk({ sky, sunDir, lights, background, fog, cloudTops, cloudBases, dust: dust.points.material });
   return {
     group, sky, height,
-    background: new THREE.Color('#dae6ee'),
-    fog: new THREE.Fog('#dae6ee', 70, 520),
+    background,
+    fog,
     // a long stretch of the road and a little way into the fields on either side: room to walk
     walk: (x, z, m) => Math.abs(x) < 7.5 - m && z < 14 - m && z > -60 + m,
     solids: [],
     update(dt, t, cam) {
       dust.update(dt, t, cam);
     },
+    /** The wish lantern's sunset (src/wish-lantern.js): 0 is the photo's summer afternoon, 1 the sun on the horizon
+     * at the far end of the road. Only colours, strengths and the sun's direction move: no shader is rebuilt. */
+    dusk,
+  };
+}
+
+// The long road's day turning to sunset: every colour of the place between its afternoon and its evening.
+function plainDusk({ sky, sunDir, lights, background, fog, cloudTops, cloudBases, dust }) {
+  const u = sky.children[0].material.uniforms;
+  const C = (c) => new THREE.Color(c);
+  const day = {
+    top: u.top.value.clone(), mid: u.mid.value.clone(), horizon: u.horizon.value.clone(), below: u.below.value.clone(),
+    sunColor: u.sunColor.value.clone(), glow: u.glow.value, sun: sunDir.clone(),
+    background: background.clone(),
+    lights: lights.map((l) => ({ color: l.color.clone(), ground: l.groundColor?.clone(), intensity: l.intensity, pos: l.position.clone() })),
+    top2: C('#ffffff'), base2: C('#ffffff'), dust: dust.color.clone(),
+  };
+  const evening = {
+    top: C('#1c1f4d'), mid: C('#6b4f8f'), horizon: C('#f4a06a'), below: C('#d88a68'),
+    sunColor: C('#ffb067'), glow: 1.35, sun: new THREE.Vector3(0.12, 0.05, -1).normalize(),
+    background: C('#e59a78'),
+    lights: [
+      { color: C('#8a86c0'), ground: C('#6a4a38'), intensity: 1.05 },
+      { color: C('#ffa060'), intensity: 1.8 },
+      { color: C('#9a9ee0'), intensity: 0.4 },
+    ],
+    top2: C('#ffc2a2'), base2: C('#8e6c8c'), dust: C('#ffc890'),
+  };
+  const sun = new THREE.Vector3();
+  let now = -1;
+  return function set(k) {
+    const e = Math.min(1, Math.max(0, k));
+    if (e === now) return;
+    now = e;
+    for (const key of ['top', 'mid', 'horizon', 'below', 'sunColor']) u[key].value.copy(day[key]).lerp(evening[key], e);
+    u.glow.value = day.glow + (evening.glow - day.glow) * e;
+    sun.copy(day.sun).lerp(evening.sun, e).normalize();
+    u.sunDir.value.copy(sun);
+    background.copy(day.background).lerp(evening.background, e);
+    fog.color.copy(background);
+    lights.forEach((l, i) => {
+      const d = day.lights[i];
+      const n = evening.lights[i];
+      l.color.copy(d.color).lerp(n.color, e);
+      if (l.groundColor && d.ground) l.groundColor.copy(d.ground).lerp(n.ground, e);
+      l.intensity = d.intensity + (n.intensity - d.intensity) * e;
+    });
+    // the sun light follows the sun down the sky
+    lights[1].position.copy(sun).multiplyScalar(40);
+    cloudTops.forEach((m) => m.color.copy(day.top2).lerp(evening.top2, e));
+    cloudBases.forEach((m) => m.color.copy(day.base2).lerp(evening.base2, e));
+    dust.color.copy(day.dust).lerp(evening.dust, e);
   };
 }
 

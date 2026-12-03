@@ -21,6 +21,7 @@ import * as THREE from 'three';
 import { WORLD_BUILDERS, WORLD_STEPS, buildGate } from './memory-worlds.js';
 import { createWarmup, lightsOf, drawablesOf, texturesOf, FRAME } from './warmup.js';
 import { createPortalView, createPortalSurface, createStream, dissolveScale, divePoint, span } from './portal.js';
+import { LANTERN, buildLantern, buildLanternStand, createWishSheet, createWishStars, lanternPath, lanternPhase, loadWishes, saveWish } from './wish-lantern.js';
 
 export const TRIP_ORIGIN = Object.freeze({ x: 600, z: -20 });
 
@@ -242,7 +243,7 @@ function buildOverlay(data, say) {
 /**
  * `frames`: the world's frames. `data`: edition.trips. `hooks`: { onFilm(on), toast(text, ms), say(el, text),
  * birds() (src/birds.js or null), setSolidOverride(fn), releaseLook(), cullFor(camera) (the doorway culling, src/zone-cull.js), canEnter() (nothing else is going on: she may walk
- * into a frame) }.
+ * into a frame), onWish(count) (a wish lantern has become a star: src/wish-lantern.js) }.
  */
 export function createTrips({ scene, renderer, camera, controls, hero, audio, data, frames, hooks }) {
   const places = data.places ?? {};
@@ -257,6 +258,13 @@ export function createTrips({ scene, renderer, camera, controls, hero, audio, da
   let pushing = null;
   let pushFor = 0;
   let lineTimer = 0;
+  // the wish lantern (data.lantern, src/wish-lantern.js): the wishes she has let go, the sheet she writes one on,
+  // and the lantern in the air, if there is one
+  const lanternData = data.lantern ?? null;
+  const wishStore = (() => { try { return window.localStorage; } catch { return null; } })();
+  let wishes = lanternData ? loadWishes(wishStore, lanternData.storageKey) : [];
+  let wishSheet = null;
+  let flight = null;
   const tmp = new THREE.Vector3();
   const tmp2 = new THREE.Vector3();
   const look = new THREE.Vector3();
@@ -373,6 +381,23 @@ export function createTrips({ scene, renderer, camera, controls, hero, audio, da
     gate.group.rotation.y = faceToward(gateAt.x, gateAt.z, place.staging.spot.x, place.staging.spot.z);
     built.group.add(gate.group);
     const seat = place.staging.pose === 'sit' ? place.staging.spot : null;
+    // the wish lantern's crate at the roadside, the lantern that flies, and the stars the others have become
+    let lantern = null;
+    if (lanternData && lanternData.world === place.def.world) {
+      const stand = buildLanternStand();
+      const at = lanternData.spot;
+      stand.group.position.set(at.x, 0, at.z);
+      stand.group.rotation.y = at.turn ?? 0;
+      built.group.add(stand.group);
+      built.solids = [...built.solids, { x: at.x, z: at.z, r: stand.solid.r }];
+      const flying = buildLantern();
+      flying.group.visible = false;
+      s.add(flying.group);
+      const stars = createWishStars({ radius: 150, size: 2.6 });
+      stars.setCount(wishes.length);
+      built.sky.add(stars.points);
+      lantern = { stand, flying, stars, duskK: 0 };
+    }
     const solids = built.solids;
     const gx = gateAt.x;
     const gz = gateAt.z;
@@ -409,7 +434,7 @@ export function createTrips({ scene, renderer, camera, controls, hero, audio, da
       if (y < 0.9 && !built.walk(lx, lz, m)) return true;
       return false;
     };
-    const w = { scene: s, built, gate, seat, solid };
+    const w = { scene: s, built, gate, seat, solid, lantern };
     worlds.set(place.def.world, w);
     return w;
   }
@@ -639,6 +664,9 @@ export function createTrips({ scene, renderer, camera, controls, hero, audio, da
     // (most times the place is ready already: src/warmup.js; if not, it is got ready first, while the camera walks
     // up to the frame -- and waits there for it a moment if need be)
     prepare(place, f.memory.image);
+    // a place is always the photo's own light when she comes in (the long road may have been left at sunset)
+    const ready = worlds.get(place.def.world);
+    if (ready?.lantern) setDusk(ready, 0);
     hooks.onFilm(true);
     hooks.releaseLook();
     // stop a dance; the place has its own pose for them
@@ -792,7 +820,7 @@ export function createTrips({ scene, renderer, camera, controls, hero, audio, da
   }
 
   function leave() {
-    if (!trip || trip.dir !== 'in') return false;
+    if (!trip || trip.dir !== 'in' || flight) return false;
     const ph = phaseAt(orderIn(), trip.t);
     if (ph.name !== 'stay') return false;
     endAppear();
@@ -912,6 +940,7 @@ export function createTrips({ scene, renderer, camera, controls, hero, audio, da
       tmp.z -= TRIP_ORIGIN.z;
       w.built.update(dt, t, tmp, null);
       w.built.sky.position.copy(eye);
+      if (w.lantern) w.lantern.stars.update(t, w.lantern.duskK);
       const her = hero.root.position;
       const near = Math.hypot(her.x - (TRIP_ORIGIN.x + trip.place.staging.gate.x), her.z - (TRIP_ORIGIN.z + trip.place.staging.gate.z));
       w.gate.update(dt, t, near < 3 ? 1 : 0);
@@ -921,6 +950,7 @@ export function createTrips({ scene, renderer, camera, controls, hero, audio, da
       else updateIn(dt);
     } else updateOut(dt, t);
     if (trip) tickAppear(t);
+    if (trip && flight) updateFlight(dt, t);
   }
 
   /**
@@ -1033,6 +1063,11 @@ export function createTrips({ scene, renderer, camera, controls, hero, audio, da
       hooks.toast(data.walk, 4600);
     }
     if (walkOut()) return;
+    // on the long road, the first time (until she has let one go): the crate of lanterns at the roadside
+    if (trip.world?.lantern && !trip.lanternHinted && !flight && since > 6.5 && !wishes.length && lanternData.hint) {
+      trip.lanternHinted = true;
+      hooks.toast(lanternData.hint, 5200);
+    }
     // the rest of the lines, one after another: Danial's second, then Nazanin's answer
     const lines = trip.place.def.lines ?? [];
     const n = trip.lines;
@@ -1243,14 +1278,17 @@ export function createTrips({ scene, renderer, camera, controls, hero, audio, da
   function prompt() {
     if (!trip || trip.dir !== 'in' || phaseAt(orderIn(), trip.t).name !== 'stay') return null;
     if (trip.seated) return { action: 'stand', label: data.stand };
+    if (flight) return null;
     if (nearGate()) return { action: 'leave', label: data.back };
     if (nearSeat()) return { action: 'sit', label: data.sit };
+    if (nearStand()) return { action: 'lantern', label: lanternData.label };
     return null;
   }
   function interact() {
     const p = prompt();
     if (!p) return false;
     if (p.action === 'leave') return leave();
+    if (p.action === 'lantern') return openWish();
     const { spot, stand } = trip.place.staging;
     if (p.action === 'stand') {
       hero.setSitting(false);
@@ -1273,6 +1311,142 @@ export function createTrips({ scene, renderer, camera, controls, hero, audio, da
     return false;
   }
 
+  // ---- the wish lantern (src/wish-lantern.js) ----
+  function setDusk(w, k) {
+    w.lantern.duskK = k;
+    w.built.dusk?.(k);
+  }
+  function nearStand() {
+    if (!trip?.swapped || !trip.world?.lantern) return false;
+    const at = lanternData.spot;
+    const her = hero.root.position;
+    return Math.hypot(her.x - (TRIP_ORIGIN.x + at.x), her.z - (TRIP_ORIGIN.z + at.z)) < 1.9;
+  }
+  function openWish() {
+    if (!trip?.world?.lantern || flight) return false;
+    if (!wishSheet) wishSheet = createWishSheet(lanternData, hooks.say);
+    hooks.releaseLook();
+    wishSheet.open((text) => release(text));
+    return true;
+  }
+  /** Let a lantern go, with `text` as its wish (possibly none). */
+  function release(text = '') {
+    if (!trip?.world?.lantern || flight || trip.dir !== 'in' || !trip.swapped) return false;
+    const w = trip.world;
+    wishes = saveWish(wishStore, lanternData.storageKey, text);
+    const index = wishes.length - 1;
+    // the newborn star is not lit until the lantern gets there
+    w.lantern.stars.setCount(index);
+    // face down the road, towards where the sun will set; the lantern starts between them, in front
+    const her = hero.root.position;
+    controls.faceToward(her.x, her.z - 10);
+    // between the two of them (he stands on her right as she faces down the road), a step in front
+    const start = new THREE.Vector3(her.x + 0.43, 1.05, her.z - 0.8);
+    // a sunset that has begun already goes on from where it is
+    flight = {
+      t: 0, index, start,
+      duskFrom: w.lantern.duskK,
+      camA: camera.position.clone(),
+      lookA: controls.focus.clone(),
+      // low behind them, looking up between their shoulders
+      low: new THREE.Vector3(her.x + 0.43, 0.95, her.z + 3.6),
+      her: new THREE.Vector3(her.x, 0, her.z),
+      held: new THREE.Vector3(),
+      heldLook: new THREE.Vector3(),
+      lines: 0,
+      born: false,
+    };
+    // the place's own lines are over: these are the lantern's
+    trip.lines = Math.max(trip.lines, (trip.place.def.lines ?? []).length);
+    hideLine();
+    w.lantern.flying.group.position.copy(start);
+    w.lantern.flying.set(0, 0);
+    w.lantern.flying.group.visible = true;
+    hooks.onFilm(true);
+    hooks.releaseLook();
+    ui.root.classList.add('is-lantern');
+    audio?.paper?.();
+    return true;
+  }
+  /** From `a` to `b` round `c` (on a circle, not through them): angle, distance and height eased. */
+  function orbitBetween(out, a, b, c, e) {
+    const aa = Math.atan2(a.x - c.x, a.z - c.z);
+    const ab = Math.atan2(b.x - c.x, b.z - c.z);
+    let d = ab - aa;
+    while (d > Math.PI) d -= Math.PI * 2;
+    while (d < -Math.PI) d += Math.PI * 2;
+    const ra = Math.hypot(a.x - c.x, a.z - c.z);
+    const rb = Math.hypot(b.x - c.x, b.z - c.z);
+    const ang = aa + d * e;
+    const r = ra + (rb - ra) * e;
+    out.set(c.x + Math.sin(ang) * r, a.y + (b.y - a.y) * e, c.z + Math.cos(ang) * r);
+    return out;
+  }
+  function updateFlight(dt, t) {
+    const w = trip.world;
+    const L = w.lantern;
+    flight.t += dt;
+    const ft = flight.t;
+    const phase = lanternPhase(ft);
+    setDusk(w, flight.duskFrom + (1 - flight.duskFrom) * smooth(ft / LANTERN.dusk));
+    const p = lanternPath(ft);
+    const lantern = L.flying.group;
+    lantern.position.set(flight.start.x + p.x, flight.start.y + p.y, flight.start.z + p.z);
+    lantern.rotation.z = p.sway;
+    lantern.rotation.y = ft * 0.4;
+    lantern.scale.setScalar(p.scale);
+    L.flying.set(p.glow, p.fade);
+    // far off it is a point of light: the glow keeps it there
+    const far = camera.position.distanceTo(lantern.position);
+    L.flying.glow.scale.multiplyScalar(1 + far / 22);
+    // Danial's lines under it
+    const lines = lanternData.lines ?? [];
+    if (flight.lines < 1 && ft > LANTERN.line1 && lines[0]) { flight.lines = 1; showLine(lines[0]); }
+    if (flight.lines < 2 && ft > LANTERN.line2 && lines[1]) { flight.lines = 2; showLine(lines[1]); }
+    // the follow camera, as controls.update has just put it
+    tmp2.copy(camera.position);
+    look.copy(lantern.position);
+    look.y += 0.25;
+    if (phase === 'light') {
+      const e = easeInOut(ft / LANTERN.light);
+      orbitBetween(camera.position, flight.camA, flight.low, flight.her, e);
+      camera.lookAt(tmp.lerpVectors(flight.lookA, look, e));
+    } else if (phase === 'rise' || phase === 'star') {
+      const k = smooth((ft - LANTERN.light) / LANTERN.rise);
+      camera.position.copy(flight.low);
+      camera.position.y += 0.5 * k;
+      camera.position.z += 1.4 * k;
+      camera.lookAt(look);
+      flight.held.copy(camera.position);
+      flight.heldLook.copy(look);
+      if (phase === 'star' && !flight.born) {
+        // where it goes out, a star is born -- in this sky, and in the castle's
+        flight.born = true;
+        tmp.copy(lantern.position).sub(camera.position).normalize();
+        L.stars.place(flight.index, tmp);
+        L.stars.setCount(flight.index + 1);
+        audio?.chime?.(1318.51);
+        hooks.onWish?.(wishes.length);
+      }
+      if (flight.born) L.stars.flash(flight.index, 1 - smooth((ft - LANTERN.light - LANTERN.rise) / (LANTERN.star + LANTERN.back)));
+    } else if (phase === 'back') {
+      const e = easeInOut((ft - LANTERN.light - LANTERN.rise - LANTERN.star) / LANTERN.back);
+      camera.position.lerpVectors(flight.held, tmp2, e);
+      camera.lookAt(tmp.lerpVectors(flight.heldLook, controls.focus, e));
+      L.stars.flash(flight.index, 0.4 * (1 - e));
+    }
+    // the sky goes with the camera that is really drawing (not the follow camera it was put round)
+    w.built.sky.position.copy(camera.position);
+    if (phase === 'done') {
+      L.flying.group.visible = false;
+      L.stars.flash(flight.index, 0);
+      flight = null;
+      ui.root.classList.remove('is-lantern');
+      hooks.onFilm(false);
+      if (lanternData.done) hooks.toast(lanternData.done, 5200);
+    }
+  }
+
   ui.back.addEventListener('click', () => leave());
   ui.skip.addEventListener('click', () => skip());
 
@@ -1287,6 +1461,11 @@ export function createTrips({ scene, renderer, camera, controls, hero, audio, da
     get seated() { return !!trip?.seated; },
     get scene() { return trip?.view === 'place' ? trip.world.scene : null; },
     get visited() { return visited.size; },
+    /** How many wish lanterns she has let go (src/wish-lantern.js), and one in the air now. */
+    get wishes() { return wishes.length; },
+    get lanternFlying() { return !!flight; },
+    /** Let a lantern go at once, without the sheet: for tests. */
+    releaseLantern: (text) => release(text),
     get total() { return portals.length; },
     enter,
     leave,
@@ -1315,6 +1494,6 @@ export function createTrips({ scene, renderer, camera, controls, hero, audio, da
       prep.finish('hall');
     },
     prepInfo: () => ({ keys: prep.keys(), waiting: prep.waiting, parallel: prep.parallel, next: trip ? null : nextJob() }),
-    debug: () => trip && { id: trip.f.memory.id, dir: trip.dir, phase: (trip.dir === 'in' ? phaseAt(orderIn(), trip.t) : phaseAt(ORDER_OUT, trip.t)).name, t: +trip.t.toFixed(2), swapped: trip.swapped, seated: trip.seated, portal: trip.portal, view: trip.view, scale: +hero.root.scale.x.toFixed(3), cam: camera.position.toArray().map((v) => +v.toFixed(2)), gate: trip.world ? [TRIP_ORIGIN.x + trip.place.staging.gate.x, TRIP_ORIGIN.z + trip.place.staging.gate.z, trip.world.gate.group.rotation.y] : null },
+    debug: () => trip && { lantern: flight ? +flight.t.toFixed(2) : null, id: trip.f.memory.id, dir: trip.dir, phase: (trip.dir === 'in' ? phaseAt(orderIn(), trip.t) : phaseAt(ORDER_OUT, trip.t)).name, t: +trip.t.toFixed(2), swapped: trip.swapped, seated: trip.seated, portal: trip.portal, view: trip.view, scale: +hero.root.scale.x.toFixed(3), cam: camera.position.toArray().map((v) => +v.toFixed(2)), gate: trip.world ? [TRIP_ORIGIN.x + trip.place.staging.gate.x, TRIP_ORIGIN.z + trip.place.staging.gate.z, trip.world.gate.group.rotation.y] : null },
   };
 }
