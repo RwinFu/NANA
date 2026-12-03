@@ -463,6 +463,8 @@ export function createTrips({ scene, renderer, camera, controls, hero, audio, da
     } else if (pose === 'hold' && !hero.isHolding?.()) {
       trip.held = !!hero.toggleHolding?.();
     }
+    // what they wore that day (src/outfits.js); the castle's gown and coat come back in swapOut
+    hero.setOutfit?.(place.def.outfit ?? null);
     hero.settle?.();
     hero.root.updateMatrixWorld(true);
     w.built.group.updateMatrixWorld(true);
@@ -493,6 +495,7 @@ export function createTrips({ scene, renderer, camera, controls, hero, audio, da
     }
     if (trip.held && hero.isHolding?.()) hero.toggleHolding?.();
     trip.held = false;
+    hero.setOutfit?.(null);
     hooks.setSolidOverride(null);
     scene.add(hero.root);
     let x = trip.back.x;

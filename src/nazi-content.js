@@ -231,21 +231,41 @@ edition.trips = {
       world: 'mountain',
       title: 'بالای کوه',
       lines: ['یادته؟ یه دنیا برف و کوه جلومون بود…', 'ولی من فقط گرمای بغل تو رو یادمه 🤍'],
+      // what they wore in the photo (src/outfits.js): his red down jacket, her long beige parka with its fur hood
+      outfit: {
+        her: { top: '#a8927a', coat: { color: '#a8927a', length: 0.66 }, collar: { color: '#cbb89e', fur: true }, zip: '#7d6a55', trousers: '#3d5a86', shoes: '#141212' },
+        him: { top: '#d81e23', quilt: '#c4161c', collar: '#d81e23', cuffs: '#16161a', zip: '#9e1015', trousers: '#1f2230', shoes: '#151515' },
+      },
     },
     fog: {
       world: 'fog',
       title: 'توی مه',
       lines: ['هوا اون‌قدر مه بود که جاده پیدا نبود…', 'ولی خنده‌ی تو همه‌جا رو روشن کرده بود ☁️💛'],
+      // his grey zip jacket washed pale at the hem, green zip, white hood lining; her black jacket
+      outfit: {
+        her: { top: '#1c1c1f', hem: true, collar: { color: '#1c1c1f' }, zip: '#2c2c30', trousers: '#18181b', shoes: '#141414' },
+        him: { top: '#3a3d42', gradient: ['#33363b', '#a9adb2'], hood: '#efeae0', zip: '#1f9a4a', cuffs: '#1f9a4a', trousers: '#4d6f9c', shoes: '#e8e4dc' },
+      },
     },
     'spring-kiss': {
       world: 'spring',
       title: 'بوسه‌ی بهاری',
       lines: ['آفتاب بود و سبزه و تو…', 'بهار اون روز کامل بود 🌿'],
+      // his blue T-shirt with the white print; her grey vest with the cream fleece lining and the green edge
+      outfit: {
+        her: { top: '#4a4c50', sleeves: '#2a2a2e', hem: true, collar: { color: '#efe6d2', fur: true }, trim: '#1f8a4c', trousers: '#2a2c33', shoes: '#ece6da' },
+        him: { top: '#2f7fd6', short: true, print: '#f3f6fb', trousers: '#2e3b55', shoes: '#efeae2' },
+      },
     },
     'moon-street': {
       world: 'street',
       title: 'ماه هم بود',
       lines: ['اون شب ماه توی آسمون بود…', 'ولی ماهِ من کنارم وایساده بود 🌙'],
+      // his white linen shirt, open at the collar; her dark brown top and the black-and-white scarf
+      outfit: {
+        her: { top: '#4a3226', scarf: { a: '#1a1a1a', b: '#ece6dc' }, trousers: '#1e1e22', shoes: '#f0ece6' },
+        him: { top: '#eeebe2', open: true, zip: '#d9d4c7', trousers: '#3b3a38', shoes: '#1c1b1a' },
+      },
     },
   },
 };

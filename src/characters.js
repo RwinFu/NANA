@@ -7,6 +7,7 @@ import { createSkirt, addBodiceDetail, addHemPearls, dressMaterials } from './dr
 import { addPrincessHairDetail, addBoyHair } from './hairdetail.js';
 import { guest, GUEST_LOOK } from './guest.js';
 import { LIKENESS, addHerHair, addHerFace, addHisHair, addHisFace } from './likeness.js';
+import { buildHerOutfit, buildHisOutfit, poseHerLegs, placeLimb } from './outfits.js';
 
 // An edition made for two real people describes their faces and hair (edition.likeness, see src/likeness.js).
 const HER_LIKE = LIKENESS.her ?? null;
@@ -396,7 +397,9 @@ export function createCouple(dressColor) {
     princessBlinks = addPrincessFace(head);
   }
   // A guest wears no tiara: the crown is what makes her the princess of this story, and the guests are not.
+  const tiaraFrom = head.children.length;
   if (!guest) addTiara(head, goldMat);
+  const tiaraParts = head.children.slice(tiaraFrom); // hidden while she wears an outfit of her own (setOutfit)
 
   // Earrings: gold studs with a pink drop
   const pinkGemMat = physMat({ color: '#ff5f8f', roughness: 0.08, metalness: 0.1, clearcoat: 1, clearcoatRoughness: 0.03, emissive: '#3a0f1f' });
@@ -591,6 +594,10 @@ export function createCouple(dressColor) {
   const innerHand = new THREE.Mesh(new THREE.SphereGeometry(0.085, 18, 14), skinMat);
   boy.add(innerHand);
 
+  const innerSleeve = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 12), coatMat);
+  innerSleeve.visible = false;
+  boy.add(innerSleeve);
+  const sleeveEnd = new THREE.Vector3();
   const handWorld = new THREE.Vector3();
   const handLocal = new THREE.Vector3();
   const dir = new THREE.Vector3();
@@ -627,6 +634,11 @@ export function createCouple(dressColor) {
     innerArm.quaternion.setFromUnitVectors(up, dir.divideScalar(len));
     innerArm.scale.set(1, len, 1);
     innerHand.position.copy(handLocal);
+    // a short sleeve (his T-shirt): the top of the same line, from the shoulder a fifth of the way down
+    if (innerSleeve.visible) {
+      sleeveEnd.copy(shoulder).addScaledVector(dir, Math.min(0.2, len * 0.36));
+      placeLimb(innerSleeve, shoulder, sleeveEnd, 0.088);
+    }
   }
 
   // Hair physics: the head's acceleration, in head space, drives the chains
@@ -959,6 +971,8 @@ const TURN_ACCEL = 60; // radians/second squared: the ramp at the start and the 
         THREE.MathUtils.lerp(0.12 + Math.sin(fw) * 0.14 * amount * walk + Math.sin(fi) * 0.14 * m.feetAmp * d, 0.55, seated),
       );
     });
+    // in an outfit of her own she has legs, not a gown: they follow her feet
+    if (outfit) poseHerLegs(outfit.her, feet, seated);
     // Her arm on his side: hangs by default, reaches for his hand when holding, and takes the dance pose. With
     // nobody there it turns in a little, holding the rose out in front of her instead of out to one side.
     arms[0].rotation.x = Math.sin(phase) * 0.04 * amount * walk + armX * d + 0.16 * (alone ? 1 : 0);
@@ -1077,6 +1091,7 @@ const TURN_ACCEL = 60; // radians/second squared: the ramp at the start and the 
 
   // The environment map (set once by the main scene) gives the materials real reflections
   function setEnvironment(texture) {
+    envTexture = texture;
     charMats.forEach((m) => {
       m.envMap = texture;
       m.needsUpdate = true;
@@ -1196,12 +1211,97 @@ const TURN_ACCEL = 60; // radians/second squared: the ramp at the start and the 
     rootReady = false;
   }
 
+  // ---- what they wear in a photo they have walked into (src/outfits.js, src/memory-trips.js) ----
+  // `spec`: { her, him } or null for the castle's own (her gown and tiara, his coat and bow tie). The gown's and
+  // the coat's own parts are hidden, the parts that stay (her bodice and sleeves, his torso, sleeves and trousers)
+  // take the outfit's materials, and the outfit's own pieces are added. Each outfit is built once and kept.
+  let outfit = null;
+  let envTexture = null;
+  const outfits = new WeakMap();
+  const undo = []; // [object, 'visible' | 'material', previous value]
+  function remember(obj, key, value) {
+    undo.push([obj, key, obj[key]]);
+    obj[key] = value;
+  }
+  function setOutfit(spec) {
+    if (outfit) {
+      takeOffArm();
+      while (undo.length) {
+        const [obj, key, value] = undo.pop();
+        obj[key] = value;
+      }
+      body.remove(outfit.her.group);
+      boyBody.remove(outfit.him.group);
+      outfit = null;
+    }
+    if (!spec || guest || !spec.her || !spec.him) return;
+    let built = outfits.get(spec);
+    if (!built) {
+      built = { her: buildHerOutfit(spec.her), him: buildHisOutfit(spec.him) };
+      built.him.sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.088, 0.088, 0.2, 12), built.him.mats.sleeves);
+      built.him.sleeve.position.y = -0.1;
+      if (built.him.cuffMat) {
+        built.him.cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.083, 0.083, 0.06, 14), built.him.cuffMat);
+        built.him.cuff.position.y = -0.44;
+      }
+      if (envTexture) [built.her.group, built.him.group, built.him.sleeve].forEach((g) => g.traverse((o) => { if (o.material) { o.material.envMap = envTexture; o.material.needsUpdate = true; } }));
+      outfits.set(spec, built);
+    }
+    outfit = built;
+    const { her, him } = built;
+    // her: no gown, no sash, no choker, no crown, no rose; the bodice and the sleeves in the outfit
+    body.children.forEach((c) => {
+      if (c === head || c === bodice || arms.includes(c) || feet.includes(c) || c.material === skinMat) return;
+      if (c.visible) remember(c, 'visible', false);
+    });
+    remember(bodice, 'material', her.mats.top);
+    tiaraParts.forEach((c) => remember(c, 'visible', false));
+    arms.forEach((pv) => pv.children.forEach((c) => {
+      if (c === handBouquet) remember(c, 'visible', false);
+      else if (c.material === dressMat) remember(c, 'material', her.mats.sleeves);
+      else if (c.material === petLaceMat) remember(c, 'visible', false);
+    }));
+    feet.forEach((f) => remember(f, 'material', her.mats.shoes));
+    body.add(her.group);
+    // him: no waistcoat, bow tie, lapels, belt or tailoring; the torso, the sleeves and the trousers in the outfit
+    boyBody.children.forEach((c) => {
+      if (c === torso || c === boyHead || c === freeArm || legs.includes(c) || c.material === skinMat) return;
+      if (c.visible) remember(c, 'visible', false);
+    });
+    remember(torso, 'material', him.mats.top);
+    const arm = him.short ? skinMat : him.mats.sleeves;
+    freeArm.children.forEach((c) => {
+      if (c.material === coatMat) remember(c, 'material', arm);
+      else if (c.material !== skinMat) remember(c, 'visible', false);
+    });
+    remember(innerArm, 'material', arm);
+    if (him.short) {
+      remember(innerSleeve, 'material', him.mats.sleeves);
+      remember(innerSleeve, 'visible', true);
+      freeArm.add(him.sleeve);
+    } else freeArm.remove(him.sleeve);
+    if (him.cuff) freeArm.add(him.cuff);
+    legs.forEach((hip, i) => {
+      [...hip.children, ...shins[i].children].forEach((c) => {
+        if (c.material === pantsMat) remember(c, 'material', him.mats.trousers);
+        else if (c.isMesh && c.material !== soleMat && c.material !== shoeLaceMat) remember(c, 'material', him.mats.shoes);
+      });
+    });
+    boyBody.add(him.group);
+  }
+  // the outfit's extra pieces live on the arm and are taken off again with it
+  const takeOffArm = () => {
+    if (!outfit) return;
+    freeArm.remove(outfit.him.sleeve);
+    if (outfit.him.cuff) freeArm.remove(outfit.him.cuff);
+  };
+
   function setFlowerPose(amount) {
     flowerPose = Math.min(1, Math.max(0, amount));
   }
 
   return {
-    root, animate, settle, setSitting, setRide, riding: () => rideAmount > 0.5, setDress, setEnvironment, measure, feet, stride: () => phase, toggleHolding, isHolding, nextDance, danceName, perchPoints,
+    root, animate, settle, setOutfit, outfitOn: () => !!outfit, setSitting, setRide, riding: () => rideAmount > 0.5, setDress, setEnvironment, measure, feet, stride: () => phase, toggleHolding, isHolding, nextDance, danceName, perchPoints,
     // The game owns where she is really pointed; the model eases its own facing towards it so turns are animated
     // rather than snapped. `setFacing` is called every frame from the walk controls with the true heading.
     setFacing(yaw) { facingYaw = yaw; },

@@ -658,12 +658,15 @@ function buildOverlay(data) {
   const feed = el('button', 'bird-feed', root);
   feed.type = 'button';
   feed.hidden = true;
+  // The bubbles have a layer of their own, over the walk-in photos' overlay (.trip, src/memory-trips.js): under it
+  // its warm vignette washed them out, so they looked see-through over a place.
+  const talk = el('div', 'bird-talk');
   const bubbles = [0, 1].map((i) => {
-    const b = el('div', `bird-bubble bird-bubble-${i}`, root);
+    const b = el('div', `bird-bubble bird-bubble-${i}`, talk);
     b.hidden = true;
     return b;
   });
-  document.body.append(root);
+  document.body.append(root, talk);
   return { root, flash, whisper, title, sub, skip, feed, bubbles };
 }
 
