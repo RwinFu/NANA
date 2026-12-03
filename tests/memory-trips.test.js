@@ -28,6 +28,8 @@ test('seven of the hall photos are doors, each into a place that exists, with tw
     const said = p.lines.map(lineOf);
     assert.deepEqual(said.map((l) => l.her), [false, false], `${id}: Danial's, both (no lines for Nazanin)`);
     said.forEach((l) => assert.ok(l.text.length > 6));
+    // Danial says them on his own (Nazanin says nothing): no line opens as an answer to something she said
+    said.forEach((l) => assert.doesNotMatch(l.text, /^(ولی|و |منم|آره|نه[، ])/, `${id}: «${l.text}» is not an answer`));
     assert.ok(p.title);
   });
   ['hint', 'walk', 'enter', 'viewer', 'back', 'sit', 'stand', 'count', 'allDone'].forEach((k) => assert.ok(trips[k], k));
