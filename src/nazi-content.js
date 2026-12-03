@@ -304,16 +304,14 @@ edition.trips = {
   },
 };
 
-// The wish lantern (src/garden-lantern.js): on the little square where the garden path starts -- where she
-// stands when the visit begins -- a crate of paper lanterns, one lit. She writes a wish (it stays on her phone),
-// the two of them let one go into the night over the garden, and where it goes out it becomes a star: in the
-// garden's sky and in the heart window at the end of the hall, from then on.
+// The wish lantern (src/garden-lantern.js): on the little cobbled square round the fountain, a crate of paper
+// lanterns, one lit. She makes a wish, the two of them let one go into the night over the garden, and where it
+// goes out it becomes a star: in the garden's sky and in the heart window at the end of the hall, from then on.
 edition.lantern = {
   storageKey: 'nazanin-house-v1:wishes',
   label: 'فانوس آرزو هوا کنیم 🏮',
-  hint: 'اول سنگ‌فرش، توی میدونچه یه جعبه فانوس هست 🏮 بیا یه آرزو کنیم',
+  hint: 'کنار فواره، توی میدونچه یه جعبه فانوس هست 🏮 بیا یه آرزو کنیم',
   title: 'فانوس آرزو 🏮',
-  note: 'آرزوت رو بنویس، یا فقط توی دلت بگو. نوشته‌ت فقط توی گوشی خودت می‌مونه 🤍',
   placeholder: 'آرزوم اینه که…',
   release: 'هوا کن 🏮',
   cancel: 'بعداً',

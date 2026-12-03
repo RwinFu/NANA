@@ -239,7 +239,7 @@ let hero = null;
 let cats = null;
 let birds = null; // Joli and Boomer (edition.birds, src/birds.js)
 let trips = null; // the frames she can walk into (edition.trips, src/memory-trips.js)
-let lantern = null; // the wish lantern on the square the garden path starts from (edition.lantern, src/garden-lantern.js)
+let lantern = null; // the wish lantern on the square round the fountain (edition.lantern, src/garden-lantern.js)
 let birdHeadY = null; // the top of her head, for them to fly round
 let decor = null;
 let trail = null;
@@ -552,8 +552,8 @@ if (renderer) {
     });
   }
 
-  // The wish lantern: a crate on the little square the garden path starts from, where she stands as the visit
-  // begins. Only in her own house; built before the warm-up below, so its shaders are ready with the rest.
+  // The wish lantern: a crate on the little cobbled square round the fountain. Only in her own house; built
+  // before the warm-up below, so its shaders are ready with the rest.
   if (edition.lantern && !house.person) {
     lantern = createGardenLantern({
       scene,
@@ -562,7 +562,7 @@ if (renderer) {
       hero,
       audio,
       data: edition.lantern,
-      plaza: LAYOUT.pathPlaza,
+      plaza: LAYOUT.fountainSquare,
       hallLength: LAYOUT.hallLength,
       hooks: {
         toast,
@@ -576,7 +576,7 @@ if (renderer) {
         canShow: () => mayWalkIntoFrame() && !trips?.active && !transition,
       },
     });
-    setGardenProps([crateSpot(LAYOUT.pathPlaza)]);
+    setGardenProps([crateSpot(LAYOUT.fountainSquare)]);
   }
 
   // Compile every shader now, while the loading screen is still up. Left to itself, three.js compiles a
@@ -1624,7 +1624,7 @@ function updatePrompt() {
   nearFrame = nearestFrame();
   const wish = !riding && lantern?.prompt();
   if (wish) {
-    // the crate on the square the path starts from
+    // the crate on the square round the fountain
     promptTarget = { type: 'lantern' };
     setEmojiText(dom.promptLabel, wish, edition.surprise?.emojiBase ?? '');
   } else if (riding || nearBike()) {

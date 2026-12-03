@@ -1,11 +1,11 @@
-// The wish lantern in the garden (edition.lantern). On the little square the garden path starts from
-// (LAYOUT.pathPlaza: where she stands when the visit begins) there is a crate of paper lanterns with one already
-// lit on it. She writes a wish -- or not -- and the two of them let a lantern go into the night: the camera goes
+// The wish lantern in the garden (edition.lantern). On the little cobbled square round the fountain
+// (LAYOUT.fountainSquare), on the side towards the path, there is a crate of paper lanterns with one already lit
+// on it. She writes a wish -- or not -- and the two of them let a lantern go into the night: the camera goes
 // down behind them, the lantern climbs away over the garden with Danial's lines under it, and where it goes out
 // it is a star. Every lantern she has let go is a gold star from then on: in the sky over the garden (away from
-// the castle, where the path leads out) and in the heart window at the end of the hall.
+// the castle) and in the heart window at the end of the hall.
 //
-// The wish stays on her phone (localStorage). Nothing is sent anywhere. Nothing here adds a light: the lantern
+// The wish is kept in the browser (localStorage) for the stars to come back; nothing is sent anywhere. Nothing here adds a light: the lantern
 // glows with unlit materials and additive sprites (src/wish-lantern.js), so no shader has to be built again.
 import * as THREE from 'three';
 import {
@@ -13,19 +13,25 @@ import {
   loadWishes, saveWish, wishStarDirection, wishWindowSpot,
 } from './wish-lantern.js';
 
-/** The crate on the square: a step in front of her and to her left as the visit begins (Danial is on her right,
- * and would hide it from the camera behind them). */
-export function crateSpot(plaza) {
-  return { x: plaza.x - 1.2, z: plaza.z - 1.5, turn: 0.45, r: 0.4, h: 0.75 };
+/** The crate on the square: beside the basin, on the side the path is (east), so she sees its light from the
+ * path and the first thing she reaches is it. */
+export function crateSpot(square) {
+  return { x: square.x + 2.5, z: square.z + 1.0, turn: -1.2, r: 0.4, h: 0.75 };
 }
 const REACH = 1.9; // how near she has to be for «فانوس آرزو هوا کنیم»
-const SKY_CENTRE_Z = 20; // the garden's wish stars are round this point, out over the path
 const SKY_RADIUS = 140;
+const SKY_LIFT = 0.18; // radians: a little higher than wishStarDirection's band, clear of the garden's trees
 
-/** Where garden star `i` is in the world: the band of wishStarDirection, turned to face out over the garden (+z). */
-export function gardenStarPosition(i, out = new THREE.Vector3()) {
+/**
+ * Where garden star `i` is in the world: round the square, in the band of wishStarDirection lifted a little and
+ * turned to face out over the garden (+z), away from the castle.
+ */
+export function gardenStarPosition(i, centre = { x: -14, z: 8 }, out = new THREE.Vector3()) {
   const d = wishStarDirection(i);
-  return out.set(-d.x * SKY_RADIUS, d.y * SKY_RADIUS, SKY_CENTRE_Z - d.z * SKY_RADIUS);
+  const elev = Math.asin(d.y) + SKY_LIFT;
+  const az = Math.atan2(-d.x, -d.z);
+  const c = Math.cos(elev) * SKY_RADIUS;
+  return out.set(centre.x + Math.sin(az) * c, Math.sin(elev) * SKY_RADIUS, centre.z + Math.cos(az) * c);
 }
 
 /** Where window star `i` is: the spiral bent into the painted heart at the end of the hall (src/world.js). */
@@ -83,7 +89,7 @@ export function createGardenLantern({ scene, camera, controls, hero, audio, data
   scene.add(flying.group);
 
   // the stars: over the garden, and in the heart window at the end of the hall
-  const sky = createWishStars({ size: 2.4, at: (i) => gardenStarPosition(i) });
+  const sky = createWishStars({ size: 6.5, at: (i) => gardenStarPosition(i, plaza) });
   const window_ = createWishStars({ size: 0.4, at: (i) => windowStarPosition(i, hallLength) });
   sky.setCount(wishes.length);
   window_.setCount(wishes.length);
@@ -143,7 +149,7 @@ export function createGardenLantern({ scene, camera, controls, hero, audio, data
     window_.setCount(index);
     const her = hero.root.position;
     // face the star it is going to be: out over the garden
-    const star = gardenStarPosition(index);
+    const star = gardenStarPosition(index, plaza);
     const fwd = new THREE.Vector3(star.x - her.x, 0, star.z - her.z).normalize();
     controls.faceToward(her.x + fwd.x * 10, her.z + fwd.z * 10);
     // he stands on her right as she faces it; the lantern starts between the two of them, a step in front
@@ -266,11 +272,12 @@ export function createGardenLantern({ scene, camera, controls, hero, audio, data
         fly(dt);
         return;
       }
-      // the first time, until she has let one go: a word about the crate, once she is free to look round
+      // the first time, until she has let one go: a word about the crate, once she has been free to walk about
+      // the garden for a little while (after the start's own words)
       if (!hinted && !wishes.length && data.hint) {
-        const free = hooks.canShow() && Math.hypot(hero.root.position.x - plaza.x, hero.root.position.z - plaza.z) < plaza.r + 4;
+        const free = hooks.canShow() && hero.root.position.z > 1;
         calm = free ? calm + dt : 0;
-        if (calm > 2.5) {
+        if (calm > 7) {
           hinted = true;
           hooks.toast(data.hint, 5600);
         }

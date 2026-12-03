@@ -1,4 +1,4 @@
-// The wish lantern on the little square the garden path starts from (src/garden-lantern.js, src/wish-lantern.js,
+// The wish lantern on the little cobbled square round the fountain (src/garden-lantern.js, src/wish-lantern.js,
 // edition.lantern).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -30,32 +30,38 @@ test('the NAZI edition has its lantern in the garden (not in a memory), with Dan
   assert.equal(data.lines.length, 2);
   // his own words, not an answer (as the places' lines)
   data.lines.forEach((line) => assert.doesNotMatch(line, /^(ولی|و |منم|آره|نه[، ])/));
-  for (const key of ['label', 'title', 'note', 'release', 'done', 'hint']) assert.ok(data[key], key);
-  assert.match(data.hint, /سنگ‌فرش/);
+  for (const key of ['label', 'title', 'release', 'done', 'hint']) assert.ok(data[key], key);
+  assert.match(data.hint, /فواره/);
+  // nothing on the sheet about where the wish is kept: he tells her himself
+  assert.equal(data.note, undefined);
+  assert.doesNotMatch(JSON.stringify(data), /گوشی/);
   // there is no present in this house: the lantern is a wish, not a gift
   assert.doesNotMatch(JSON.stringify(data), /کادو|هدیه|گردنبند/);
 });
 
-test('the little square the path starts from: round where she begins, the crate on it within reach at once', () => {
-  const plaza = LAYOUT.pathPlaza;
-  const spawn = LAYOUT.spawn;
-  assert.ok(Math.hypot(spawn.x - plaza.x, spawn.z - plaza.z) < plaza.r - 0.5, 'she begins the visit on it');
-  const crate = G.crateSpot(plaza);
-  assert.ok(Math.hypot(crate.x - plaza.x, crate.z - plaza.z) + crate.r < plaza.r, 'the crate is on the square');
-  const d = Math.hypot(crate.x - spawn.x, crate.z - spawn.z);
-  assert.ok(d < 1.9 && d > crate.r + 0.6, 'near enough that «فانوس آرزو هوا کنیم» is offered as the visit begins');
-  assert.ok(crate.z < spawn.z, 'in front of her, where the camera looks (towards the castle)');
-  // the grass and the flower beds keep off the square; no stepping stones on it
-  assert.equal(grassAllowed(plaza.x + 1.5, plaza.z), false);
+test('the little cobbled square round the fountain: the crate on it, by the basin, on the path\'s side', () => {
+  const sq = LAYOUT.fountainSquare;
+  const fountain = { x: -14, z: 8, r: 1.6 }; // src/decor.js
+  assert.deepEqual([sq.x, sq.z], [fountain.x, fountain.z], 'round the fountain');
+  assert.ok(sq.inner < fountain.r, 'the cobbles run in under the basin\'s wall');
+  assert.ok(sq.x - sq.r >= -17.1 - 0.15, 'stops at the lane to town (STREET in src/town-night.js)');
+  const crate = G.crateSpot(sq);
+  const d = Math.hypot(crate.x - sq.x, crate.z - sq.z);
+  assert.ok(d + crate.r < sq.r, 'the crate is on the square');
+  assert.ok(d - crate.r > fountain.r + 0.6, 'with room to walk between it and the basin');
+  assert.ok(crate.x > sq.x + 1.5, 'on the side the path is');
+  // the bench (src/decor.js) is clear of it
+  assert.ok(Math.abs(crate.x - -14) > 1.15 + crate.r + 0.3 || Math.abs(crate.z - 11.4) > 0.38 + crate.r + 0.3);
+  // the grass keeps off the square
+  assert.equal(grassAllowed(sq.x + 2.6, sq.z), false);
   assert.equal(grassAllowed(crate.x, crate.z), false);
-  assert.match(read('src/decor.js'), /Math\.hypot\(x - plaza\.x, z - plaza\.z\) < plaza\.r \+ 0\.4/);
-  assert.match(read('src/world.js'), /if \(sz > plaza\.z - plaza\.r \+ 0\.2\) break;/);
+  assert.match(read('src/world.js'), /new THREE\.RingGeometry\(plaza\.inner, plaza\.r, 72, 1\)/);
   // solid, low: she walks round it, the camera passes over it
   assert.equal(isSolid(crate.x, 0.3, crate.z), false);
   setGardenProps([crate]);
   assert.equal(isSolid(crate.x, 0.3, crate.z), true);
   assert.equal(isSolid(crate.x, 1.2, crate.z), false);
-  assert.equal(isSolid(spawn.x, 0.3, spawn.z), false);
+  assert.equal(isSolid(LAYOUT.spawn.x, 0.3, LAYOUT.spawn.z), false);
   setGardenProps([]);
 });
 
@@ -82,8 +88,10 @@ test('the lantern climbs, faster as it goes, and fades into a star right where i
   assert.ok(L.LANTERN.line1 < L.LANTERN.line2 && L.LANTERN.line2 < L.LANTERN.light + L.LANTERN.rise);
   // from where the camera watches (behind them), it goes out where its star is in the garden's sky
   for (const i of [0, 7, 23, 59]) {
-    const star = G.gardenStarPosition(i);
-    const her = LAYOUT.spawn;
+    const sq = LAYOUT.fountainSquare;
+    const star = G.gardenStarPosition(i, sq);
+    const c = G.crateSpot(sq);
+    const her = { x: c.x + 1, z: c.z };
     const fwd = { x: star.x - her.x, z: star.z - her.z };
     const n = Math.hypot(fwd.x, fwd.z);
     fwd.x /= n; fwd.z /= n;
@@ -130,10 +138,12 @@ test('the wish stars: evenly spread over the garden (away from the castle), and 
     for (let j = 0; j < i; j += 1) assert.ok(dirs[i].angleTo(dirs[j]) > 0.03, `${i} and ${j} apart`);
   }
   // in the garden they are turned round: out over the path, where the open sky is (the castle is the other way)
+  const sq = LAYOUT.fountainSquare;
   for (let i = 0; i < L.MAX_STARS; i += 1) {
-    const p = G.gardenStarPosition(i);
-    assert.ok(p.z > 60 && p.y > 30, `garden star ${i} over the garden`);
-    assert.ok(Math.hypot(p.x, p.y, p.z - 20) < 220 - 60, 'well inside the camera\'s far plane');
+    const p = G.gardenStarPosition(i, sq);
+    assert.ok(p.z > sq.z + 25, `garden star ${i} out over the garden, away from the castle`);
+    assert.ok(Math.atan2(p.y, Math.hypot(p.x - sq.x, p.z - sq.z)) > 0.42, `garden star ${i} high enough to clear the trees`);
+    assert.ok(Math.hypot(p.x - sq.x, p.y, p.z - sq.z) < 220 - 60, 'well inside the camera\'s far plane');
   }
   const spots = Array.from({ length: L.MAX_STARS }, (_, i) => L.wishWindowSpot(i));
   spots.forEach((p, i) => assert.ok(Math.hypot(p.x, p.y) <= 1, `window star ${i} inside`));
@@ -177,8 +187,8 @@ test('no new light anywhere: the lantern glows with unlit materials (a light wou
 test('wired in: the crate on the square, its prompt, the film, and the stars before the shader warm-up', () => {
   const main = read('src/main.js');
   assert.match(main, /lantern = createGardenLantern\(\{/);
-  assert.match(main, /plaza: LAYOUT\.pathPlaza/);
-  assert.match(main, /setGardenProps\(\[crateSpot\(LAYOUT\.pathPlaza\)\]\)/);
+  assert.match(main, /plaza: LAYOUT\.fountainSquare/);
+  assert.match(main, /setGardenProps\(\[crateSpot\(LAYOUT\.fountainSquare\)\]\)/);
   assert.match(main, /const wish = !riding && lantern\?\.prompt\(\);/);
   assert.match(main, /promptTarget\.type === 'lantern'/);
   assert.match(main, /if \(lantern\) lantern\.update\(dt, t\);/);

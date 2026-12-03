@@ -317,9 +317,10 @@ export function createWishSheet(data, say = (el, text) => { el.textContent = tex
   const title = document.createElement('h2');
   title.id = 'lantern-title';
   say(title, data.title);
+  // a line under the title, if the edition has one
   const note = document.createElement('p');
   note.className = 'lantern-note';
-  say(note, data.note);
+  if (data.note) say(note, data.note);
   const box = document.createElement('textarea');
   box.className = 'lantern-wish';
   box.maxLength = MAX_WISH;
@@ -339,7 +340,7 @@ export function createWishSheet(data, say = (el, text) => { el.textContent = tex
   later.type = 'button';
   later.textContent = data.cancel ?? 'بعداً';
   actions.append(go, later);
-  dialog.append(close, title, note, box, actions);
+  dialog.append(close, title, ...(data.note ? [note] : []), box, actions);
   document.body.append(dialog);
   let onRelease = null;
   const shut = () => { if (dialog.open) dialog.close(); };
