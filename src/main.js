@@ -544,6 +544,8 @@ if (renderer) {
         cullFor: (cam) => zoneCull?.update(cam),
         // walking into a frame on foot: only when nothing else has her (a dialog, the letter, a film, a dance)
         canEnter: () => mayWalkIntoFrame(),
+        // the places get ready ahead (src/warmup.js) once the visit has begun and the camera has come down to her
+        canPrepare: () => started && !transition,
       },
     });
   }

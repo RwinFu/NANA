@@ -1350,6 +1350,8 @@ export function createBirds({ scene, renderer, audio, data, say, hearts, onStart
      * and sparks move to that world's scene, and everything they know about where she is moves by the same jump,
      * so they arrive beside her (a jump of a few hundred metres is not a run that shakes them off her shoulder).
      */
+    /** What of them is drawn (the two birds and their sparks), for getting their shaders ready in a new place. */
+    parts: () => [...birds.map((b) => b.bird.group), sparks.points],
     moveTo(target, dx, dz) {
       birds.forEach((b) => {
         target.add(b.bird.group);
