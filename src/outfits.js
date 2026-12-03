@@ -7,8 +7,8 @@
 //
 //   her: { top, sleeves?, hem?, coat?: { color, length }, trousers, shoes, collar?: { color, fur? }, zip?,
 //          trim?, scarf?: { a, b } }
-//   him: { top, gradient?: [topColour, bottomColour], sleeves?, short?, quilt?, collar?, hood?, zip?, cuffs?,
-//          open?, trousers, shoes, print? }
+//   him: { top, gradient?: [topColour, bottomColour], sleeves?, short?, quilt?, leather?, collar?, hood?, zip?,
+//          cuffs?, open?, trousers, shoes, print? }
 //
 // Colours are CSS strings. Everything here is pure building: the geometry and materials for one outfit, made once
 // and kept. The couple (src/characters.js, setOutfit) hides the gown's and the coat's own parts, swaps the
@@ -204,7 +204,7 @@ export function buildHisOutfit(spec) {
   group.name = 'his-outfit';
   const gradient = spec.gradient ? gradientTexture(spec.gradient[0], spec.gradient[1]) : null;
   const topColor = gradient ? '#ffffff' : spec.top;
-  const top = spec.quilt ? puffer(topColor) : cloth(topColor, gradient ? { map: gradient } : {});
+  const top = spec.quilt ? puffer(topColor) : spec.leather ? leather(topColor) : cloth(topColor, gradient ? { map: gradient } : {});
   const mats = {
     top,
     sleeves: spec.sleeves ? (spec.quilt ? puffer(spec.sleeves) : cloth(spec.sleeves)) : top,

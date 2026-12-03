@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  TRIP, TRIP_ORIGIN, STAGING, smooth, easeInOut, approachDistance, coverRect, lerpRect, rectTransform, besideHer,
+  TRIP, PORTAL, TRIP_ORIGIN, STAGING, smooth, easeInOut, approachDistance, coverRect, lerpRect, rectTransform, besideHer,
   viewYaw, shotPullBack, faceToward, phaseAt,
 } from '../src/memory-trips.js';
 import { WORLD_BUILDERS } from '../src/memory-worlds.js';
@@ -13,9 +13,11 @@ const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 const trips = edition.trips;
 const close = (a, b, eps = 1e-6) => Math.abs(a - b) < eps;
 
-test('four of the hall photos are doors, each into a place that exists, with two lines from Danial', () => {
+test('seven of the hall photos are doors, each into a place that exists, with two lines from Danial', () => {
   const ids = Object.keys(trips.places);
-  assert.deepEqual(ids.sort(), ['fog', 'moon-street', 'mountain-hug', 'spring-kiss']);
+  assert.deepEqual(ids.sort(), ['autumn-park', 'fog', 'long-road', 'moon-street', 'mountain-hug', 'mountain-wind', 'spring-kiss']);
+  // the second, the fourth and the sixth photo in the hall too
+  assert.deepEqual([1, 3, 5].map((i) => memories[i].id).filter((id) => trips.places[id]), ['autumn-park', 'mountain-wind', 'long-road']);
   const hall = new Set(memories.map((m) => m.id));
   ids.forEach((id) => {
     const p = trips.places[id];
@@ -26,7 +28,7 @@ test('four of the hall photos are doors, each into a place that exists, with two
     p.lines.forEach((l) => assert.ok(l.length > 6));
     assert.ok(p.title);
   });
-  ['hint', 'enter', 'viewer', 'back', 'sit', 'stand', 'count', 'allDone'].forEach((k) => assert.ok(trips[k], k));
+  ['hint', 'walk', 'enter', 'viewer', 'back', 'sit', 'stand', 'count', 'allDone'].forEach((k) => assert.ok(trips[k], k));
   assert.match(trips.count, /\{n\}.*\{total\}/);
 });
 
@@ -89,7 +91,11 @@ test('the way in and out is a fixed schedule, and the stay is open-ended', () =>
   assert.equal(phaseAt(order, 99).name, 'stay');
   const inLen = TRIP.approach + TRIP.grow + TRIP.white + TRIP.reveal + TRIP.still + TRIP.pull;
   assert.ok(inLen > 6 && inLen < 10, `the way in takes ${inLen}s`);
-  assert.ok(TRIP.fade + TRIP.shrink + TRIP.settle < 4.5);
+  const portalIn = PORTAL.approach + PORTAL.awaken + PORTAL.dive + PORTAL.still + PORTAL.pull;
+  assert.ok(portalIn > 6 && portalIn < 10, `the way in through the portal takes ${portalIn}s`);
+  assert.ok(PORTAL.appear < PORTAL.dive + PORTAL.still, 'they are back before the shot lets go');
+  const out = PORTAL.gather + PORTAL.through + PORTAL.emerge + PORTAL.settle;
+  assert.ok(out > 4 && out < 6.5, `the way home takes ${out}s`);
   assert.ok(TRIP.line2 > TRIP.lineFor, 'the second line waits for the first to go');
   [smooth, easeInOut].forEach((f) => { assert.equal(f(0), 0); assert.equal(f(1), 1); assert.ok(close(f(0.5), 0.5)); });
 });

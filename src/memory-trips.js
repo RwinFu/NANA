@@ -2,12 +2,16 @@
 // steps in, and the photo becomes the place it was taken -- the two of them in it, in the pose of the picture --
 // and she can walk about there before going back through a golden frame.
 //
-// The way in:   the camera walks up to the frame; the photo comes out of it and fills the screen; behind it the
-//               place is built and they are put in it, framed the way the photo is; the photo dissolves into it,
-//               the shot is held for a breath with its title and Danial's first line, and the camera comes round
-//               behind her.
-// The way out:  the place turns back into the photo, full screen; the photo goes back into its frame in the hall,
-//               and the camera steps back to her.
+// The way in (a portal, src/portal.js): the camera walks up to the frame and gold rings run over the photo; from
+//               the middle out it opens into the place itself, live, seen from the photo's own shot; the two of them
+//               turn into gold dust that streams into it, and the camera goes in after them until the frame is the
+//               screen -- and then the place is simply drawn from that shot, so nothing jumps. They come out of the
+//               dust in the pose of the picture, the shot is held for a breath with its title and Danial's first
+//               line, and the camera comes round behind her.
+//               (From the viewer, when the camera cannot fly to the frame in a straight line, the photo comes out
+//               of the viewer instead, fills the screen and dissolves into the place.)
+// The way out:  the same, back through the golden frame in the place, with the hall live in it: they go in as dust,
+//               the camera follows, and they come out of the hall's frame.
 //
 // A place is its own THREE.Scene (its own sky, light and fog), so nothing of it touches the castle's. The couple,
 // and Joli and Boomer if they are with her, are moved into it and back. Its ground lies at TRIP_ORIGIN, far from
@@ -15,6 +19,7 @@
 // collisions are swapped for the place's own while she is there (setSolidOverride in src/controls.js).
 import * as THREE from 'three';
 import { WORLD_BUILDERS, buildGate } from './memory-worlds.js';
+import { createPortalView, createPortalSurface, createStream, dissolveScale, divePoint, span } from './portal.js';
 
 export const TRIP_ORIGIN = Object.freeze({ x: 600, z: -20 });
 
@@ -28,10 +33,26 @@ export const TRIP = Object.freeze({
   pull: 2.3, // the camera comes round behind her
   line2: 7.5, // into the stay, Danial's second line
   lineFor: 5.6, // how long a line stays up
-  fade: 1.15, // the place turns back into the photo
-  shrink: 1.0, // ... which goes back into its frame
+});
+
+// Seconds: the way in through the portal (src/portal.js), and the way home, always through it
+export const PORTAL = Object.freeze({
+  approach: 1.15, // the camera walks up to the frame; gold rings start to run over the photo
+  awaken: 1.7, // the photo opens into the place, live, from the middle out; they turn into gold dust and go in
+  dive: 1.25, // the camera goes in after them until the frame -- the place, from the photo's shot -- is the screen
+  still: 2.0, // the photo's own shot, held, with them in it, coming out of the dust
+  pull: 2.3, // the camera comes round behind her
+  appear: 1.7, // the dust that brings them, and them growing back out of it
+  gather: 1.5, // home: the camera comes round to the golden frame, the hall opens in it, they go in as dust
+  through: 1.1, // the camera goes in after them
+  emerge: 1.4, // out of the hall's frame, looking out over them coming out of the dust
   settle: 1.35, // and the camera steps back to her
 });
+
+// The hall, a box: x within halfWidth, z from 0 (the front door) to -length (see LAYOUT in src/world.js)
+const HALL = Object.freeze({ halfWidth: 3.85, length: 40 });
+// how far out from the frame they come back out into the hall
+const HALL_SPOT = 2.3;
 
 // How each place is staged: where they are and how (`sit` on the place's seat, `hold` arm in arm, `close` side by
 // side), the photo's shot (camera and the point it looks at), the follow camera's view once it has come round,
@@ -62,6 +83,30 @@ export const STAGING = Object.freeze({
     view: { yaw: 0.4, pitch: 0.22, distance: 5.2 },
     gate: { x: -5.2, z: 5.6 },
     ambience: 'birds',
+  },
+  autumn: {
+    pose: 'close',
+    spot: { x: 0.43, z: 0, heading: 0 },
+    shot: { pos: [-0.03, 1.5, 3.7], look: [-0.03, 1.3, 0] },
+    view: { yaw: 0.35, pitch: 0.2, distance: 5.4 },
+    gate: { x: -4.6, z: 4.2 },
+    ambience: 'birds',
+  },
+  ridge: {
+    pose: 'close',
+    spot: { x: 0.43, z: 0, heading: 0 },
+    shot: { pos: [0.1, 1.55, 3.5], look: [-0.03, 1.3, 0] },
+    view: { yaw: -0.4, pitch: 0.22, distance: 5.4 },
+    gate: { x: -3.4, z: 2.6 },
+    ambience: 'wind',
+  },
+  plain: {
+    pose: 'close',
+    spot: { x: 0.43, z: 0, heading: 0 },
+    shot: { pos: [0.05, 1.2, 4.6], look: [-0.03, 1.5, 0] },
+    view: { yaw: 0.3, pitch: 0.18, distance: 5.6 },
+    gate: { x: -3.4, z: 5.2 },
+    ambience: 'wind',
   },
   street: {
     pose: 'close',
@@ -186,7 +231,8 @@ function buildOverlay(data, say) {
 
 /**
  * `frames`: the world's frames. `data`: edition.trips. `hooks`: { onFilm(on), toast(text, ms), say(el, text),
- * birds() (src/birds.js or null), setSolidOverride(fn), releaseLook() }.
+ * birds() (src/birds.js or null), setSolidOverride(fn), releaseLook(), cullFor(camera) (the doorway culling, src/zone-cull.js), canEnter() (nothing else is going on: she may walk
+ * into a frame) }.
  */
 export function createTrips({ scene, renderer, camera, controls, hero, audio, data, frames, hooks }) {
   const places = data.places ?? {};
@@ -196,6 +242,10 @@ export function createTrips({ scene, renderer, camera, controls, hero, audio, da
   const visited = new Set();
   let trip = null;
   let hinted = false;
+  let walkHinted = false;
+  // walking into a hall frame: which one she is pushing into, and for how long
+  let pushing = null;
+  let pushFor = 0;
   let lineTimer = 0;
   const tmp = new THREE.Vector3();
   const tmp2 = new THREE.Vector3();
@@ -255,7 +305,8 @@ export function createTrips({ scene, renderer, camera, controls, hero, audio, da
   function updateDust(dt, t, herPos) {
     dust.forEach((d) => {
       const near = herPos ? Math.hypot(herPos.x - d.f.center.x, herPos.z - d.f.center.z) : 99;
-      d.points.visible = near < 22;
+      // (and not while the camera goes through its frame: see updateInPortal)
+      d.points.visible = near < 22 && !d.quiet;
       if (!d.points.visible) return;
       const { normal, w, h, centre } = photoFrame(d.f);
       d.seeds.forEach((s, i) => {
@@ -314,7 +365,10 @@ export function createTrips({ scene, renderer, camera, controls, hero, audio, da
     const solid = (x, y, z, m) => {
       const lx = x - TRIP_ORIGIN.x;
       const lz = z - TRIP_ORIGIN.z;
-      if (y < built.height(lx, lz) + 0.25) return true; // the hills round the edge stop the camera too
+      // the hills round the edge stop the camera; her feet (the walk asks at y 0) only where the ground rises off
+      // the flat she walks on -- asked as the camera is, the flat itself was a wall and she could not take a step
+      const ground = built.height(lx, lz);
+      if (y > 0.5 ? y < ground + 0.25 : ground > 0.3) return true;
       for (let i = 0; i < solids.length; i += 1) {
         const o = solids[i];
         if (!o.tall && y > 1.4) continue;
@@ -328,7 +382,12 @@ export function createTrips({ scene, renderer, camera, controls, hero, audio, da
         const dz = lz - gz;
         const ax = dx * Math.cos(gYaw) - dz * Math.sin(gYaw);
         const az = dx * Math.sin(gYaw) + dz * Math.cos(gYaw);
-        if (Math.abs(ax) < gate.halfWidth + m && Math.abs(az) < 0.12 + m) return true;
+        if (Math.abs(ax) < gate.halfWidth + m && Math.abs(az) < 0.12 + m) {
+          // the picture itself is the way home: from the front she may step up into it (walkOut takes her through);
+          // the posts, and the frame's back, stay solid
+          const opening = Math.abs(ax) < gate.picture.w / 2 - 0.08 && az > -0.02;
+          if (!opening || y > 0.9) return true;
+        }
       }
       // the edge of the walk: only for her feet (the camera may look in from beyond it)
       if (y < 0.9 && !built.walk(lx, lz, m)) return true;
@@ -394,65 +453,173 @@ export function createTrips({ scene, renderer, camera, controls, hero, audio, da
   }
 
   // ---- in and out ----
+  // Two ways in. Through the portal (PORTAL, src/portal.js), whenever the camera can walk up to the frame: from the
+  // hall itself, which is every time the prompt is used and most times the viewer is. Otherwise -- the viewer
+  // opened from somewhere the camera cannot fly to the frame from in a straight line -- the photo comes out of the
+  // viewer, fills the screen and dissolves into the place (TRIP). The way home is always through the portal.
   const ORDER_IN = [['approach', TRIP.approach], ['grow', TRIP.grow], ['white', TRIP.white], ['reveal', TRIP.reveal], ['still', TRIP.still], ['pull', TRIP.pull], ['stay', Infinity]];
-  const ORDER_OUT = [['fade', TRIP.fade], ['shrink', TRIP.shrink], ['settle', TRIP.settle], ['done', Infinity]];
+  const ORDER_PORTAL_IN = [['approach', PORTAL.approach], ['awaken', PORTAL.awaken], ['dive', PORTAL.dive], ['still', PORTAL.still], ['pull', PORTAL.pull], ['stay', Infinity]];
+  const ORDER_OUT = [['gather', PORTAL.gather], ['through', PORTAL.through], ['emerge', PORTAL.emerge], ['settle', PORTAL.settle], ['done', Infinity]];
+  const orderIn = () => (trip.portal ? ORDER_PORTAL_IN : ORDER_IN);
+  const stayAt = (order) => order.reduce((sum, [, len]) => (len === Infinity ? sum : sum + len), 0);
+
+  // the portal's pieces: one window (a render target the size of the screen), a surface for the hall's frame and
+  // one for the golden frame in the place, and two streams of dust (one leaving them, one bringing them)
+  const view = createPortalView(renderer);
+  const hallSurface = createPortalSurface();
+  scene.add(hallSurface.mesh);
+  const gateSurface = createPortalSurface();
+  const dustOff = createStream({ seed: 11 });
+  const dustOn = createStream({ seed: 29 });
+  const res = new THREE.Vector2();
+  let hallWarmed = false;
+
+  /** Is the camera, and the frame, in the hall (a box: a straight flight between two points in it stays in it)? */
+  function inHall(v) {
+    return Math.abs(v.x) < HALL.halfWidth + 0.1 && v.z < -0.3 && v.z > -HALL.length + 0.3 && v.y < 9.5;
+  }
+  function canPortal(f) {
+    return !!f.center && Math.abs(f.center.x) < HALL.halfWidth + 0.4 && f.center.z < 0 && f.center.z > -HALL.length && inHall(camera.position);
+  }
+
+  /** The photo's shot in the place: where the camera stands and what it looks at (stepped back on a narrow screen). */
+  function shotFor(place, pos, lookAt) {
+    const [sx, sy, sz] = place.staging.shot.pos;
+    const [lx, ly, lz] = place.staging.shot.look;
+    pos.set(TRIP_ORIGIN.x + sx, sy, TRIP_ORIGIN.z + sz);
+    lookAt.set(TRIP_ORIGIN.x + lx, ly, TRIP_ORIGIN.z + lz);
+    // the shots are framed for a wide screen: on a phone held upright the two of them would not fit across it, so
+    // the camera steps back along its own line until they do
+    const back = shotPullBack(camera.aspect);
+    if (back > 1) pos.sub(lookAt).multiplyScalar(back).add(lookAt);
+  }
+
+  /** Where each of them stands (their feet), in the world. */
+  function feet() {
+    hero.root.updateMatrixWorld(true);
+    const her = hero.root.position.clone();
+    her.y = 0;
+    const him = her.clone();
+    const boy = hero.root.getObjectByName('boy');
+    if (boy) { boy.getWorldPosition(him); him.y = her.y; }
+    return [her, him];
+  }
+  /** Their size while they turn to dust or come back from it: shrunk into their own middle, not into the floor. */
+  function coupleScale(s) {
+    const k = Math.max(0.001, Math.min(1, s));
+    hero.root.scale.setScalar(k);
+    if (k < 1) hero.root.position.y += 0.8 * (1 - k);
+  }
+
+  /**
+   * The place's shaders, built while the camera walks up to the frame: for the screen and for the window (three.js
+   * builds a shader per target: a render target is drawn in linear light, the screen tone mapped), and the outfit
+   * they wear there, put on and taken off again in the same moment so it is compiled too. compileAsync hands the
+   * work to the driver's own threads where it can, so none of it is a stall on the frame it is first drawn.
+   */
+  function warmPlace(place, image) {
+    const w = worldFor(place, image);
+    if (w.warmed) return;
+    w.warmed = true;
+    if (!renderer.compileAsync) return;
+    const rt = view.target();
+    const was = renderer.getRenderTarget();
+    const outfit = place.def.outfit ?? null;
+    try {
+      // her gown and his coat through the window home (the hall's lights)
+      renderer.setRenderTarget(rt);
+      renderer.compileAsync(hero.root, camera, scene).catch(() => {});
+      if (outfit) hero.setOutfit?.(outfit);
+      [null, rt].forEach((target) => {
+        renderer.setRenderTarget(target);
+        renderer.compileAsync(w.scene, camera).catch(() => {});
+        renderer.compileAsync(hero.root, camera, w.scene).catch(() => {});
+      });
+    } catch { /* compiled on first draw instead */ }
+    if (outfit) hero.setOutfit?.(null);
+    renderer.setRenderTarget(was);
+  }
+  /** The hall's own shaders for the window home: once, a while into the first stay, when nothing else is going on. */
+  function warmHall() {
+    if (hallWarmed || !renderer.compileAsync) return;
+    hallWarmed = true;
+    const rt = view.target();
+    const was = renderer.getRenderTarget();
+    try {
+      renderer.setRenderTarget(rt);
+      renderer.compileAsync(scene, camera).catch(() => {});
+    } catch { /* compiled on first draw instead */ }
+    renderer.setRenderTarget(was);
+  }
 
   /** Into the photo on frame `f`. `fromRect`: the photo's rectangle on screen, when it comes from the viewer. */
-  function enter(f, fromRect = null) {
+  function enter(f, fromRect = null, { walked = false } = {}) {
     if (trip || !f) return false;
     const place = placeFor(f.memory.id);
     if (!place) return false;
     const pf = photoFrame(f);
     const aspect = aspects.get(f.memory.id) ?? pf.w / pf.h;
     const D = approachDistance(pf.w, pf.h, camera.fov, camera.aspect, 0.72);
-    const camB = pf.centre.clone().addScaledVector(pf.normal, Math.min(D, 2 * 3.85 - 0.5));
+    const portal = canPortal(f);
+    // through the portal the camera stays back far enough to have them in the picture as well, in front of the
+    // frame, while they turn to dust (they stand 1.9 m out from it), a little under the picture's middle
+    const back = portal ? Math.max(D, 4.6) : D;
+    const camB = pf.centre.clone().addScaledVector(pf.normal, Math.min(back, 2 * HALL.halfWidth - 0.5));
+    if (portal) camB.y = Math.min(pf.centre.y, 2.05);
     trip = {
       f, place, pf, aspect, t: 0, dir: 'in',
-      origin: fromRect ? 'dialog' : 'frame',
+      portal,
+      walked, // she walked into it (and later, out through the golden frame) on her own feet
+      origin: fromRect && !portal ? 'dialog' : 'frame',
       fromRect,
       camA: camera.position.clone(),
       lookA: controls.focus.clone(),
       camB,
       lookB: pf.centre.clone(),
-      back: { x: hero.root.position.x, z: hero.root.position.z, heading: controls.heading, view: controls.view },
       swapped: false,
+      view: 'hall', // which scene is on the screen
       lines: 0,
       seated: false,
       held: false,
       shotPos: new THREE.Vector3(),
       shotLook: new THREE.Vector3(),
       frameRect: null,
+      appear: null, // the dust bringing them, after they have been moved
+      wash: f.wash?.material ? f.wash.material.opacity : null,
     };
-    if (fromRect) trip.t = TRIP.approach; // the viewer's photo is already up close: no walk to the frame
+    shotFor(place, trip.shotPos, trip.shotLook);
+    if (fromRect && !portal) trip.t = TRIP.approach; // the viewer's photo is already up close: no walk to the frame
     // the place is built and its shaders compiled while the camera walks up to the frame and the photo grows, not
-    // in the one frame the veil turns white: building it and compiling its shaders there was a visible stall.
-    // (the next task, so the click itself stays quick; compileAsync hands the shaders to the driver's own threads
-    // where it can, and swapIn's compile then only has the couple's outfit left to do)
+    // in the one frame it is first drawn (the next task, so the click itself stays quick)
     const warmFor = trip;
     setTimeout(() => {
       if (trip !== warmFor || trip.swapped) return;
-      const w = worldFor(place, f.memory.image);
-      if (w.compiled || w.warming) return;
-      w.warming = renderer.compileAsync?.(w.scene, camera)?.catch?.(() => {});
+      warmPlace(place, f.memory.image);
     }, 0);
     hooks.onFilm(true);
     hooks.releaseLook();
     // stop a dance; the place has its own pose for them
     for (let i = 0; i < 6 && hero.danceName?.(); i += 1) hero.nextDance();
     if (trip.origin === 'frame') controls.faceToward(pf.centre.x, pf.centre.z);
-    layPhoto(aspect);
-    ui.photo.src = f.memory.image;
-    ui.photo.style.opacity = '0';
     ui.root.hidden = false;
     ui.root.className = 'trip is-in';
     ui.kicker.textContent = [data.kicker, f.memory.chapter].filter(Boolean).join(' · ');
     hooks.say(ui.name, place.def.title ?? f.memory.title);
+    ui.photo.style.opacity = '0';
+    if (portal) {
+      hallSurface.place(pf.centre, pf.normal, pf.w, pf.h);
+      hallSurface.set({ wake: 0, reveal: 0, live: null });
+      hallSurface.mesh.visible = true;
+    } else {
+      layPhoto(aspect);
+      ui.photo.src = f.memory.image;
+      if (fromRect) {
+        trip.frameRect = fromRect;
+        photoAt(fromRect, 1);
+      }
+    }
     audio?.portal?.(false);
     audio?.duck?.(true);
-    if (fromRect) {
-      trip.frameRect = fromRect;
-      photoAt(fromRect, 1);
-    }
     return true;
   }
 
@@ -460,7 +627,7 @@ export function createTrips({ scene, renderer, camera, controls, hero, audio, da
     const { place } = trip;
     const w = worldFor(place, trip.f.memory.image);
     trip.world = w;
-    const { spot, view, pose } = place.staging;
+    const { spot, view: follow, pose } = place.staging;
     const nx = TRIP_ORIGIN.x + spot.x;
     const nz = TRIP_ORIGIN.z + spot.z;
     const dx = nx - hero.root.position.x;
@@ -468,7 +635,7 @@ export function createTrips({ scene, renderer, camera, controls, hero, audio, da
     hooks.setSolidOverride(w.solid);
     w.scene.add(hero.root);
     hooks.birds()?.moveTo?.(w.scene, dx, dz);
-    controls.teleport(nx, nz, spot.heading, { ...view, yaw: viewYaw(spot.heading, view.yaw) });
+    controls.teleport(nx, nz, spot.heading, { ...follow, yaw: viewYaw(spot.heading, follow.yaw) });
     if (pose === 'sit') {
       const stand = place.staging.stand;
       controls.setBenchSeated(true, { x: nx, z: nz, heading: spot.heading, stand: stand && { x: TRIP_ORIGIN.x + stand.x, z: TRIP_ORIGIN.z + stand.z } });
@@ -482,21 +649,22 @@ export function createTrips({ scene, renderer, camera, controls, hero, audio, da
     hero.settle?.();
     hero.root.updateMatrixWorld(true);
     w.built.group.updateMatrixWorld(true);
-    const [sx, sy, sz] = place.staging.shot.pos;
-    const [lx, ly, lz] = place.staging.shot.look;
-    trip.shotPos.set(TRIP_ORIGIN.x + sx, sy, TRIP_ORIGIN.z + sz);
-    trip.shotLook.set(TRIP_ORIGIN.x + lx, ly, TRIP_ORIGIN.z + lz);
-    // the shots are framed for a wide screen: on a phone held upright the two of them would not fit across it, so
-    // the camera steps back along its own line until they do
-    const back = shotPullBack(camera.aspect);
-    if (back > 1) trip.shotPos.sub(trip.shotLook).multiplyScalar(back).add(trip.shotLook);
-    camera.position.copy(trip.shotPos);
-    camera.lookAt(trip.shotLook);
+    shotFor(place, trip.shotPos, trip.shotLook);
     if (!w.compiled) {
       try { renderer.compile(w.scene, camera); } catch { /* compiled on first draw instead */ }
       w.compiled = true;
     }
     trip.swapped = true;
+    if (trip.portal) {
+      // they come out of the dust where the photo has them, in front of the window they came in by
+      tmp.copy(trip.shotLook).sub(trip.shotPos).normalize();
+      tmp2.copy(trip.shotPos).addScaledVector(tmp, 0.9);
+      appear(dustOn, w.scene, tmp2);
+    } else {
+      trip.view = 'place';
+      camera.position.copy(trip.shotPos);
+      camera.lookAt(trip.shotLook);
+    }
     visited.add(trip.f.memory.id);
     audio?.ambience?.(place.staging.ambience);
   }
@@ -512,49 +680,139 @@ export function createTrips({ scene, renderer, camera, controls, hero, audio, da
     hero.setOutfit?.(null);
     hooks.setSolidOverride(null);
     scene.add(hero.root);
-    let x = trip.back.x;
-    let z = trip.back.z;
-    let heading = trip.back.heading;
-    let view = trip.back.view;
-    if (trip.origin === 'frame') {
-      // in front of the frame, a step back from it, facing on down the hall, the camera behind her
-      x = trip.pf.centre.x + trip.pf.normal.x * 1.9;
-      z = trip.pf.centre.z;
-      heading = Math.PI;
-      view = { yaw: 0, pitch: 0.36, distance: view?.distance };
-    }
+    // in front of the frame, a step back from it, facing on down the hall, the camera behind her
+    const x = trip.pf.centre.x + trip.pf.normal.x * HALL_SPOT;
+    const z = trip.pf.centre.z;
     const dx = x - hero.root.position.x;
     const dz = z - hero.root.position.z;
     hooks.birds()?.moveTo?.(scene, dx, dz);
-    controls.teleport(x, z, heading, view);
+    controls.teleport(x, z, Math.PI, { yaw: 0, pitch: 0.36, distance: controls.view?.distance });
     hero.settle?.();
     trip.swapped = false;
     audio?.ambience?.(null);
-    if (trip.origin === 'frame') {
-      camera.position.copy(trip.camB);
-      camera.lookAt(trip.lookB);
+    // and they come out of the frame they went in by, once the camera is through into the hall
+    appear(dustOn, scene, trip.pf.centre, Math.max(0, PORTAL.gather - trip.t) + PORTAL.through);
+  }
+
+  /** The dust that brings them: from `from` onto where they now stand, and them growing back out of it. */
+  function appear(stream, into, from, delay = 0) {
+    coupleScale(0.001);
+    stream.set(feet(), from, 'out', trip.seated ? 1.25 : 1.65);
+    into.add(stream.points);
+    stream.points.visible = true;
+    stream.update(0, 0);
+    trip.appear = { stream, t0: trip.t + delay, dir: trip.dir };
+  }
+  function tickAppear(t) {
+    const a = trip.appear;
+    if (!a) return;
+    if (a.dir !== trip.dir) { endAppear(); return; }
+    const k = (trip.t - a.t0) / PORTAL.appear;
+    a.stream.update(k, t);
+    coupleScale(1 - dissolveScale(span(k, 0.3, 0.85)));
+    if (k >= 1) endAppear();
+  }
+  function endAppear() {
+    if (!trip.appear) return;
+    trip.appear.stream.points.visible = false;
+    trip.appear = null;
+    hero.root.scale.setScalar(1);
+  }
+
+  /** The dust that takes them: off their bodies into `into`'s point, them shrinking away. */
+  function vanish(stream, into, point, k, t) {
+    if (!stream.points.visible || stream.points.parent !== into) {
+      stream.set(feet(), point, 'in', trip.seated ? 1.25 : 1.65);
+      into.add(stream.points);
+      stream.points.visible = true;
     }
+    stream.update(span(k, 0.18, 0.98), t);
+  }
+
+  /** The hall frame's glow (and its gold dust) out while the camera goes through it, back after. */
+  function quietFrame(amount) {
+    const m = trip.f.wash?.material;
+    if (m && trip.wash != null) m.opacity = trip.wash * (1 - amount);
+  }
+  function quietGate(on) {
+    trip.world?.gate.glow?.forEach((o) => { o.visible = !on; });
+  }
+
+  /** The place, drawn from the photo's shot, into the window. */
+  function windowOnPlace() {
+    const w = trip.world;
+    renderer.getDrawingBufferSize(res);
+    return view.render(w.scene, camera, trip.shotPos, trip.shotLook, (vcam) => {
+      w.built.sky.position.copy(vcam.position);
+    });
+  }
+  /** The hall, drawn from just in front of the frame looking out, into the window home. */
+  function windowOnHall() {
+    renderer.getDrawingBufferSize(res);
+    return view.render(scene, camera, trip.out.e0, trip.out.e0Look, (vcam) => hooks.cullFor?.(vcam));
   }
 
   function leave() {
     if (!trip || trip.dir !== 'in') return false;
-    const ph = phaseAt(ORDER_IN, trip.t);
+    const ph = phaseAt(orderIn(), trip.t);
     if (ph.name !== 'stay') return false;
+    endAppear();
     trip.dir = 'out';
     trip.t = 0;
     trip.leaveFrom = camera.position.clone();
     trip.leaveLook = controls.focus.clone();
+    // the golden frame home: its picture's middle and the way it faces, and where the camera stands to go in
+    const w = trip.world;
+    const g = w.gate;
+    const yaw = g.group.rotation.y;
+    const gn = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw));
+    const gc = g.group.position.clone();
+    gc.x += TRIP_ORIGIN.x;
+    gc.z += TRIP_ORIGIN.z;
+    gc.y = g.picture.y;
+    const Dg = approachDistance(g.picture.w, g.picture.h, camera.fov, camera.aspect, 0.8);
+    // and in the hall: just in front of the frame, looking out over where they will stand
+    const { centre, normal } = trip.pf;
+    const e0 = divePoint(new THREE.Vector3(), centre, normal);
+    const e0Look = centre.clone().addScaledVector(normal, HALL_SPOT + 1.2);
+    e0Look.y = 1.0;
+    const e1 = centre.clone().addScaledVector(normal, 0.5);
+    e1.y = Math.max(1.9, centre.y - 0.2);
+    const e1Look = centre.clone().addScaledVector(normal, HALL_SPOT);
+    e1Look.y = 1.0;
+    trip.out = {
+      gc, gn,
+      cam: gc.clone().addScaledVector(gn, Dg),
+      dive: divePoint(new THREE.Vector3(), gc, gn),
+      e0, e0Look, e1, e1Look,
+    };
+    gateSurface.place(gc, gn, g.picture.w, g.picture.h, 0.025);
+    gateSurface.set({ wake: 0, reveal: 0, live: null });
+    gateSurface.mesh.visible = true;
+    w.scene.add(gateSurface.mesh);
     hooks.onFilm(true);
     hooks.releaseLook();
     hideLine();
-    layPhoto(trip.aspect);
     ui.root.className = 'trip is-out';
-    photoAt(photoBase, 0);
     audio?.portal?.(true);
     return true;
   }
 
+  function cleanUp() {
+    endAppear();
+    hallSurface.mesh.visible = false;
+    gateSurface.mesh.visible = false;
+    dustOff.points.visible = false;
+    dustOn.points.visible = false;
+    hero.root.scale.setScalar(1);
+    quietFrame(0);
+    quietGate(false);
+    dust.forEach((d) => { d.quiet = false; });
+  }
+
   function finish() {
+    cleanUp();
+    view.dispose();
     ui.root.hidden = true;
     ui.root.className = 'trip';
     ui.photo.style.opacity = '0';
@@ -576,10 +834,13 @@ export function createTrips({ scene, renderer, camera, controls, hero, audio, da
   function skip() {
     if (!trip) return;
     if (trip.dir === 'in') {
-      const ph = phaseAt(ORDER_IN, trip.t);
+      const order = orderIn();
+      const ph = phaseAt(order, trip.t);
       if (ph.name === 'stay') return;
       if (!trip.swapped) swapIn();
-      trip.t = TRIP.approach + TRIP.grow + TRIP.white + TRIP.reveal + TRIP.still + TRIP.pull;
+      cleanUp();
+      trip.view = 'place';
+      trip.t = stayAt(order);
       ui.photo.style.opacity = '0';
       ui.veil.style.opacity = '0';
       showTitle(false);
@@ -601,18 +862,131 @@ export function createTrips({ scene, renderer, camera, controls, hero, audio, da
     if (!trip) return;
     trip.t += dt;
     const w = trip.world;
-    if (w && trip.swapped) {
-      tmp.copy(camera.position);
+    // the place lives while it is on the screen or in the window
+    if (w && (trip.swapped || trip.view === 'place')) {
+      const eye = trip.view === 'place' ? camera.position : trip.shotPos;
+      tmp.copy(eye);
       tmp.x -= TRIP_ORIGIN.x;
       tmp.z -= TRIP_ORIGIN.z;
       w.built.update(dt, t, tmp, null);
-      w.built.sky.position.copy(camera.position);
+      w.built.sky.position.copy(eye);
       const her = hero.root.position;
       const near = Math.hypot(her.x - (TRIP_ORIGIN.x + trip.place.staging.gate.x), her.z - (TRIP_ORIGIN.z + trip.place.staging.gate.z));
       w.gate.update(dt, t, near < 3 ? 1 : 0);
     }
-    if (trip.dir === 'in') updateIn(dt);
-    else updateOut(dt);
+    if (trip.dir === 'in') {
+      if (trip.portal) updateInPortal(dt, t);
+      else updateIn(dt);
+    } else updateOut(dt, t);
+    if (trip) tickAppear(t);
+  }
+
+  function updateInPortal(dt, t) {
+    const ph = phaseAt(ORDER_PORTAL_IN, trip.t);
+    if (ph.name === 'approach') {
+      const e = easeInOut(ph.k);
+      camera.position.lerpVectors(trip.camA, trip.camB, e);
+      camera.lookAt(look.lerpVectors(trip.lookA, trip.lookB, e));
+      // the photo wakes: gold rings run over it
+      hallSurface.set({ wake: 0.6 * smooth(ph.k), reveal: 0, time: t, live: null });
+      return;
+    }
+    if (ph.name === 'awaken' || ph.name === 'dive') {
+      if (!trip.world) {
+        warmPlace(trip.place, trip.f.memory.image);
+        trip.world = worldFor(trip.place, trip.f.memory.image);
+      }
+      dust.forEach((d) => { d.quiet = d.f === trip.f; });
+      let wake;
+      let reveal;
+      if (ph.name === 'awaken') {
+        const k = ph.k;
+        wake = 0.6 + 0.4 * smooth(k / 0.3);
+        // from the middle out, the photo opens into the place
+        reveal = smooth(span(k, 0.1, 0.85));
+        quietFrame(smooth(span(k, 0.25, 0.9)));
+        // and they turn into gold dust that streams into it
+        if (!trip.swapped) {
+          vanish(dustOff, scene, trip.pf.centre, k, t);
+          coupleScale(dissolveScale(span(k, 0.28, 0.78)));
+          if (k > 0.84) {
+            dustOff.points.visible = false;
+            swapIn();
+          }
+        }
+        // (after swapIn: moving her moves the follow camera with her)
+        camera.position.copy(trip.camB);
+        camera.lookAt(trip.lookB);
+      } else {
+        // the camera goes in after them, until the frame -- the place, from the photo's own shot -- is the screen
+        if (!trip.swapped) swapIn();
+        dustOff.points.visible = false;
+        const e = easeInOut(ph.k);
+        camera.position.lerpVectors(trip.camB, divePoint(tmp2, trip.pf.centre, trip.pf.normal), e);
+        camera.lookAt(trip.lookB);
+        wake = 1 - smooth(ph.k / 0.8);
+        reveal = 1;
+        quietFrame(1);
+        if (ph.k > 0.6) showTitle(true);
+      }
+      const live = windowOnPlace();
+      hallSurface.set({ wake, reveal, time: t, live, res });
+      return;
+    }
+    if (trip.view !== 'place') {
+      // through: the place is drawn on its own now, from the very shot the frame was showing
+      if (!trip.swapped) swapIn();
+      trip.view = 'place';
+      hallSurface.mesh.visible = false;
+      quietFrame(0);
+      dust.forEach((d) => { d.quiet = false; });
+    }
+    if (ph.name === 'still') {
+      // a slow push into the shot, with its title and Danial's first line
+      tmp.lerpVectors(trip.shotPos, trip.shotLook, 0.06 * smooth(ph.k));
+      camera.position.copy(tmp);
+      camera.lookAt(trip.shotLook);
+      showTitle(true);
+      if (trip.lines < 1 && ph.k > 0.3) { trip.lines = 1; showLine(trip.place.def.lines?.[0]); }
+      return;
+    }
+    pullAndStay(ph, stayAt(ORDER_PORTAL_IN));
+  }
+
+  /** The camera comes round behind her (pull), and then she walks about (stay): the same for both ways in. */
+  function pullAndStay(ph, stayFrom) {
+    if (ph.name === 'pull') {
+      showTitle(ph.k < 0.35);
+      const e = easeInOut(ph.k);
+      // controls.update has just put the follow camera where it wants to be: ease from the held shot to it
+      tmp.lerpVectors(trip.shotPos, trip.shotLook, 0.06);
+      tmp2.copy(camera.position);
+      camera.position.lerpVectors(tmp, tmp2, e);
+      camera.lookAt(look.lerpVectors(trip.shotLook, controls.focus, e));
+      if (ph.k > 0.8 && ui.root.classList.contains('is-in')) {
+        ui.root.className = 'trip is-stay';
+        hooks.onFilm(false);
+      }
+      return;
+    }
+    // stay
+    if (ui.root.classList.contains('is-in')) {
+      ui.root.className = 'trip is-stay';
+      hooks.onFilm(false);
+    }
+    const since = trip.t - stayFrom;
+    // the first time: she can walk about here, and the golden frame is the way home, on foot
+    if (!walkHinted && since > 0.6 && data.walk) {
+      walkHinted = true;
+      hooks.toast(data.walk, 4600);
+    }
+    if (walkOut()) return;
+    if (trip.lines < 2 && since > TRIP.line2) {
+      trip.lines = 2;
+      showLine(trip.place.def.lines?.[1]);
+    }
+    // the hall's shaders for the window home, while she walks about
+    if (!hallWarmed && since > 1.5) warmHall();
   }
 
   function updateIn() {
@@ -668,73 +1042,136 @@ export function createTrips({ scene, renderer, camera, controls, hero, audio, da
       }
       return;
     }
-    if (ph.name === 'pull') {
-      showTitle(ph.k < 0.35);
-      const e = easeInOut(ph.k);
-      // controls.update has just put the follow camera where it wants to be: ease from the held shot to it
-      tmp.lerpVectors(trip.shotPos, trip.shotLook, 0.06);
-      tmp2.copy(camera.position);
-      camera.position.lerpVectors(tmp, tmp2, e);
-      camera.lookAt(look.lerpVectors(trip.shotLook, controls.focus, e));
-      if (ph.k > 0.8 && ui.root.classList.contains('is-in')) {
-        ui.root.className = 'trip is-stay';
-        hooks.onFilm(false);
-      }
-      return;
-    }
-    // stay
-    if (ui.root.classList.contains('is-in')) {
-      ui.root.className = 'trip is-stay';
-      hooks.onFilm(false);
-    }
-    const since = trip.t - (TRIP.approach + TRIP.grow + TRIP.white + TRIP.reveal + TRIP.still + TRIP.pull);
-    if (trip.lines < 2 && since > TRIP.line2) {
-      trip.lines = 2;
-      showLine(trip.place.def.lines?.[1]);
-    }
+    pullAndStay(ph, stayAt(ORDER_IN));
   }
 
-  function updateOut() {
+  /** Home through the golden frame: they go into it as dust, the camera follows, and they come out of the hall's. */
+  function updateOut(dt, t) {
     const ph = phaseAt(ORDER_OUT, trip.t);
-    const W = window.innerWidth;
-    const H = window.innerHeight;
-    const cover = coverRect(trip.aspect, W, H);
-    if (ph.name === 'fade') {
-      if (trip.leaveFrom) {
-        camera.position.copy(trip.leaveFrom);
-        camera.lookAt(trip.leaveLook);
-      }
-      photoAt(cover, smooth(ph.k), `scale(${1.035 - 0.035 * ph.k})`);
-      ui.veil.style.opacity = String(0.35 * smooth((ph.k - 0.5) / 0.5));
-      return;
-    }
-    if (trip.swapped) swapOut();
-    if (ph.name === 'shrink') {
-      if (trip.origin === 'frame') {
-        camera.position.copy(trip.camB);
-        camera.lookAt(trip.lookB);
-        camera.updateMatrixWorld(true);
-        const into = projectRect(trip.pf);
-        const e = easeInOut(ph.k);
-        photoAt(lerpRect(cover, into, e), ph.k > 0.88 ? 1 - smooth((ph.k - 0.88) / 0.12) : 1);
+    const o = trip.out;
+    if (ph.name === 'gather' || ph.name === 'through') {
+      let wake;
+      let reveal;
+      if (ph.name === 'gather') {
+        const k = ph.k;
+        const e = easeInOut(k);
+        camera.position.lerpVectors(trip.leaveFrom, o.cam, e);
+        camera.lookAt(look.lerpVectors(trip.leaveLook, o.gc, e));
+        wake = smooth(k / 0.4);
+        reveal = smooth(span(k, 0.35, 0.95));
+        if (trip.swapped) {
+          vanish(dustOff, trip.world.scene, o.gc, k, t);
+          coupleScale(dissolveScale(span(k, 0.22, 0.72)));
+          if (k > 0.78) {
+            dustOff.points.visible = false;
+            swapOut();
+          }
+        }
       } else {
-        photoAt(cover, 1 - smooth(ph.k));
+        if (trip.swapped) swapOut();
+        dustOff.points.visible = false;
+        const e = easeInOut(ph.k);
+        camera.position.lerpVectors(o.cam, o.dive, e);
+        camera.lookAt(o.gc);
+        wake = 1 - smooth(ph.k / 0.8);
+        reveal = 1;
+        quietGate(true);
       }
-      ui.veil.style.opacity = String(0.35 * (1 - smooth(ph.k / 0.5)));
+      const live = reveal > 0 ? windowOnHall() : null;
+      gateSurface.set({ wake, reveal, time: t, live, res });
       return;
     }
+    if (trip.view !== 'hall') {
+      // through: the hall, from just in front of its frame, the very picture the golden frame was showing
+      if (trip.swapped) swapOut();
+      trip.view = 'hall';
+      gateSurface.mesh.visible = false;
+      quietGate(false);
+      // the frame they came out of glows on for a moment
+      hallSurface.place(trip.pf.centre, trip.pf.normal, trip.pf.w, trip.pf.h);
+      hallSurface.mesh.visible = true;
+    }
+    if (ph.name === 'emerge') {
+      const e = easeInOut(ph.k);
+      camera.position.lerpVectors(o.e0, o.e1, e);
+      camera.lookAt(look.lerpVectors(o.e0Look, o.e1Look, e));
+      hallSurface.set({ wake: 1 - smooth(ph.k), reveal: 0, time: t, live: null });
+      return;
+    }
+    hallSurface.mesh.visible = false;
     if (ph.name === 'settle') {
-      ui.photo.style.opacity = '0';
-      ui.veil.style.opacity = '0';
-      if (trip.origin === 'frame') {
-        const e = easeInOut(ph.k);
-        tmp2.copy(camera.position);
-        camera.position.lerpVectors(trip.camB, tmp2, e);
-        camera.lookAt(look.lerpVectors(trip.lookB, controls.focus, e));
-        return;
-      }
+      const e = easeInOut(ph.k);
+      // controls.update has just put the follow camera behind her: ease to it
+      tmp2.copy(camera.position);
+      camera.position.lerpVectors(o.e1, tmp2, e);
+      camera.lookAt(look.lerpVectors(o.e1Look, controls.focus, e));
+      return;
     }
     finish();
+  }
+
+  // ---- on foot: into a hall frame, and home through the golden one ----
+
+  /**
+   * Is she walking into the picture of a frame (centre `c`, facing `n`, `w` wide)? `reach`: how far out from it her
+   * middle may still be (she cannot get closer than her own radius to a wall).
+   */
+  function walkingInto(c, nx, nz, w, reach) {
+    if (!controls.moving || controls.airborne) return false;
+    const her = hero.root.position;
+    const dx = her.x - c.x;
+    const dz = her.z - c.z;
+    const out = dx * nx + dz * nz;
+    const along = dx * nz - dz * nx;
+    const h = controls.heading;
+    const facing = -(Math.sin(h) * nx + Math.cos(h) * nz);
+    return Math.abs(along) < w / 2 && out > -0.05 && out < reach && facing > 0.55;
+  }
+
+  /** In the place: she walks up into the golden frame's picture, and that is the way home. */
+  function walkOut() {
+    if (trip.seated || !trip.world) return false;
+    const g = trip.world.gate;
+    const yaw = g.group.rotation.y;
+    tmp.set(TRIP_ORIGIN.x + trip.place.staging.gate.x, 0, TRIP_ORIGIN.z + trip.place.staging.gate.z);
+    if (!walkingInto(tmp, Math.sin(yaw), Math.cos(yaw), g.picture.w - 0.2, 0.42)) return false;
+    trip.walked = true;
+    return leave();
+  }
+
+  /**
+   * In the hall: she walks up to a magic frame, as close as the hall lets her, and keeps walking into it for a
+   * moment -- and in she goes. Until then, the frame nearest her wakes a little (a few gold rings), more the closer she is.
+   */
+  function hallOnFoot(dt, t, herPos) {
+    let near = null;
+    let nearD = 3.6;
+    portals.forEach((f) => {
+      const d = Math.hypot(herPos.x - f.center.x, herPos.z - f.center.z);
+      if (d < nearD) { near = f; nearD = d; }
+    });
+    let into = null;
+    if (near && (!hooks.canEnter || hooks.canEnter())) {
+      const pf = photoFrame(near);
+      // (the hall keeps her middle 1.8 m off its walls, so Danial beside her fits: src/controls.js, BOY_REACH)
+      if (walkingInto(pf.centre, pf.normal.x, pf.normal.z, pf.w + 0.3, 1.95)) into = near;
+    }
+    if (into && into === pushing) pushFor += dt;
+    else pushFor = 0;
+    pushing = into;
+    if (near) {
+      const pf = photoFrame(near);
+      hallSurface.place(pf.centre, pf.normal, pf.w, pf.h);
+      const wake = 0.32 * smooth((3.6 - nearD) / 2.4) + 0.5 * smooth(pushFor / 0.35);
+      hallSurface.set({ wake, reveal: 0, time: t, live: null });
+      hallSurface.mesh.visible = wake > 0.01;
+    } else hallSurface.mesh.visible = false;
+    if (pushing && pushFor > 0.35) {
+      const f = pushing;
+      pushing = null;
+      pushFor = 0;
+      enter(f, null, { walked: true });
+    }
   }
 
   // ---- what the prompt offers in the place ----
@@ -751,7 +1188,7 @@ export function createTrips({ scene, renderer, camera, controls, hero, audio, da
     return Math.hypot(her.x - (TRIP_ORIGIN.x + seat.x), her.z - (TRIP_ORIGIN.z + seat.z)) < 1.9;
   }
   function prompt() {
-    if (!trip || trip.dir !== 'in' || phaseAt(ORDER_IN, trip.t).name !== 'stay') return null;
+    if (!trip || trip.dir !== 'in' || phaseAt(orderIn(), trip.t).name !== 'stay') return null;
     if (trip.seated) return { action: 'stand', label: data.stand };
     if (nearGate()) return { action: 'leave', label: data.back };
     if (nearSeat()) return { action: 'sit', label: data.sit };
@@ -792,10 +1229,10 @@ export function createTrips({ scene, renderer, camera, controls, hero, audio, da
     portalFrame: (index) => portals.find((f) => f.index === index) ?? null,
     get active() { return !!trip; },
     /** Something is playing (the way in or out): the walk, the look and the house's own events wait. */
-    get busy() { return !!trip && !(trip.dir === 'in' && phaseAt(ORDER_IN, trip.t).name === 'stay'); },
+    get busy() { return !!trip && !(trip.dir === 'in' && phaseAt(orderIn(), trip.t).name === 'stay'); },
     get inside() { return !!trip?.swapped; },
     get seated() { return !!trip?.seated; },
-    get scene() { return trip?.swapped ? trip.world.scene : null; },
+    get scene() { return trip?.view === 'place' ? trip.world.scene : null; },
     get visited() { return visited.size; },
     get total() { return portals.length; },
     enter,
@@ -809,11 +1246,12 @@ export function createTrips({ scene, renderer, camera, controls, hero, audio, da
     hall(dt, t, herPos) {
       if (trip?.swapped) { dust.forEach((d) => { d.points.visible = false; }); return; }
       updateDust(dt, t, herPos);
+      if (!trip && herPos) hallOnFoot(dt, t, herPos);
       if (!hinted && herPos && !trip) {
         const close = portals.some((f) => Math.hypot(herPos.x - f.center.x, herPos.z - f.center.z) < 4.2);
         if (close) { hinted = true; hooks.toast(data.hint, 4200); }
       }
     },
-    debug: () => trip && { id: trip.f.memory.id, dir: trip.dir, phase: (trip.dir === 'in' ? phaseAt(ORDER_IN, trip.t) : phaseAt(ORDER_OUT, trip.t)).name, t: +trip.t.toFixed(2), swapped: trip.swapped, seated: trip.seated },
+    debug: () => trip && { id: trip.f.memory.id, dir: trip.dir, phase: (trip.dir === 'in' ? phaseAt(orderIn(), trip.t) : phaseAt(ORDER_OUT, trip.t)).name, t: +trip.t.toFixed(2), swapped: trip.swapped, seated: trip.seated, portal: trip.portal, view: trip.view, scale: +hero.root.scale.x.toFixed(3), cam: camera.position.toArray().map((v) => +v.toFixed(2)), gate: trip.world ? [TRIP_ORIGIN.x + trip.place.staging.gate.x, TRIP_ORIGIN.z + trip.place.staging.gate.z, trip.world.gate.group.rotation.y] : null },
   };
 }

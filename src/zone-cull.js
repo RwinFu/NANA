@@ -141,9 +141,10 @@ export function createZoneCull({ camera, roots, interior, doors }) {
   }
 
   return {
-    update() {
+    /** Before the castle is drawn from `cam` (the game's camera, or another one looking into it: the portal home). */
+    update(cam = camera) {
       if (!enabled) return;
-      camera.getWorldPosition(eye);
+      cam.getWorldPosition(eye);
       const next = zoneOf(eye, interior, door);
       if (next !== zone) rebuild(next);
       if (!zone) return;

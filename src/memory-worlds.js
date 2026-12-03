@@ -1,6 +1,6 @@
-// The four places behind the hall's magic frames (src/memory-trips.js): each one is the photo it hangs in,
+// The seven places behind the hall's magic frames (src/memory-trips.js): each one is the photo it hangs in,
 // built around the two of them -- the snowy ridge they sat on, the road in the fog, the spring park, the street
-// with the moon over it. Everything is made in code from a fixed seed, so a place is the same every visit.
+// with the moon over it, the park in autumn, the windy ridge top, the long straight road. Everything is made in code from a fixed seed, so a place is the same every visit.
 //
 // Coordinates are the place's own: the couple's spot is near (0, 0), the ground they walk on is flat at y = 0
 // (the walk controls know no other ground), and everything else -- cliffs, hills, buildings -- rises or falls
@@ -363,6 +363,10 @@ export function buildGate(photoUrl, glowColor = '#ffd98a') {
     // the frame itself is in the way: she walks round it, not through its gilt
     halfWidth: W / 2 + 0.15,
     hitTargets: [plane],
+    // the picture's middle and size in the frame's own space, and what glows in front of it (the portal home lays
+    // its surface over the picture and puts the glow out while the camera goes through: src/memory-trips.js)
+    picture: { y: y0 + H / 2, w: W, h: H },
+    glow: [halo, sparks],
     update(dt, t, near = 0) {
       inner.uniforms.uTime.value = t;
       inner.uniforms.uNear.value += (near - inner.uniforms.uNear.value) * Math.min(1, dt * 3);
@@ -1202,4 +1206,491 @@ export function buildStreet() {
   };
 }
 
-export const WORLD_BUILDERS = { mountain: buildMountain, fog: buildFog, spring: buildSpring, street: buildStreet };
+// The park in autumn: tall trees gone yellow and orange, the ground under them all fallen leaves, a strip of grass
+// still green, benches and lamps along it, a few people far off -- and leaves coming down round the two of them.
+export function buildAutumn() {
+  const r = rng(61);
+  const group = new THREE.Group();
+  const sunDir = new THREE.Vector3(0.55, 0.26, -0.8).normalize();
+  const sky = skyDome({ top: '#9db4cb', mid: '#cdd6da', horizon: '#efe5d2', sunDir: sunDir.toArray(), sunColor: '#ffe2b0', disc: 0, glow: 0.8 });
+  const height = (x, z) => {
+    const out = Math.max(0, Math.hypot(x, z) - 13);
+    return (fbm(x * 0.05, z * 0.05) - 0.5) * 2.4 * smoothstep(0, 12, out) + out * 0.03;
+  };
+  const tan = new THREE.Color('#c9a26a');
+  const amber = new THREE.Color('#b9793c');
+  const pale = new THREE.Color('#dcc08a');
+  const brown = new THREE.Color('#87664a');
+  const grass = new THREE.Color('#6d8a3c');
+  group.add(terrain({
+    w: 220, d: 220, segW: 110, segD: 110,
+    height,
+    color(x, y, z, c) {
+      const n = fbm(x * 0.18, z * 0.18);
+      const n2 = vnoise(x * 0.7 + 3, z * 0.7);
+      c.copy(tan).lerp(amber, smoothstep(0.5, 0.75, n) * 0.7).lerp(pale, smoothstep(0.6, 0.85, n2) * 0.5).lerp(brown, smoothstep(0.42, 0.25, n) * 0.5);
+      // the strip of lawn behind them on the left, its edge ragged with leaves
+      const lawn = smoothstep(0.2, -0.6, (x + 7) * 0.12 + (z + 6) * 0.1 + (fbm(x * 0.3, z * 0.3) - 0.5) * 0.9);
+      c.lerp(grass, lawn * 0.85);
+    },
+    flat: false,
+  }));
+  // the trees: tall trunks, crowns yellow, orange and a few still green-gold, close round the clearing and
+  // thickening into a wood behind it
+  const groups = [[], [], []];
+  const spots = [];
+  for (let i = 0; i < 46; i += 1) {
+    const a = r() * Math.PI * 2;
+    const rad = 7 + Math.pow(r(), 0.7) * 34;
+    const x = Math.cos(a) * rad;
+    const z = Math.sin(a) * rad - (Math.sin(a) < 0 ? 0 : 3);
+    if (Math.abs(x) < 4 && z > 2 && z < 9) continue; // the view the photo was taken from
+    spots.push([x, z]);
+  }
+  spots.push([-3.8, -4.6], [3.4, -6.2], [-7.4, -2.2], [6.8, -3.4], [1.2, -9.5]);
+  spots.forEach(([x, z], i) => {
+    const t = treeParts(r, x, z, { height: 9 + r() * 5, crown: 2.4 + r() * 1.4, lean: (r() - 0.5) * 0.1 });
+    groups[i % 7 === 3 ? 2 : i % 2].push(t);
+  });
+  group.add(buildTrees(groups[0], { bark: '#4a3b30', leaves: '#e0b13a', leafVar: 0.14, seed: 4 }));
+  group.add(buildTrees(groups[1], { bark: '#4d3d31', leaves: '#d27b2c', leafVar: 0.12, seed: 5 }));
+  group.add(buildTrees(groups[2], { bark: '#463a30', leaves: '#a9a23e', leafVar: 0.1, seed: 6 }));
+  const allTrees = groups.flat();
+  // the leaves on the ground: thousands of little flat ones, every colour of the season
+  const leafGeo = new THREE.PlaneGeometry(0.13, 0.08);
+  leafGeo.rotateX(-Math.PI / 2);
+  const fallen = ['#d9a441', '#c46a2a', '#e3c27a', '#9b5a2c', '#b8862f', '#e0a85a', '#7e5a36'];
+  group.add(scatter(leafGeo, new THREE.MeshLambertMaterial({ color: '#ffffff', side: THREE.DoubleSide }), 2600, (i, d, c) => {
+    const a = r() * Math.PI * 2;
+    const rad = 0.4 + Math.sqrt(r()) * 15;
+    const x = Math.cos(a) * rad;
+    const z = Math.sin(a) * rad;
+    d.position.set(x, height(x, z) + 0.012 + r() * 0.02, z);
+    d.rotation.set((r() - 0.5) * 0.5, r() * 6.3, (r() - 0.5) * 0.5);
+    d.scale.setScalar(0.7 + r() * 0.8);
+    c.set(fallen[Math.floor(r() * fallen.length)]).offsetHSL(0, 0, (r() - 0.5) * 0.08);
+    return true;
+  }));
+  // benches and lamps along the edge of the lawn
+  const wood = new THREE.MeshLambertMaterial({ color: '#7a5636' });
+  const iron = new THREE.MeshLambertMaterial({ color: '#2b2f2c' });
+  const benches = [[-6.2, -2.6, 0.5], [6.4, 1.4, -1.9]];
+  benches.forEach(([x, z, yaw]) => {
+    const b = new THREE.Group();
+    [0.44, 0.52].forEach((y, k) => {
+      const slat = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.05, 0.14), wood);
+      slat.position.set(0, y - k * 0.08, -0.12 + k * 0.2);
+      b.add(slat);
+    });
+    const back = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.32, 0.05), wood);
+    back.position.set(0, 0.78, -0.24);
+    back.rotation.x = -0.15;
+    b.add(back);
+    [-0.75, 0.75].forEach((sx) => {
+      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.8, 0.5), iron);
+      leg.position.set(sx, 0.4, -0.05);
+      b.add(leg);
+    });
+    b.position.set(x, height(x, z), z);
+    b.rotation.y = yaw;
+    group.add(b);
+  });
+  const glass = new THREE.MeshLambertMaterial({ color: '#fff3d6', emissive: '#ffcf8a', emissiveIntensity: 0.6 });
+  const lamps = [[-8.5, 0.5], [8.2, -4.4], [-2.5, -10.5]];
+  lamps.forEach(([x, z]) => {
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.08, 3.2, 8), iron);
+    post.position.set(x, 1.6, z);
+    const globe = new THREE.Mesh(new THREE.SphereGeometry(0.17, 12, 8), glass);
+    globe.position.set(x, 3.32, z);
+    group.add(post, globe);
+  });
+  // a few people far off across the leaves, in their dark coats
+  const coatMat = new THREE.MeshLambertMaterial({ color: '#26262a' });
+  const skinMat = new THREE.MeshLambertMaterial({ color: '#d9b49a' });
+  const hairMat = new THREE.MeshLambertMaterial({ color: '#d8d4cc' });
+  const people = [[7.5, -11, 0], [9.2, -13.5, 1], [-11, -14, 0]];
+  people.forEach(([x, z, grey]) => {
+    const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.24, 1.0, 4, 10), coatMat);
+    body.position.set(x, 0.75, z);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.13, 12, 8), grey ? hairMat : skinMat);
+    head.position.set(x, 1.62, z);
+    group.add(body, head);
+  });
+  // leaves coming down: little flat ones tumbling as they fall, round the camera
+  const FALL = 110;
+  const falling = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.11, 0.07), new THREE.MeshLambertMaterial({ color: '#ffffff', side: THREE.DoubleSide }), FALL);
+  falling.frustumCulled = false;
+  const fl = Array.from({ length: FALL }, (_, i) => {
+    falling.setColorAt(i, new THREE.Color(fallen[i % fallen.length]));
+    return { x: (r() - 0.5) * 24, y: r() * 9, z: (r() - 0.5) * 24, p: r() * 6.3, s: 0.35 + r() * 0.4, spin: 1 + r() * 2.5 };
+  });
+  falling.instanceColor.needsUpdate = true;
+  group.add(falling);
+  const dummy = new THREE.Object3D();
+  const wrap = (v, half) => ((((v + half) % (2 * half)) + 2 * half) % (2 * half)) - half;
+  const motesWarm = motes({ count: 120, size: 0.04, color: '#ffe8bd', box: [20, 6, 20], fall: -0.02, sway: 0.5, opacity: 0.6, seed: 17, additive: true });
+  group.add(motesWarm.points);
+  const lights = [
+    new THREE.HemisphereLight('#fff1dc', '#8a6a42', 1.3),
+    (() => { const l = new THREE.DirectionalLight('#ffd9a4', 2.0); l.position.copy(sunDir).multiplyScalar(40); return l; })(),
+    (() => { const l = new THREE.DirectionalLight('#dfe8ff', 0.45); l.position.set(-10, 8, 20); return l; })(),
+  ];
+  lights.forEach((l) => group.add(l));
+  return {
+    group, sky, height,
+    background: new THREE.Color('#ece2cf'),
+    fog: new THREE.Fog('#ece2cf', 18, 110),
+    walk: (x, z, m) => Math.hypot(x, z) < 11.5 - m,
+    solids: [
+      ...benches.map(([x, z]) => ({ x, z, r: 0.85 })),
+      ...lamps.map(([x, z]) => ({ x, z, r: 0.16, tall: true })),
+      ...allTrees.map((t) => ({ x: t.trunk.x, z: t.trunk.z, r: t.trunk.r + 0.12, tall: true })),
+    ],
+    update(dt, t, cam) {
+      motesWarm.update(dt, t, cam);
+      fl.forEach((l, i) => {
+        l.y -= l.s * dt;
+        if (l.y < 0.02) l.y += 9;
+        const x = cam.x + wrap(l.x + Math.sin(t * 0.8 + l.p) * 0.6 - cam.x, 12);
+        const z = cam.z + wrap(l.z + Math.cos(t * 0.6 + l.p) * 0.6 - cam.z, 12);
+        dummy.position.set(x, l.y, z);
+        dummy.rotation.set(t * l.spin + l.p, t * 0.7 + l.p, Math.sin(t * l.spin) * 0.8);
+        dummy.updateMatrix();
+        falling.setMatrixAt(i, dummy.matrix);
+      });
+      falling.instanceMatrix.needsUpdate = true;
+    },
+  };
+}
+
+// The top of a ridge in the wind: a broad crown of dry earth and stones, old snow lying in streaks down the slopes,
+// and range after range of bare brown mountains going pale into the haze.
+export function buildRidge() {
+  const r = rng(71);
+  const group = new THREE.Group();
+  const sunDir = new THREE.Vector3(-0.35, 0.38, -0.85).normalize();
+  const sky = skyDome({ top: '#8fa8c2', mid: '#c4d0da', horizon: '#ebe8e2', sunDir: sunDir.toArray(), sunColor: '#fff6e4', disc: 0, glow: 0.55 });
+  [[-90, 50, -160, 120], [60, 62, -170, 140], [150, 45, -40, 90], [-150, 55, 60, 110], [40, 60, 160, 120]].forEach(([x, y, z, s], i) => {
+    const c = new THREE.Sprite(new THREE.SpriteMaterial({ map: cloudTexture(80 + i), transparent: true, opacity: 0.55, depthWrite: false, fog: false }));
+    c.position.set(x, y, z);
+    c.scale.set(s, s * 0.25, 1);
+    sky.add(c);
+  });
+  const ridged = (px, pz) => 1 - Math.abs(2 * vnoise(px, pz) - 1);
+  // the crown is a long oval; past it the ground falls away, steeper and steeper, to a valley far below, and out
+  // beyond that the ranges rise again
+  const crown = (x, z) => Math.hypot(x * 0.62, z);
+  const height = (x, z) => {
+    const d = crown(x, z);
+    const out = Math.max(0, d - 6.8);
+    let h = -Math.min(72, out * out * 0.07 + out * 0.45);
+    h += (fbm(x * 0.05, z * 0.05) - 0.5) * Math.min(10, out * 0.6);
+    const far = Math.hypot(x, z);
+    if (far > 70) {
+      let m = 0;
+      let amp = 1;
+      let f = 1;
+      for (let i = 0; i < 4; i += 1) {
+        m += ridged(x * 0.009 * f + i * 3.7, z * 0.009 * f) * amp;
+        amp *= 0.5;
+        f *= 2.05;
+      }
+      h += Math.pow(m / 1.6, 1.6) * 105 * smoothstep(70, 190, far);
+    }
+    h += (vnoise(x * 1.6, z * 1.6) - 0.5) * 0.07 * smoothstep(6.4, 8, d);
+    return h;
+  };
+  const dry = new THREE.Color('#9a8463');
+  const earth = new THREE.Color('#7b664c');
+  const rock = new THREE.Color('#6a5c4e');
+  const snow = new THREE.Color('#eef0f2');
+  const colour = (x, y, z, c) => {
+    const n = fbm(x * 0.08, z * 0.08);
+    c.copy(dry).lerp(earth, smoothstep(0.45, 0.72, n) * 0.7).lerp(rock, smoothstep(0.62, 0.8, vnoise(x * 0.3, z * 0.3)) * 0.4);
+    // old snow lies in streaks down the slopes, more of it on the shaded side
+    const streak = fbm(x * 0.06 + 2, z * 0.2);
+    const lim = (z > 0 ? 0.56 : 0.64) - (y < -20 ? 0.04 : 0);
+    if (y < -1.5 && streak > lim) c.lerp(snow, smoothstep(lim, lim + 0.07, streak) * 0.9);
+    // and on the far tops
+    if (y > 10 + (fbm(x * 0.03, z * 0.03) - 0.5) * 14) c.lerp(snow, 0.8);
+  };
+  const near = terrain({ w: 90, d: 90, segW: 90, segD: 90, height, color: colour });
+  group.add(near);
+  // the far country: the same land, coarser, sunk a little where the near piece lies over it
+  const far = terrain({
+    w: 760, d: 760, segW: 150, segD: 150,
+    height: (x, z) => height(x, z) - (Math.abs(x) < 46 && Math.abs(z) < 46 ? 3 : 0),
+    color: colour,
+  });
+  group.add(far);
+  // stones and dry tufts on the crown, a few patches of snow, and a little cairn
+  const stoneGeo = new THREE.DodecahedronGeometry(1, 0);
+  group.add(scatter(stoneGeo, new THREE.MeshLambertMaterial({ color: '#ffffff', flatShading: true }), 220, (i, d, c) => {
+    const x = (r() - 0.5) * 26;
+    const z = (r() - 0.5) * 16;
+    if (crown(x, z) > 9 || Math.hypot(x, z) < 1.6) return false;
+    const s = 0.04 + Math.pow(r(), 3) * 0.35;
+    d.position.set(x, height(x, z) + s * 0.25, z);
+    d.scale.set(s * (1 + r()), s * 0.6, s * (1 + r()));
+    d.rotation.set(r(), r() * 6, r());
+    c.set(r() < 0.5 ? '#867565' : '#6b5d50').offsetHSL(0, 0, (r() - 0.5) * 0.1);
+    return true;
+  }));
+  const tuftGeo = new THREE.ConeGeometry(0.035, 0.34, 3);
+  tuftGeo.translate(0, 0.17, 0);
+  const tufts = [];
+  group.add(scatter(tuftGeo, new THREE.MeshLambertMaterial({ color: '#ffffff' }), 520, (i, d, c) => {
+    const x = (r() - 0.5) * 28;
+    const z = (r() - 0.5) * 18;
+    if (crown(x, z) > 9.5) return false;
+    d.position.set(x, height(x, z), z);
+    d.rotation.set((r() - 0.5) * 0.5 + 0.25, r() * 6, (r() - 0.5) * 0.5);
+    d.scale.setScalar(0.6 + r() * 0.9);
+    c.set('#b39a62').offsetHSL(0, -0.05, (r() - 0.5) * 0.12);
+    tufts.push(i);
+    return true;
+  }));
+  const patchMat = new THREE.MeshLambertMaterial({ color: '#f1f3f5' });
+  for (let i = 0; i < 7; i += 1) {
+    const geo = new THREE.CircleGeometry(1, 14);
+    const p = geo.attributes.position;
+    for (let k = 1; k < p.count; k += 1) {
+      const j = 0.55 + r() * 0.6;
+      p.setXY(k, p.getX(k) * j, p.getY(k) * j);
+    }
+    geo.rotateX(-Math.PI / 2);
+    const x = (r() - 0.5) * 20;
+    const z = (r() - 0.5) * 12;
+    if (Math.hypot(x, z) < 3) continue;
+    const m = new THREE.Mesh(geo, patchMat);
+    m.position.set(x, height(x, z) + 0.012, z);
+    m.scale.set(0.4 + r() * 1.0, 1, 0.3 + r() * 0.6);
+    m.rotation.y = r() * 6;
+    group.add(m);
+  }
+  const cairnMat = new THREE.MeshLambertMaterial({ color: '#7a6d60', flatShading: true });
+  const cairn = { x: 4.4, z: -2.4 };
+  [[0, 0.16, 0.36], [0.05, 0.42, 0.28], [-0.03, 0.62, 0.2], [0.02, 0.76, 0.13]].forEach(([dx, y, s]) => {
+    const m = new THREE.Mesh(stoneGeo, cairnMat);
+    m.position.set(cairn.x + dx, y, cairn.z);
+    m.scale.set(s * 1.2, s * 0.75, s);
+    m.rotation.y = r() * 6;
+    group.add(m);
+  });
+  // a pole on the cairn with a strip of cloth snapping in the wind
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.025, 1.9, 6), new THREE.MeshLambertMaterial({ color: '#5a4a3a' }));
+  pole.position.set(cairn.x, 0.95 + 0.6, cairn.z);
+  group.add(pole);
+  const flagGeo = new THREE.PlaneGeometry(0.62, 0.28, 10, 1);
+  flagGeo.translate(0.31, 0, 0);
+  const flagBase = flagGeo.attributes.position.array.slice();
+  const flag = new THREE.Mesh(flagGeo, new THREE.MeshLambertMaterial({ color: '#d63a3a', side: THREE.DoubleSide }));
+  flag.position.set(cairn.x, 2.28, cairn.z);
+  flag.rotation.y = 0.6;
+  group.add(flag);
+  // the wind: grit and a few flakes of old snow driven across the top
+  const GRIT = 260;
+  const gritGeo = new THREE.BufferGeometry();
+  const gp = new Float32Array(GRIT * 3);
+  gritGeo.setAttribute('position', new THREE.BufferAttribute(gp, 3));
+  const grit = new THREE.Points(gritGeo, new THREE.PointsMaterial({ size: 0.05, map: softDot(), color: '#f4f1ea', transparent: true, opacity: 0.7, depthWrite: false }));
+  grit.frustumCulled = false;
+  group.add(grit);
+  const gs = Array.from({ length: GRIT }, () => ({ x: (r() - 0.5) * 30, y: r() * 4, z: (r() - 0.5) * 30, s: 3 + r() * 4, p: r() * 6.3 }));
+  const wrap = (v, half) => ((((v + half) % (2 * half)) + 2 * half) % (2 * half)) - half;
+  const lights = [
+    new THREE.HemisphereLight('#edf1f6', '#7a6650', 1.45),
+    (() => { const l = new THREE.DirectionalLight('#fff2dc', 1.7); l.position.copy(sunDir).multiplyScalar(40); return l; })(),
+    (() => { const l = new THREE.DirectionalLight('#d4dcff', 0.4); l.position.set(12, 10, 30); return l; })(),
+  ];
+  lights.forEach((l) => group.add(l));
+  return {
+    group, sky, height,
+    background: new THREE.Color('#e7e5e0'),
+    fog: new THREE.Fog('#e7e5e0', 45, 420),
+    walk: (x, z, m) => crown(x, z) < 6.6 - m,
+    solids: [{ x: cairn.x, z: cairn.z, r: 0.45 }],
+    update(dt, t, cam) {
+      gs.forEach((g, i) => {
+        g.x += g.s * dt;
+        const x = cam.x + wrap(g.x - cam.x, 15);
+        const z = cam.z + wrap(g.z + Math.sin(t * 1.3 + g.p) * 0.4 - cam.z, 15);
+        gp[i * 3] = x;
+        gp[i * 3 + 1] = g.y + Math.sin(t * 2.1 + g.p) * 0.3;
+        gp[i * 3 + 2] = z;
+      });
+      gritGeo.attributes.position.needsUpdate = true;
+      const fp = flagGeo.attributes.position;
+      for (let i = 0; i < fp.count; i += 1) {
+        const x = flagBase[i * 3];
+        fp.setZ(i, Math.sin(x * 9 - t * 11) * 0.06 * (x / 0.62) + Math.sin(x * 4 - t * 6) * 0.03 * (x / 0.62));
+      }
+      fp.needsUpdate = true;
+    },
+  };
+}
+
+// The long road: a narrow strip of old asphalt running dead straight to the edge of the world between a field of
+// straw on one side and fresh ploughed earth on the other, low mountains on the horizon and a huge sky of clouds.
+export function buildPlain() {
+  const r = rng(83);
+  const group = new THREE.Group();
+  const sunDir = new THREE.Vector3(0.55, 0.5, 0.35).normalize();
+  const sky = skyDome({ top: '#2f6fc4', mid: '#7fb0e4', horizon: '#dae6ee', sunDir: sunDir.toArray(), sunColor: '#fff4dc', disc: 1, glow: 0.7 });
+  // big summer clouds: bright tops, a little grey underneath, low over the fields
+  for (let i = 0; i < 22; i += 1) {
+    const a = r() * Math.PI * 2;
+    const rad = 90 + r() * 80;
+    const y = 22 + r() * 40;
+    const s = 50 + r() * 70;
+    const top = new THREE.Sprite(new THREE.SpriteMaterial({ map: cloudTexture(100 + i), transparent: true, opacity: 0.95, depthWrite: false, fog: false }));
+    top.position.set(Math.cos(a) * rad, y, Math.sin(a) * rad);
+    top.scale.set(s, s * 0.38, 1);
+    const base = new THREE.Sprite(new THREE.SpriteMaterial({ map: cloudTexture(140 + i, '170,180,195'), transparent: true, opacity: 0.6, depthWrite: false, fog: false }));
+    base.position.set(Math.cos(a) * rad, y - s * 0.07, Math.sin(a) * rad);
+    base.scale.set(s * 0.9, s * 0.2, 1);
+    sky.add(base, top);
+  }
+  const height = (x, z) => {
+    const far = Math.hypot(x, z);
+    let h = 0;
+    if (far > 200) {
+      let m = 0;
+      let amp = 1;
+      let f = 1;
+      for (let i = 0; i < 3; i += 1) {
+        m += (1 - Math.abs(2 * vnoise(x * 0.012 * f + i * 2.3, z * 0.012 * f) - 1)) * amp;
+        amp *= 0.5;
+        f *= 2.1;
+      }
+      h = Math.pow(m / 1.5, 1.8) * 34 * smoothstep(200, 300, far);
+    }
+    // the fields lie a hand below the road
+    if (Math.abs(x) > 2.4) h -= 0.06 * smoothstep(2.4, 3.2, Math.abs(x));
+    return h;
+  };
+  const straw = new THREE.Color('#bba26c');
+  const strawDark = new THREE.Color('#9a8456');
+  const ploughed = new THREE.Color('#6f5544');
+  const ploughedDark = new THREE.Color('#574234');
+  const verge = new THREE.Color('#a59a7c');
+  const hills = new THREE.Color('#8592a3');
+  group.add(terrain({
+    w: 760, d: 760, segW: 190, segD: 190,
+    height,
+    color(x, y, z, c) {
+      const n = fbm(x * 0.05, z * 0.05);
+      if (x < 0) c.copy(straw).lerp(strawDark, smoothstep(0.4, 0.75, n) * 0.6);
+      else c.copy(ploughed).lerp(ploughedDark, smoothstep(0.4, 0.7, n) * 0.7);
+      if (Math.abs(x) < 3.4) c.lerp(verge, 0.7);
+      if (y > 1) c.lerp(hills, smoothstep(1, 8, y));
+    },
+  }));
+  // the furrows: long dark lines in the ploughed field, a few near ones, running away along the road
+  const furrowMat = new THREE.MeshLambertMaterial({ color: '#4c392d' });
+  for (let i = 0; i < 26; i += 1) {
+    const x = 4 + i * 1.1 + r() * 0.3;
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(0.28, 560), furrowMat);
+    m.rotation.x = -Math.PI / 2;
+    m.position.set(x, -0.05, -200);
+    group.add(m);
+  }
+  // the road: patched old asphalt with a worn yellow line, gravel shoulders
+  const asphalt = canvasTexture(128, 512, (ctx, w, h) => {
+    ctx.fillStyle = '#8e8e8a';
+    ctx.fillRect(0, 0, w, h);
+    for (let i = 0; i < 2600; i += 1) {
+      const v = 120 + Math.floor(r() * 50);
+      ctx.fillStyle = `rgba(${v},${v},${v - 4},0.35)`;
+      ctx.fillRect(r() * w, r() * h, 1 + r() * 2, 1 + r() * 2);
+    }
+    // patches and cracks
+    for (let i = 0; i < 7; i += 1) {
+      ctx.fillStyle = `rgba(${90 + r() * 30},${90 + r() * 30},${90 + r() * 30},0.5)`;
+      ctx.fillRect(r() * w * 0.8, r() * h, 10 + r() * 40, 20 + r() * 80);
+    }
+    ctx.strokeStyle = 'rgba(60,60,58,0.5)';
+    ctx.lineWidth = 1;
+    for (let i = 0; i < 10; i += 1) {
+      ctx.beginPath();
+      let x = r() * w;
+      let y = r() * h;
+      ctx.moveTo(x, y);
+      for (let k = 0; k < 6; k += 1) { x += (r() - 0.5) * 18; y += r() * 14; ctx.lineTo(x, y); }
+      ctx.stroke();
+    }
+  }, { repeat: [1, 90] });
+  const roadLen = 760;
+  const road = new THREE.Mesh(new THREE.PlaneGeometry(4.6, roadLen), new THREE.MeshLambertMaterial({ map: asphalt }));
+  road.rotation.x = -Math.PI / 2;
+  road.position.set(0, 0.012, 40 - roadLen / 2);
+  group.add(road);
+  const lineMat = new THREE.MeshLambertMaterial({ color: '#e0b53a' });
+  for (let z = 30; z > -360; z -= 9) {
+    if (r() < 0.35) continue; // worn away in places
+    const dash = new THREE.Mesh(new THREE.PlaneGeometry(0.12, 3), lineMat);
+    dash.rotation.x = -Math.PI / 2;
+    dash.position.set(0, 0.016, z);
+    group.add(dash);
+  }
+  // dry grass along both edges
+  const tuftGeo = new THREE.ConeGeometry(0.04, 0.42, 3);
+  tuftGeo.translate(0, 0.21, 0);
+  group.add(scatter(tuftGeo, new THREE.MeshLambertMaterial({ color: '#ffffff' }), 900, (i, d, c) => {
+    const side = r() < 0.5 ? -1 : 1;
+    const x = side * (2.5 + r() * 1.6);
+    const z = 30 - r() * 120;
+    d.position.set(x, height(x, z), z);
+    d.rotation.set((r() - 0.5) * 0.7, r() * 6, (r() - 0.5) * 0.7);
+    d.scale.setScalar(0.6 + r() * 1.0);
+    c.set(side < 0 ? '#c2a86a' : '#a38c5c').offsetHSL(0, -0.05, (r() - 0.5) * 0.12);
+    return true;
+  }));
+  // clods in the near ploughed field
+  group.add(scatter(new THREE.DodecahedronGeometry(1, 0), new THREE.MeshLambertMaterial({ color: '#ffffff', flatShading: true }), 260, (i, d, c) => {
+    const x = 3.6 + r() * 22;
+    const z = 20 - r() * 60;
+    const s = 0.05 + r() * 0.12;
+    d.position.set(x, -0.05 + s * 0.3, z);
+    d.scale.set(s * 1.4, s * 0.6, s);
+    d.rotation.set(r(), r() * 6, r());
+    c.set('#5e4738').offsetHSL(0, 0, (r() - 0.5) * 0.08);
+    return true;
+  }));
+  // a line of poplars far down the road, and the power line along the left edge
+  const trees = [];
+  for (let i = 0; i < 12; i += 1) trees.push(treeParts(r, -14 - r() * 6, -120 - i * 9 - r() * 4, { height: 9, crown: 1.3, young: true }));
+  group.add(buildTrees(trees, { bark: '#5a4a3c', leaves: '#7d8e46', seed: 9 }));
+  const poleMat = new THREE.MeshLambertMaterial({ color: '#6d5a48' });
+  for (let z = 10; z > -330; z -= 38) {
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.13, 7, 6), poleMat);
+    pole.position.set(-9, 3.5, z);
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.1, 0.1), poleMat);
+    bar.position.set(-9, 6.7, z);
+    group.add(pole, bar);
+  }
+  const dust = motes({ count: 140, size: 0.035, color: '#fff2d6', box: [24, 5, 24], fall: 0, sway: 1.2, opacity: 0.5, seed: 21, additive: true });
+  group.add(dust.points);
+  const lights = [
+    new THREE.HemisphereLight('#dceaff', '#8a7350', 1.25),
+    (() => { const l = new THREE.DirectionalLight('#fff0d4', 2.4); l.position.copy(sunDir).multiplyScalar(40); return l; })(),
+    (() => { const l = new THREE.DirectionalLight('#cfe0ff', 0.4); l.position.set(-10, 8, -20); return l; })(),
+  ];
+  lights.forEach((l) => group.add(l));
+  return {
+    group, sky, height,
+    background: new THREE.Color('#dae6ee'),
+    fog: new THREE.Fog('#dae6ee', 70, 520),
+    // a long stretch of the road and a little way into the fields on either side: room to walk
+    walk: (x, z, m) => Math.abs(x) < 7.5 - m && z < 14 - m && z > -60 + m,
+    solids: [],
+    update(dt, t, cam) {
+      dust.update(dt, t, cam);
+    },
+  };
+}
+
+export const WORLD_BUILDERS = {
+  mountain: buildMountain, fog: buildFog, spring: buildSpring, street: buildStreet,
+  autumn: buildAutumn, ridge: buildRidge, plain: buildPlain,
+};

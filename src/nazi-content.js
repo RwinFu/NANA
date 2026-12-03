@@ -210,12 +210,13 @@ edition.birds = {
   skip: 'رد کردن',
 };
 
-// Four of the hall's frames are doors (src/memory-trips.js): she steps in front of one and walks into the photo --
+// Seven of the hall's frames are doors (src/memory-trips.js): she walks up to one and steps into the photo --
 // the place it was taken, built round the two of them, in the pose of the picture -- walks about, and comes back
 // through a golden frame. Keyed by the memory's id; `world` is which place (src/memory-worlds.js). Danial says two
 // lines in each: one as the photo comes alive, one a little later.
 edition.trips = {
-  hint: 'بعضی قاب‌ها در دارن… ✨ اونایی که گرد طلایی دورشونه رو امتحان کن',
+  hint: 'بعضی قاب‌ها در دارن… ✨ برو جلوی اونایی که گرد طلایی دورشونه و قدم بذار توشون',
+  walk: 'هر جا دلت خواست قدم بزن 👣 برای برگشتن، از توی قاب طلایی رد شو',
   enter: 'رفتن توی خاطره ✨',
   viewer: 'رفتن توی این خاطره ✨',
   back: 'برگشت به راهرو ↩',
@@ -255,6 +256,36 @@ edition.trips = {
       outfit: {
         her: { top: '#4a4c50', sleeves: '#2a2a2e', hem: true, collar: { color: '#efe6d2', fur: true }, trim: '#1f8a4c', trousers: '#2a2c33', shoes: '#ece6da' },
         him: { top: '#2f7fd6', short: true, print: '#f3f6fb', trousers: '#2e3b55', shoes: '#efeae2' },
+      },
+    },
+    'autumn-park': {
+      world: 'autumn',
+      title: 'پاییزِ ما',
+      lines: ['برگ‌ها زیر پامون خش‌خش می‌کردن…', 'ولی من فقط صدای خنده‌ی تو رو می‌شنیدم 🍂'],
+      // his black denim jacket over a black turtleneck; her grey denim jacket, the long black scarf, dark jeans
+      outfit: {
+        her: { top: '#5a5f66', hem: true, zip: '#33363b', scarf: { a: '#151515', b: '#1f1f21' }, trousers: '#2b3341', shoes: '#1a1a1a' },
+        him: { top: '#1f1f22', collar: '#141416', zip: '#2c2c30', trousers: '#1b1b1e', shoes: '#121212' },
+      },
+    },
+    'mountain-wind': {
+      world: 'ridge',
+      title: 'باد و خنده',
+      lines: ['باد اون بالا موهات رو با خودش می‌برد…', 'و تو هی می‌خندیدی و دل منو با خودت می‌بردی 🌬️💛'],
+      // her beige parka open over the navy sweater, its soft pink lining; his red down jacket with the hood
+      outfit: {
+        her: { top: '#1f2944', sleeves: '#b5a184', coat: { color: '#b5a184', length: 0.62 }, collar: { color: '#e6d3c8', fur: true }, zip: '#1f2944', trousers: '#4a6488', shoes: '#e8e4dc' },
+        him: { top: '#d81e23', quilt: '#c4161c', hood: '#c4161c', cuffs: '#b5141a', zip: '#9e1015', trousers: '#283247', shoes: '#151515' },
+      },
+    },
+    'long-road': {
+      world: 'plain',
+      title: 'جاده‌ی بی‌انتها',
+      lines: ['این جاده تا ته دنیا می‌رفت…', 'هر جا که بره، من فقط کنار تو می‌خوام برم 🛣️🤍'],
+      // his black leather jacket and faded jeans; her short black jacket, the white collar over a navy sweater
+      outfit: {
+        her: { top: '#1d2442', sleeves: '#141416', coat: { color: '#141416', length: 0.3 }, collar: { color: '#f3f3f1' }, zip: '#141416', trousers: '#121214', shoes: '#141414' },
+        him: { top: '#1c1c1e', leather: true, collar: '#18181a', zip: '#9a9a9a', cuffs: '#141414', trousers: '#44566e', shoes: '#2a2420' },
       },
     },
     'moon-street': {

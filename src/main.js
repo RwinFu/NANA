@@ -540,6 +540,10 @@ if (renderer) {
         birds: () => (birds?.with ? birds : null),
         setSolidOverride,
         releaseLook,
+        // the portal home draws the hall from its own camera: the doorway culling is worked out for that one
+        cullFor: (cam) => zoneCull?.update(cam),
+        // walking into a frame on foot: only when nothing else has her (a dialog, the letter, a film, a dance)
+        canEnter: () => mayWalkIntoFrame(),
       },
     });
   }
@@ -1562,6 +1566,11 @@ function buyFlower() {
   audio.chime([523.25, 587.33, 659.25, 783.99, 880][Math.min(rosesBought, 5) - 1] || 880);
   world.burstHearts(new THREE.Vector3(world.flowers.centre.x, 1.5, world.flowers.centre.z + 0.4), 3);
   updatePrompt();
+}
+
+/** She may walk into a magic frame on foot: nothing else has her (a dialog, the letter, a film, a dance, the bike). */
+function mayWalkIntoFrame() {
+  return started && !anyDialogOpen() && !glitch && !letterView && !birds?.showing && !hero.danceName?.() && !riding;
 }
 
 function updatePrompt() {
