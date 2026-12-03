@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  TRIP, TRIP_ORIGIN, STAGING, smooth, easeInOut, approachDistance, coverRect, lerpRect, rectTransform, besideHer,
+  TRIP, PORTAL, TRIP_ORIGIN, STAGING, smooth, easeInOut, approachDistance, coverRect, lerpRect, rectTransform, besideHer,
   viewYaw, shotPullBack, faceToward, phaseAt,
 } from '../src/memory-trips.js';
 import { WORLD_BUILDERS } from '../src/memory-worlds.js';
@@ -89,7 +89,11 @@ test('the way in and out is a fixed schedule, and the stay is open-ended', () =>
   assert.equal(phaseAt(order, 99).name, 'stay');
   const inLen = TRIP.approach + TRIP.grow + TRIP.white + TRIP.reveal + TRIP.still + TRIP.pull;
   assert.ok(inLen > 6 && inLen < 10, `the way in takes ${inLen}s`);
-  assert.ok(TRIP.fade + TRIP.shrink + TRIP.settle < 4.5);
+  const portalIn = PORTAL.approach + PORTAL.awaken + PORTAL.dive + PORTAL.still + PORTAL.pull;
+  assert.ok(portalIn > 6 && portalIn < 10, `the way in through the portal takes ${portalIn}s`);
+  assert.ok(PORTAL.appear < PORTAL.dive + PORTAL.still, 'they are back before the shot lets go');
+  const out = PORTAL.gather + PORTAL.through + PORTAL.emerge + PORTAL.settle;
+  assert.ok(out > 4 && out < 6.5, `the way home takes ${out}s`);
   assert.ok(TRIP.line2 > TRIP.lineFor, 'the second line waits for the first to go');
   [smooth, easeInOut].forEach((f) => { assert.equal(f(0), 0); assert.equal(f(1), 1); assert.ok(close(f(0.5), 0.5)); });
 });

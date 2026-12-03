@@ -363,6 +363,10 @@ export function buildGate(photoUrl, glowColor = '#ffd98a') {
     // the frame itself is in the way: she walks round it, not through its gilt
     halfWidth: W / 2 + 0.15,
     hitTargets: [plane],
+    // the picture's middle and size in the frame's own space, and what glows in front of it (the portal home lays
+    // its surface over the picture and puts the glow out while the camera goes through: src/memory-trips.js)
+    picture: { y: y0 + H / 2, w: W, h: H },
+    glow: [halo, sparks],
     update(dt, t, near = 0) {
       inner.uniforms.uTime.value = t;
       inner.uniforms.uNear.value += (near - inner.uniforms.uNear.value) * Math.min(1, dt * 3);

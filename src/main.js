@@ -540,6 +540,8 @@ if (renderer) {
         birds: () => (birds?.with ? birds : null),
         setSolidOverride,
         releaseLook,
+        // the portal home draws the hall from its own camera: the doorway culling is worked out for that one
+        cullFor: (cam) => zoneCull?.update(cam),
       },
     });
   }
