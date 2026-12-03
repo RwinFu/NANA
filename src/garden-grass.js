@@ -22,7 +22,7 @@ export function grassAllowed(x, z) {
   if (Math.abs(x) < 1.55 || Math.abs(x) > 21.5 || z < 1.8 || z > 25.5) return false;
   // The lane to town leaves on the west side; keep its stones clear of grass
   if (Math.abs(x + 19) < 2.9) return false;
-  if (Math.hypot(x + 14, z - 8) < 2.15) return false; // fountain
+  if (Math.hypot(x + 14, z - 8) < 3.45) return false; // the fountain and the cobbled square round it (LAYOUT.fountainSquare)
   if (Math.abs(x + 14) < 1.7 && Math.abs(z - 11.4) < 1.2) return false; // bench
   return true;
 }

@@ -13,7 +13,7 @@ import { createFrameCost } from './frame-cost.js';
 import { buildWorld, LAYOUT } from './world.js';
 import { createCouple } from './characters.js';
 import { createEnvelope } from './envelope.js';
-import { createControls, isSolid, setParkedBike, setSolidOverride, setTrack } from './controls.js';
+import { createControls, isSolid, setGardenProps, setParkedBike, setSolidOverride, setTrack } from './controls.js';
 import { createTrips } from './memory-trips.js';
 import { createZoneCull } from './zone-cull.js';
 import { TRACK, buildMotoTrack, trackWalkable, trackSolid, rideable, trackInfo, createLapTimer } from './moto-track.js';
@@ -42,6 +42,7 @@ import { createQuality } from './quality.js';
 import { createCats } from './cats.js';
 import { buildDecor, GARDEN_BENCH } from './decor.js';
 import { createBouquet, buyLine, SHOP_EMPTY_LINE, flowerArmPose, ROSE_COLOURS } from './flower-shop.js';
+import { createGardenLantern, crateSpot } from './garden-lantern.js';
 
 const $ = (sel) => document.querySelector(sel);
 const SWATCHES = [
@@ -238,6 +239,7 @@ let hero = null;
 let cats = null;
 let birds = null; // Joli and Boomer (edition.birds, src/birds.js)
 let trips = null; // the frames she can walk into (edition.trips, src/memory-trips.js)
+let lantern = null; // the wish lantern on the square round the fountain (edition.lantern, src/garden-lantern.js)
 let birdHeadY = null; // the top of her head, for them to fly round
 let decor = null;
 let trail = null;
@@ -550,6 +552,33 @@ if (renderer) {
     });
   }
 
+  // The wish lantern: a crate on the little cobbled square round the fountain. Only in her own house; built
+  // before the warm-up below, so its shaders are ready with the rest.
+  if (edition.lantern && !house.person) {
+    lantern = createGardenLantern({
+      scene,
+      camera,
+      controls,
+      hero,
+      audio,
+      data: edition.lantern,
+      plaza: LAYOUT.fountainSquare,
+      hallLength: LAYOUT.hallLength,
+      hooks: {
+        toast,
+        say: (el, text) => setEmojiText(el, text, edition.surprise?.emojiBase ?? ''),
+        onFilm(on) {
+          controls?.setJoystick(0, 0, false);
+          controls?.setFilmRunning?.(on);
+          if (on) dom.prompt.hidden = true;
+        },
+        releaseLook,
+        canShow: () => mayWalkIntoFrame() && !trips?.active && !transition,
+      },
+    });
+    setGardenProps([crateSpot(LAYOUT.fountainSquare)]);
+  }
+
   // Compile every shader now, while the loading screen is still up. Left to itself, three.js compiles a
   // material the first time it is *drawn*, which is why the game hitches when the couple first reach the
   // castle, or when the fairy's box appears: that is a shader being built on the frame it is first seen.
@@ -583,7 +612,10 @@ function anyDialogOpen() {
 
 let toastTimer = 0;
 function toast(text, ms = 2800) {
-  dom.toast.textContent = text;
+  // the edition's emoji as pictures where it ships them (🏮 has no glyph on many phones)
+  const base = edition.surprise?.emojiBase;
+  if (base) setEmojiText(dom.toast, text, base);
+  else dom.toast.textContent = text;
   dom.toast.classList.add('is-visible');
   window.clearTimeout(toastTimer);
   toastTimer = window.setTimeout(() => dom.toast.classList.remove('is-visible'), ms);
@@ -1576,7 +1608,7 @@ function mayWalkIntoFrame() {
 }
 
 function updatePrompt() {
-  if (!started || anyDialogOpen() || letterView || glitch || birds?.showing) {
+  if (!started || anyDialogOpen() || letterView || glitch || birds?.showing || lantern?.flying) {
     dom.prompt.hidden = true;
     return;
   }
@@ -1590,7 +1622,12 @@ function updatePrompt() {
     return;
   }
   nearFrame = nearestFrame();
-  if (riding || nearBike()) {
+  const wish = !riding && lantern?.prompt();
+  if (wish) {
+    // the crate on the square round the fountain
+    promptTarget = { type: 'lantern' };
+    setEmojiText(dom.promptLabel, wish, edition.surprise?.emojiBase ?? '');
+  } else if (riding || nearBike()) {
     promptTarget = { type: 'bike' };
     dom.promptLabel.textContent = riding ? 'پیاده شدن' : 'سوار موتور بشیم 🏍️';
   } else if (benchSeated || controls.isNear(GARDEN_BENCH.x, GARDEN_BENCH.z, 2.5)) {
@@ -1639,6 +1676,8 @@ function interact() {
     openVideo();
   } else if (promptTarget.type === 'flowers') {
     buyFlower();
+  } else if (promptTarget.type === 'lantern') {
+    if (!anyDialogOpen() && !glitch && !letterView && !birds?.showing) lantern?.open();
   }
 }
 dom.promptBtn.addEventListener('click', interact);
@@ -1676,6 +1715,7 @@ window.addEventListener('keydown', (event) => {
     return;
   }
   if (letterView || glitch) return; // the letter (or the surprise) has the screen: keys wait until it has let go
+  if (lantern?.flying) return; // and so does a wish lantern in the air
   if (event.target instanceof HTMLElement && event.target.closest('input, textarea, select')) return;
   if (trips?.busy) {
     // the way into a photo or back out of it is playing: Esc, Enter or Space skip it
@@ -2132,6 +2172,8 @@ function frame() {
     if (birds) placeBirds(dt);
     // walking into a photo: after the follow camera and the birds' film, so its own camera has the last word
     if (trips) trips.update(dt, t);
+    // a wish lantern in the air has the camera after that (it never flies while she is in a memory)
+    if (lantern) lantern.update(dt, t);
   } else if (introPlaying) {
     updateIntro(t - introT0, dt);
   } else {
@@ -2236,5 +2278,5 @@ if (house.rescue) {
 if (import.meta.env.DEV) {
   // `scene`, `renderer` and `world` are here for measurements taken from outside the page (the same
   // reason the rest of this hook exists): a frame-rate change has to be proved, not assumed.
-  window.__home = { audio, controls, camera, isSolid, store, openMemory, openFinale, start: () => dom.setup.requestSubmit(), hero: () => hero, cats: () => cats, footprints: () => footprints, scene: () => scene, renderer: () => renderer, world: () => world, ride: () => ride, motorbike: () => motorbike, toggleRide, riding: () => riding, surprise: startGlitch, surpriseTick: (dt) => checkSurprise(dt), birds: () => birds, birdsTick: (dt) => placeBirds(dt), bench: () => toggleBench(), trips: () => trips, zoneCull: () => zoneCull };
+  window.__home = { audio, controls, camera, isSolid, store, openMemory, openFinale, start: () => dom.setup.requestSubmit(), hero: () => hero, cats: () => cats, footprints: () => footprints, scene: () => scene, renderer: () => renderer, world: () => world, ride: () => ride, motorbike: () => motorbike, toggleRide, riding: () => riding, surprise: startGlitch, surpriseTick: (dt) => checkSurprise(dt), birds: () => birds, birdsTick: (dt) => placeBirds(dt), bench: () => toggleBench(), trips: () => trips, lantern: () => lantern, zoneCull: () => zoneCull };
 }

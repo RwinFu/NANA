@@ -82,12 +82,26 @@ export function setSolidOverride(fn) {
   solidOverride = typeof fn === 'function' ? fn : null;
 }
 
+// A few small things standing in the castle's own grounds that an edition adds (the wish lantern's crate:
+// src/garden-lantern.js): round footprints [{ x, z, r, h }], solid below their height `h`.
+let props = [];
+export function setGardenProps(list) {
+  props = Array.isArray(list) ? list.filter((p) => p && Number.isFinite(p.x) && Number.isFinite(p.z)) : [];
+}
+function inProp(x, y, z, margin) {
+  for (const p of props) {
+    if (y < (p.h ?? 1) && Math.hypot(x - p.x, z - p.z) < p.r + margin) return true;
+  }
+  return false;
+}
+
 // Solid geometry, shared by the player and the camera.
 // Walls are thin boxes; the door is an opening in the facade.
 export function isSolid(x, y, z, margin = PLAYER_RADIUS) {
   if (solidOverride) return solidOverride(x, y, z, margin);
   if (isCastleSolid(x, y, z, margin)) return true;
   if (inParkedBike(x, y, z, margin)) return true;
+  if (props.length && inProp(x, y, z, margin)) return true;
   if (track && track.solid(x, y, z, margin)) return true;
   const hall = LAYOUT.hallHalfWidth;
   const len = LAYOUT.hallLength;

@@ -33,6 +33,10 @@ export const LAYOUT = {
   gardenHalfWidth: 22,
   gardenDepth: 26,
   spawn: new THREE.Vector3(0, 0, 19),
+  // The little cobbled square round the fountain (FOUNTAIN in src/decor.js, which imports this file): a ring from
+  // under the basin's wall out to `r`, the bench at its edge, the lane to town just beyond. In her house the wish
+  // lantern's crate stands on it (src/garden-lantern.js). The grass keeps off it (src/garden-grass.js).
+  fountainSquare: { x: -14, z: 8, inner: 1.5, r: 3.2 },
   // The big envelope standing in front of the heart window at the end of the hall
   envelope: { x: 0, y: 0.6, z: -38.9, w: 3.4, h: 2.2 },
   // The photo room: a bigger chamber west of the gallery hall, in the middle of the hall, entered through a doorway in its west wall.
@@ -885,7 +889,8 @@ export function buildWorld(scene, camera) {
           ctx.fillRect(0, 0, w, h);
           ctx.strokeStyle = '#ffcf8a';
           ctx.lineWidth = 8;
-          heartPath(ctx, w / 2 - 230, h * 0.12, 460);
+          // (heartPath's x is the heart's middle: it used to be given its left edge, so the heart sat off to the left)
+          heartPath(ctx, w / 2, h * 0.12, 460);
           ctx.stroke();
         }),
         fog: false,
@@ -1090,6 +1095,52 @@ export function buildWorld(scene, camera) {
     stoneMeshes.push(stone);
   }
   const stoneGlint = createStoneGlint(scene, stoneMeshes);
+
+  // The square round the fountain: rings of the same pale lilac cobbles as the path, edged with a darker kerb.
+  // Flat on the grass (2-3 cm), so she walks on it as on the ground; the basin stands in its middle.
+  const plaza = LAYOUT.fountainSquare;
+  const plazaTex = canvasTexture(1024, 1024, (ctx, w, h) => {
+    const c = w / 2;
+    ctx.fillStyle = '#7f7488';
+    ctx.fillRect(0, 0, w, h);
+    let seed = 7;
+    const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    const tone = () => {
+      const k = rnd();
+      return `rgb(${Math.round(186 + k * 30)}, ${Math.round(176 + k * 28)}, ${Math.round(196 + k * 26)})`;
+    };
+    // the rings of cobbles
+    for (let ring = 0, r = c * (plaza.inner / plaza.r) + 6; r < c - 34; ring += 1, r += 44) {
+      const n = Math.max(10, Math.round((2 * Math.PI * r) / 46));
+      const off = rnd();
+      for (let i = 0; i < n; i += 1) {
+        const a = ((i + off) / n) * Math.PI * 2;
+        ctx.save();
+        ctx.translate(c + Math.cos(a) * r, c + Math.sin(a) * r);
+        ctx.rotate(a);
+        ctx.fillStyle = tone();
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 17, (Math.PI * r) / n - 3, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+  });
+  const plazaFloor = new THREE.Mesh(
+    track(new THREE.RingGeometry(plaza.inner, plaza.r, 72, 1)),
+    track(new THREE.MeshStandardMaterial({ map: track(plazaTex), roughness: 0.92 }))
+  );
+  plazaFloor.rotation.x = -Math.PI / 2;
+  plazaFloor.position.set(plaza.x, 0.022, plaza.z);
+  plazaFloor.name = 'fountain-square';
+  scene.add(plazaFloor);
+  const plazaKerb = new THREE.Mesh(
+    track(new THREE.RingGeometry(plaza.r - 0.02, plaza.r + 0.16, 64)),
+    track(new THREE.MeshStandardMaterial({ color: '#9a8fa6', roughness: 0.95 }))
+  );
+  plazaKerb.rotation.x = -Math.PI / 2;
+  plazaKerb.position.set(plaza.x, 0.03, plaza.z);
+  scene.add(plazaKerb);
 
   const trunkGeo = track(new THREE.CylinderGeometry(0.18, 0.28, 2.2, 7));
   const trunkMat = new THREE.MeshStandardMaterial({ color: '#4a3323', roughness: 0.95, normalMap: outdoorNormal('bark', 2, 1), normalScale: new THREE.Vector2(0.32, 0.32) });

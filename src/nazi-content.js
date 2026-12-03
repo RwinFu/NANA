@@ -304,6 +304,22 @@ edition.trips = {
   },
 };
 
+// The wish lantern (src/garden-lantern.js): on the little cobbled square round the fountain, a crate of paper
+// lanterns, one lit. She makes a wish, the two of them let one go into the night over the garden, and where it
+// goes out it becomes a star: in the garden's sky and in the heart window at the end of the hall, from then on.
+edition.lantern = {
+  storageKey: 'nazanin-house-v1:wishes',
+  label: 'فانوس آرزو هوا کنیم 🏮',
+  hint: 'کنار فواره، توی میدونچه یه جعبه فانوس هست 🏮 بیا یه آرزو کنیم',
+  title: 'فانوس آرزو 🏮',
+  placeholder: 'آرزوم اینه که…',
+  release: 'هوا کن 🏮',
+  cancel: 'بعداً',
+  who: 'دانیال',
+  lines: ['آرزوت رو سپردیم به آسمون نازنینم…', 'هر چی که باشه، تا آخرش کنارتم که برآورده بشه ✨'],
+  done: 'یه ستاره‌ی تازه روشن شد ✨ بالای باغ و توی پنجره‌ی قلبیِ ته تالار می‌درخشه',
+};
+
 const frame = (name, color, glow) => ({ name, color, glow });
 const memory = (id, title, caption, chapter, file, metal) => ({
   id, title, caption, chapter, image: memoryImage(file), frame: metal,
