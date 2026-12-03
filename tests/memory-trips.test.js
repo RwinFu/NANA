@@ -13,9 +13,11 @@ const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 const trips = edition.trips;
 const close = (a, b, eps = 1e-6) => Math.abs(a - b) < eps;
 
-test('four of the hall photos are doors, each into a place that exists, with two lines from Danial', () => {
+test('seven of the hall photos are doors, each into a place that exists, with two lines from Danial', () => {
   const ids = Object.keys(trips.places);
-  assert.deepEqual(ids.sort(), ['fog', 'moon-street', 'mountain-hug', 'spring-kiss']);
+  assert.deepEqual(ids.sort(), ['autumn-park', 'fog', 'long-road', 'moon-street', 'mountain-hug', 'mountain-wind', 'spring-kiss']);
+  // the second, the fourth and the sixth photo in the hall too
+  assert.deepEqual([1, 3, 5].map((i) => memories[i].id).filter((id) => trips.places[id]), ['autumn-park', 'mountain-wind', 'long-road']);
   const hall = new Set(memories.map((m) => m.id));
   ids.forEach((id) => {
     const p = trips.places[id];
@@ -26,7 +28,7 @@ test('four of the hall photos are doors, each into a place that exists, with two
     p.lines.forEach((l) => assert.ok(l.length > 6));
     assert.ok(p.title);
   });
-  ['hint', 'enter', 'viewer', 'back', 'sit', 'stand', 'count', 'allDone'].forEach((k) => assert.ok(trips[k], k));
+  ['hint', 'walk', 'enter', 'viewer', 'back', 'sit', 'stand', 'count', 'allDone'].forEach((k) => assert.ok(trips[k], k));
   assert.match(trips.count, /\{n\}.*\{total\}/);
 });
 

@@ -84,6 +84,30 @@ export const STAGING = Object.freeze({
     gate: { x: -5.2, z: 5.6 },
     ambience: 'birds',
   },
+  autumn: {
+    pose: 'close',
+    spot: { x: 0.43, z: 0, heading: 0 },
+    shot: { pos: [-0.03, 1.5, 3.7], look: [-0.03, 1.3, 0] },
+    view: { yaw: 0.35, pitch: 0.2, distance: 5.4 },
+    gate: { x: -4.6, z: 4.2 },
+    ambience: 'birds',
+  },
+  ridge: {
+    pose: 'close',
+    spot: { x: 0.43, z: 0, heading: 0 },
+    shot: { pos: [0.1, 1.55, 3.5], look: [-0.03, 1.3, 0] },
+    view: { yaw: -0.4, pitch: 0.22, distance: 5.4 },
+    gate: { x: -3.4, z: 2.6 },
+    ambience: 'wind',
+  },
+  plain: {
+    pose: 'close',
+    spot: { x: 0.43, z: 0, heading: 0 },
+    shot: { pos: [0.05, 1.2, 4.6], look: [-0.03, 1.5, 0] },
+    view: { yaw: 0.3, pitch: 0.18, distance: 5.6 },
+    gate: { x: -3.4, z: 5.2 },
+    ambience: 'wind',
+  },
   street: {
     pose: 'close',
     spot: { x: 2.0, z: 2.0, heading: 0 },
@@ -207,7 +231,8 @@ function buildOverlay(data, say) {
 
 /**
  * `frames`: the world's frames. `data`: edition.trips. `hooks`: { onFilm(on), toast(text, ms), say(el, text),
- * birds() (src/birds.js or null), setSolidOverride(fn), releaseLook(), cullFor(camera) (the doorway culling, src/zone-cull.js) }.
+ * birds() (src/birds.js or null), setSolidOverride(fn), releaseLook(), cullFor(camera) (the doorway culling, src/zone-cull.js), canEnter() (nothing else is going on: she may walk
+ * into a frame) }.
  */
 export function createTrips({ scene, renderer, camera, controls, hero, audio, data, frames, hooks }) {
   const places = data.places ?? {};
@@ -217,6 +242,10 @@ export function createTrips({ scene, renderer, camera, controls, hero, audio, da
   const visited = new Set();
   let trip = null;
   let hinted = false;
+  let walkHinted = false;
+  // walking into a hall frame: which one she is pushing into, and for how long
+  let pushing = null;
+  let pushFor = 0;
   let lineTimer = 0;
   const tmp = new THREE.Vector3();
   const tmp2 = new THREE.Vector3();
@@ -336,7 +365,10 @@ export function createTrips({ scene, renderer, camera, controls, hero, audio, da
     const solid = (x, y, z, m) => {
       const lx = x - TRIP_ORIGIN.x;
       const lz = z - TRIP_ORIGIN.z;
-      if (y < built.height(lx, lz) + 0.25) return true; // the hills round the edge stop the camera too
+      // the hills round the edge stop the camera; her feet (the walk asks at y 0) only where the ground rises off
+      // the flat she walks on -- asked as the camera is, the flat itself was a wall and she could not take a step
+      const ground = built.height(lx, lz);
+      if (y > 0.5 ? y < ground + 0.25 : ground > 0.3) return true;
       for (let i = 0; i < solids.length; i += 1) {
         const o = solids[i];
         if (!o.tall && y > 1.4) continue;
@@ -350,7 +382,12 @@ export function createTrips({ scene, renderer, camera, controls, hero, audio, da
         const dz = lz - gz;
         const ax = dx * Math.cos(gYaw) - dz * Math.sin(gYaw);
         const az = dx * Math.sin(gYaw) + dz * Math.cos(gYaw);
-        if (Math.abs(ax) < gate.halfWidth + m && Math.abs(az) < 0.12 + m) return true;
+        if (Math.abs(ax) < gate.halfWidth + m && Math.abs(az) < 0.12 + m) {
+          // the picture itself is the way home: from the front she may step up into it (walkOut takes her through);
+          // the posts, and the frame's back, stay solid
+          const opening = Math.abs(ax) < gate.picture.w / 2 - 0.08 && az > -0.02;
+          if (!opening || y > 0.9) return true;
+        }
       }
       // the edge of the walk: only for her feet (the camera may look in from beyond it)
       if (y < 0.9 && !built.walk(lx, lz, m)) return true;
@@ -516,7 +553,7 @@ export function createTrips({ scene, renderer, camera, controls, hero, audio, da
   }
 
   /** Into the photo on frame `f`. `fromRect`: the photo's rectangle on screen, when it comes from the viewer. */
-  function enter(f, fromRect = null) {
+  function enter(f, fromRect = null, { walked = false } = {}) {
     if (trip || !f) return false;
     const place = placeFor(f.memory.id);
     if (!place) return false;
@@ -532,6 +569,7 @@ export function createTrips({ scene, renderer, camera, controls, hero, audio, da
     trip = {
       f, place, pf, aspect, t: 0, dir: 'in',
       portal,
+      walked, // she walked into it (and later, out through the golden frame) on her own feet
       origin: fromRect && !portal ? 'dialog' : 'frame',
       fromRect,
       camA: camera.position.clone(),
@@ -937,6 +975,12 @@ export function createTrips({ scene, renderer, camera, controls, hero, audio, da
       hooks.onFilm(false);
     }
     const since = trip.t - stayFrom;
+    // the first time: she can walk about here, and the golden frame is the way home, on foot
+    if (!walkHinted && since > 0.6 && data.walk) {
+      walkHinted = true;
+      hooks.toast(data.walk, 4600);
+    }
+    if (walkOut()) return;
     if (trip.lines < 2 && since > TRIP.line2) {
       trip.lines = 2;
       showLine(trip.place.def.lines?.[1]);
@@ -1066,6 +1110,70 @@ export function createTrips({ scene, renderer, camera, controls, hero, audio, da
     finish();
   }
 
+  // ---- on foot: into a hall frame, and home through the golden one ----
+
+  /**
+   * Is she walking into the picture of a frame (centre `c`, facing `n`, `w` wide)? `reach`: how far out from it her
+   * middle may still be (she cannot get closer than her own radius to a wall).
+   */
+  function walkingInto(c, nx, nz, w, reach) {
+    if (!controls.moving || controls.airborne) return false;
+    const her = hero.root.position;
+    const dx = her.x - c.x;
+    const dz = her.z - c.z;
+    const out = dx * nx + dz * nz;
+    const along = dx * nz - dz * nx;
+    const h = controls.heading;
+    const facing = -(Math.sin(h) * nx + Math.cos(h) * nz);
+    return Math.abs(along) < w / 2 && out > -0.05 && out < reach && facing > 0.55;
+  }
+
+  /** In the place: she walks up into the golden frame's picture, and that is the way home. */
+  function walkOut() {
+    if (trip.seated || !trip.world) return false;
+    const g = trip.world.gate;
+    const yaw = g.group.rotation.y;
+    tmp.set(TRIP_ORIGIN.x + trip.place.staging.gate.x, 0, TRIP_ORIGIN.z + trip.place.staging.gate.z);
+    if (!walkingInto(tmp, Math.sin(yaw), Math.cos(yaw), g.picture.w - 0.2, 0.42)) return false;
+    trip.walked = true;
+    return leave();
+  }
+
+  /**
+   * In the hall: she walks up to a magic frame, as close as the hall lets her, and keeps walking into it for a
+   * moment -- and in she goes. Until then, the frame nearest her wakes a little (a few gold rings), more the closer she is.
+   */
+  function hallOnFoot(dt, t, herPos) {
+    let near = null;
+    let nearD = 3.6;
+    portals.forEach((f) => {
+      const d = Math.hypot(herPos.x - f.center.x, herPos.z - f.center.z);
+      if (d < nearD) { near = f; nearD = d; }
+    });
+    let into = null;
+    if (near && (!hooks.canEnter || hooks.canEnter())) {
+      const pf = photoFrame(near);
+      // (the hall keeps her middle 1.8 m off its walls, so Danial beside her fits: src/controls.js, BOY_REACH)
+      if (walkingInto(pf.centre, pf.normal.x, pf.normal.z, pf.w + 0.3, 1.95)) into = near;
+    }
+    if (into && into === pushing) pushFor += dt;
+    else pushFor = 0;
+    pushing = into;
+    if (near) {
+      const pf = photoFrame(near);
+      hallSurface.place(pf.centre, pf.normal, pf.w, pf.h);
+      const wake = 0.32 * smooth((3.6 - nearD) / 2.4) + 0.5 * smooth(pushFor / 0.35);
+      hallSurface.set({ wake, reveal: 0, time: t, live: null });
+      hallSurface.mesh.visible = wake > 0.01;
+    } else hallSurface.mesh.visible = false;
+    if (pushing && pushFor > 0.35) {
+      const f = pushing;
+      pushing = null;
+      pushFor = 0;
+      enter(f, null, { walked: true });
+    }
+  }
+
   // ---- what the prompt offers in the place ----
   function nearGate() {
     if (!trip?.swapped) return false;
@@ -1138,11 +1246,12 @@ export function createTrips({ scene, renderer, camera, controls, hero, audio, da
     hall(dt, t, herPos) {
       if (trip?.swapped) { dust.forEach((d) => { d.points.visible = false; }); return; }
       updateDust(dt, t, herPos);
+      if (!trip && herPos) hallOnFoot(dt, t, herPos);
       if (!hinted && herPos && !trip) {
         const close = portals.some((f) => Math.hypot(herPos.x - f.center.x, herPos.z - f.center.z) < 4.2);
         if (close) { hinted = true; hooks.toast(data.hint, 4200); }
       }
     },
-    debug: () => trip && { id: trip.f.memory.id, dir: trip.dir, phase: (trip.dir === 'in' ? phaseAt(orderIn(), trip.t) : phaseAt(ORDER_OUT, trip.t)).name, t: +trip.t.toFixed(2), swapped: trip.swapped, seated: trip.seated, portal: trip.portal, view: trip.view, scale: +hero.root.scale.x.toFixed(3), cam: camera.position.toArray().map((v) => +v.toFixed(2)) },
+    debug: () => trip && { id: trip.f.memory.id, dir: trip.dir, phase: (trip.dir === 'in' ? phaseAt(orderIn(), trip.t) : phaseAt(ORDER_OUT, trip.t)).name, t: +trip.t.toFixed(2), swapped: trip.swapped, seated: trip.seated, portal: trip.portal, view: trip.view, scale: +hero.root.scale.x.toFixed(3), cam: camera.position.toArray().map((v) => +v.toFixed(2)), gate: trip.world ? [TRIP_ORIGIN.x + trip.place.staging.gate.x, TRIP_ORIGIN.z + trip.place.staging.gate.z, trip.world.gate.group.rotation.y] : null },
   };
 }
