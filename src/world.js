@@ -33,6 +33,10 @@ export const LAYOUT = {
   gardenHalfWidth: 22,
   gardenDepth: 26,
   spawn: new THREE.Vector3(0, 0, 19),
+  // The little paved square the garden path starts from, round where she stands when the visit begins (in her
+  // house, the wish lantern's crate stands on it: src/garden-lantern.js). The grass (src/garden-grass.js) and the
+  // flower beds (src/decor.js) keep off it.
+  pathPlaza: { x: 0, z: 19.9, r: 2.5 },
   // The big envelope standing in front of the heart window at the end of the hall
   envelope: { x: 0, y: 0.6, z: -38.9, w: 3.4, h: 2.2 },
   // The photo room: a bigger chamber west of the gallery hall, in the middle of the hall, entered through a doorway in its west wall.
@@ -1078,11 +1082,14 @@ export function buildWorld(scene, camera) {
   const stoneGeo = track(new THREE.CylinderGeometry(0.5, 0.55, 0.08, 10));
   const stoneMat = track(new THREE.MeshStandardMaterial({ color: '#c9bfd1', roughness: 0.91, normalMap: outdoorNormal('stone', 2, 2), normalScale: new THREE.Vector2(0.25, 0.25) }));
   const stoneMeshes = [];
+  const plaza = LAYOUT.pathPlaza;
   for (let i = 0; i < 20; i += 1) {
-    // An irregular but deterministic trail, with varying spacing and shapes.
+    // An irregular but deterministic trail, with varying spacing and shapes. It starts from the little square:
+    // no stepping stones on it or past it.
+    const sz = 1.5 + i * 1.18 + 0.2 * Math.sin(i * 1.31);
+    if (sz > plaza.z - plaza.r + 0.2) break;
     const stone = new THREE.Mesh(stoneGeo, track(stoneMat.clone()));
-    stone.position.set(0.55 * Math.sin(i * 2.17) + 0.15 * Math.sin(i * 0.63), 0.04,
-      1.5 + i * 1.18 + 0.2 * Math.sin(i * 1.31));
+    stone.position.set(0.55 * Math.sin(i * 2.17) + 0.15 * Math.sin(i * 0.63), 0.04, sz);
     stone.scale.set(0.78 + 0.15 * (0.5 + 0.5 * Math.sin(i * 2.4)), 1,
       0.75 + 0.23 * (0.5 + 0.5 * Math.cos(i * 1.7)));
     stone.rotation.y = Math.sin(i * 2.3) * 0.5;
@@ -1091,6 +1098,66 @@ export function buildWorld(scene, camera) {
     stoneMeshes.push(stone);
   }
   const stoneGlint = createStoneGlint(scene, stoneMeshes);
+
+  // The square the path starts from: rings of the same pale lilac cobbles round a rose in the middle, edged with
+  // a darker kerb. Flat on the grass (2-3 cm), so she walks on it as on the ground.
+  const plazaTex = canvasTexture(1024, 1024, (ctx, w, h) => {
+    const c = w / 2;
+    ctx.fillStyle = '#7f7488';
+    ctx.fillRect(0, 0, w, h);
+    let seed = 7;
+    const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    const tone = () => {
+      const k = rnd();
+      return `rgb(${Math.round(186 + k * 30)}, ${Math.round(176 + k * 28)}, ${Math.round(196 + k * 26)})`;
+    };
+    // a rose of eight petals in the middle
+    for (let i = 0; i < 8; i += 1) {
+      ctx.save();
+      ctx.translate(c, c);
+      ctx.rotate((i / 8) * Math.PI * 2);
+      ctx.fillStyle = i % 2 ? '#e8c9d8' : '#d9b3c6';
+      ctx.beginPath();
+      ctx.ellipse(0, -46, 20, 44, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+    ctx.fillStyle = '#f2dfe8';
+    ctx.beginPath();
+    ctx.arc(c, c, 16, 0, Math.PI * 2);
+    ctx.fill();
+    // the rings of cobbles
+    for (let ring = 0, r = 112; r < c - 40; ring += 1, r += 44) {
+      const n = Math.max(10, Math.round((2 * Math.PI * r) / 46));
+      const off = rnd();
+      for (let i = 0; i < n; i += 1) {
+        const a = ((i + off) / n) * Math.PI * 2;
+        ctx.save();
+        ctx.translate(c + Math.cos(a) * r, c + Math.sin(a) * r);
+        ctx.rotate(a);
+        ctx.fillStyle = tone();
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 17, (Math.PI * r) / n - 3, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+  });
+  const plazaFloor = new THREE.Mesh(
+    track(new THREE.CircleGeometry(plaza.r, 64)),
+    track(new THREE.MeshStandardMaterial({ map: track(plazaTex), roughness: 0.92 }))
+  );
+  plazaFloor.rotation.x = -Math.PI / 2;
+  plazaFloor.position.set(plaza.x, 0.022, plaza.z);
+  plazaFloor.name = 'path-plaza';
+  scene.add(plazaFloor);
+  const plazaKerb = new THREE.Mesh(
+    track(new THREE.RingGeometry(plaza.r - 0.02, plaza.r + 0.16, 64)),
+    track(new THREE.MeshStandardMaterial({ color: '#9a8fa6', roughness: 0.95 }))
+  );
+  plazaKerb.rotation.x = -Math.PI / 2;
+  plazaKerb.position.set(plaza.x, 0.03, plaza.z);
+  scene.add(plazaKerb);
 
   const trunkGeo = track(new THREE.CylinderGeometry(0.18, 0.28, 2.2, 7));
   const trunkMat = new THREE.MeshStandardMaterial({ color: '#4a3323', roughness: 0.95, normalMap: outdoorNormal('bark', 2, 1), normalScale: new THREE.Vector2(0.32, 0.32) });

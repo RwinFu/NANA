@@ -302,25 +302,24 @@ edition.trips = {
       },
     },
   },
-  // The wish lantern on the long road (src/wish-lantern.js): a crate of paper lanterns at the roadside. She writes
-  // a wish (it stays on her phone), they let one go, the day turns to sunset, and it becomes a star -- in the
-  // heart window at the end of the hall too, from then on. `spot` is in the place's coordinates (src/memory-worlds.js, the plain).
-  lantern: {
-    world: 'plain',
-    // right beside them at the road's edge, in front of the camera once the photo comes alive: near enough that
-    // «فانوس آرزو هوا کنیم» is offered the moment they arrive
-    spot: { x: 1.45, z: -1.55, turn: -0.4 },
-    storageKey: 'nazanin-house-v1:wishes',
-    label: 'فانوس آرزو هوا کنیم 🏮',
-    hint: 'کنار جاده، پیش پامون یه جعبه فانوس هست 🏮 بیا یه آرزو کنیم',
-    title: 'فانوس آرزو 🏮',
-    note: 'آرزوت رو بنویس، یا فقط توی دلت بگو. نوشته‌ت فقط توی گوشی خودت می‌مونه 🤍',
-    placeholder: 'آرزوم اینه که…',
-    release: 'هوا کن 🏮',
-    cancel: 'بعداً',
-    lines: ['آرزوت رو سپردیم به آسمون نازنینم…', 'هر چی که باشه، تا آخرش کنارتم که برآورده بشه ✨'],
-    done: 'یه ستاره‌ی تازه روشن شد ✨ از این به بعد توی پنجره‌ی قلبیِ ته تالار می‌درخشه',
-  },
+};
+
+// The wish lantern (src/garden-lantern.js): on the little square where the garden path starts -- where she
+// stands when the visit begins -- a crate of paper lanterns, one lit. She writes a wish (it stays on her phone),
+// the two of them let one go into the night over the garden, and where it goes out it becomes a star: in the
+// garden's sky and in the heart window at the end of the hall, from then on.
+edition.lantern = {
+  storageKey: 'nazanin-house-v1:wishes',
+  label: 'فانوس آرزو هوا کنیم 🏮',
+  hint: 'اول سنگ‌فرش، توی میدونچه یه جعبه فانوس هست 🏮 بیا یه آرزو کنیم',
+  title: 'فانوس آرزو 🏮',
+  note: 'آرزوت رو بنویس، یا فقط توی دلت بگو. نوشته‌ت فقط توی گوشی خودت می‌مونه 🤍',
+  placeholder: 'آرزوم اینه که…',
+  release: 'هوا کن 🏮',
+  cancel: 'بعداً',
+  who: 'دانیال',
+  lines: ['آرزوت رو سپردیم به آسمون نازنینم…', 'هر چی که باشه، تا آخرش کنارتم که برآورده بشه ✨'],
+  done: 'یه ستاره‌ی تازه روشن شد ✨ بالای باغ و توی پنجره‌ی قلبیِ ته تالار می‌درخشه',
 };
 
 const frame = (name, color, glow) => ({ name, color, glow });

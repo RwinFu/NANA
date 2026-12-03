@@ -24,6 +24,7 @@ export function grassAllowed(x, z) {
   if (Math.abs(x + 19) < 2.9) return false;
   if (Math.hypot(x + 14, z - 8) < 2.15) return false; // fountain
   if (Math.abs(x + 14) < 1.7 && Math.abs(z - 11.4) < 1.2) return false; // bench
+  if (Math.hypot(x, z - 19.9) < 2.85) return false; // the little square the path starts from (LAYOUT.pathPlaza)
   return true;
 }
 

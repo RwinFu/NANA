@@ -376,8 +376,14 @@ function buildFlowers(scene) {
   for (let i = 0; i < count; i += 1) {
     const side = i % 2 === 0 ? -1 : 1;
     // the beds sit between the path and the bushes, and never on the path itself
-    const x = side * (1.6 + Math.random() * 2.6);
-    const z = 2 + Math.random() * 20;
+    let x = side * (1.6 + Math.random() * 2.6);
+    let z = 2 + Math.random() * 20;
+    // and off the little square the path starts from
+    const plaza = LAYOUT.pathPlaza;
+    while (Math.hypot(x - plaza.x, z - plaza.z) < plaza.r + 0.4) {
+      x = side * (1.6 + Math.random() * 2.6);
+      z = 2 + Math.random() * 20;
+    }
     const s = 0.8 + Math.random() * 0.6;
     const y = 0.1 + Math.random() * 0.08;
     flowers.push({ x, y, z, scale: s, phase: i * 0.8 });

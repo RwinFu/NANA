@@ -13,7 +13,7 @@ import { createFrameCost } from './frame-cost.js';
 import { buildWorld, LAYOUT } from './world.js';
 import { createCouple } from './characters.js';
 import { createEnvelope } from './envelope.js';
-import { createControls, isSolid, setParkedBike, setSolidOverride, setTrack } from './controls.js';
+import { createControls, isSolid, setGardenProps, setParkedBike, setSolidOverride, setTrack } from './controls.js';
 import { createTrips } from './memory-trips.js';
 import { createZoneCull } from './zone-cull.js';
 import { TRACK, buildMotoTrack, trackWalkable, trackSolid, rideable, trackInfo, createLapTimer } from './moto-track.js';
@@ -42,7 +42,7 @@ import { createQuality } from './quality.js';
 import { createCats } from './cats.js';
 import { buildDecor, GARDEN_BENCH } from './decor.js';
 import { createBouquet, buyLine, SHOP_EMPTY_LINE, flowerArmPose, ROSE_COLOURS } from './flower-shop.js';
-import { createWishStars, loadWishes, wishWindowSpot } from './wish-lantern.js';
+import { createGardenLantern, crateSpot } from './garden-lantern.js';
 
 const $ = (sel) => document.querySelector(sel);
 const SWATCHES = [
@@ -239,7 +239,7 @@ let hero = null;
 let cats = null;
 let birds = null; // Joli and Boomer (edition.birds, src/birds.js)
 let trips = null; // the frames she can walk into (edition.trips, src/memory-trips.js)
-let wishSky = null; // the wish lanterns she has let go, gold stars in the hall's heart window (src/wish-lantern.js)
+let lantern = null; // the wish lantern on the square the garden path starts from (edition.lantern, src/garden-lantern.js)
 let birdHeadY = null; // the top of her head, for them to fly round
 let decor = null;
 let trail = null;
@@ -522,27 +522,6 @@ if (renderer) {
   // A few of the hall's frames are doors into the place the photo was taken (edition.trips). Only in her own
   // house, like the birds: the places are built for the two of them.
   if (edition.trips && !house.person) {
-    // every wish lantern she has let go on the long road is a gold star in the heart window at the end of the
-    // hall (its painted night sky, src/world.js), from then on: the stars fill the heart, a hand in front of it
-    if (edition.trips.lantern) {
-      wishSky = createWishStars({
-        size: 0.4,
-        // the spiral bent into the painted heart (centred, about 3.3 m wide, its lobes up to y ~ 8.4, the dip
-        // between them at ~ 7, the tip at ~ 3): narrower towards the tip, the sides lifted into the lobes
-        at: (i) => {
-          const p = wishWindowSpot(i);
-          return {
-            x: p.x * 1.6 * (0.55 + 0.45 * (p.y + 1) * 0.5),
-            y: 5.35 + p.y * 1.4 + Math.abs(p.x) * 1.4,
-            z: -LAYOUT.hallLength + 0.32,
-          };
-        },
-      });
-      let kept = [];
-      try { kept = loadWishes(window.localStorage, edition.trips.lantern.storageKey); } catch { /* no storage */ }
-      wishSky.setCount(kept.length);
-      scene.add(wishSky.points);
-    }
     trips = createTrips({
       scene,
       renderer,
@@ -569,9 +548,35 @@ if (renderer) {
         canEnter: () => mayWalkIntoFrame(),
         // the places get ready ahead (src/warmup.js) once the visit has begun and the camera has come down to her
         canPrepare: () => started && !transition,
-        onWish: (count) => wishSky?.setCount(count),
       },
     });
+  }
+
+  // The wish lantern: a crate on the little square the garden path starts from, where she stands as the visit
+  // begins. Only in her own house; built before the warm-up below, so its shaders are ready with the rest.
+  if (edition.lantern && !house.person) {
+    lantern = createGardenLantern({
+      scene,
+      camera,
+      controls,
+      hero,
+      audio,
+      data: edition.lantern,
+      plaza: LAYOUT.pathPlaza,
+      hallLength: LAYOUT.hallLength,
+      hooks: {
+        toast,
+        say: (el, text) => setEmojiText(el, text, edition.surprise?.emojiBase ?? ''),
+        onFilm(on) {
+          controls?.setJoystick(0, 0, false);
+          controls?.setFilmRunning?.(on);
+          if (on) dom.prompt.hidden = true;
+        },
+        releaseLook,
+        canShow: () => mayWalkIntoFrame() && !trips?.active && !transition,
+      },
+    });
+    setGardenProps([crateSpot(LAYOUT.pathPlaza)]);
   }
 
   // Compile every shader now, while the loading screen is still up. Left to itself, three.js compiles a
@@ -1603,7 +1608,7 @@ function mayWalkIntoFrame() {
 }
 
 function updatePrompt() {
-  if (!started || anyDialogOpen() || letterView || glitch || birds?.showing) {
+  if (!started || anyDialogOpen() || letterView || glitch || birds?.showing || lantern?.flying) {
     dom.prompt.hidden = true;
     return;
   }
@@ -1617,7 +1622,12 @@ function updatePrompt() {
     return;
   }
   nearFrame = nearestFrame();
-  if (riding || nearBike()) {
+  const wish = !riding && lantern?.prompt();
+  if (wish) {
+    // the crate on the square the path starts from
+    promptTarget = { type: 'lantern' };
+    setEmojiText(dom.promptLabel, wish, edition.surprise?.emojiBase ?? '');
+  } else if (riding || nearBike()) {
     promptTarget = { type: 'bike' };
     dom.promptLabel.textContent = riding ? 'پیاده شدن' : 'سوار موتور بشیم 🏍️';
   } else if (benchSeated || controls.isNear(GARDEN_BENCH.x, GARDEN_BENCH.z, 2.5)) {
@@ -1666,6 +1676,8 @@ function interact() {
     openVideo();
   } else if (promptTarget.type === 'flowers') {
     buyFlower();
+  } else if (promptTarget.type === 'lantern') {
+    if (!anyDialogOpen() && !glitch && !letterView && !birds?.showing) lantern?.open();
   }
 }
 dom.promptBtn.addEventListener('click', interact);
@@ -1703,6 +1715,7 @@ window.addEventListener('keydown', (event) => {
     return;
   }
   if (letterView || glitch) return; // the letter (or the surprise) has the screen: keys wait until it has let go
+  if (lantern?.flying) return; // and so does a wish lantern in the air
   if (event.target instanceof HTMLElement && event.target.closest('input, textarea, select')) return;
   if (trips?.busy) {
     // the way into a photo or back out of it is playing: Esc, Enter or Space skip it
@@ -2159,6 +2172,8 @@ function frame() {
     if (birds) placeBirds(dt);
     // walking into a photo: after the follow camera and the birds' film, so its own camera has the last word
     if (trips) trips.update(dt, t);
+    // a wish lantern in the air has the camera after that (it never flies while she is in a memory)
+    if (lantern) lantern.update(dt, t);
   } else if (introPlaying) {
     updateIntro(t - introT0, dt);
   } else {
@@ -2215,7 +2230,6 @@ function frame() {
   }
   if (started) updatePrompt();
   if (started && trips) trips.hall(dt, t, hero.root.position);
-  wishSky?.update(t);
   // (the town, the present and the surprise each wait while she is in a photo: see trips?.active in them)
   if (started) checkTownWalk();
   if (started) checkGift();
@@ -2264,5 +2278,5 @@ if (house.rescue) {
 if (import.meta.env.DEV) {
   // `scene`, `renderer` and `world` are here for measurements taken from outside the page (the same
   // reason the rest of this hook exists): a frame-rate change has to be proved, not assumed.
-  window.__home = { audio, controls, camera, isSolid, store, openMemory, openFinale, start: () => dom.setup.requestSubmit(), hero: () => hero, cats: () => cats, footprints: () => footprints, scene: () => scene, renderer: () => renderer, world: () => world, ride: () => ride, motorbike: () => motorbike, toggleRide, riding: () => riding, surprise: startGlitch, surpriseTick: (dt) => checkSurprise(dt), birds: () => birds, birdsTick: (dt) => placeBirds(dt), bench: () => toggleBench(), trips: () => trips, zoneCull: () => zoneCull };
+  window.__home = { audio, controls, camera, isSolid, store, openMemory, openFinale, start: () => dom.setup.requestSubmit(), hero: () => hero, cats: () => cats, footprints: () => footprints, scene: () => scene, renderer: () => renderer, world: () => world, ride: () => ride, motorbike: () => motorbike, toggleRide, riding: () => riding, surprise: startGlitch, surpriseTick: (dt) => checkSurprise(dt), birds: () => birds, birdsTick: (dt) => placeBirds(dt), bench: () => toggleBench(), trips: () => trips, lantern: () => lantern, zoneCull: () => zoneCull };
 }

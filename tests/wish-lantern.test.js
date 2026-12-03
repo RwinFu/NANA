@@ -1,4 +1,5 @@
-// The wish lantern on the long road (src/wish-lantern.js, edition.trips.lantern).
+// The wish lantern on the little square the garden path starts from (src/garden-lantern.js, src/wish-lantern.js,
+// edition.lantern).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -10,8 +11,10 @@ const ctx = new Proxy({}, {
 globalThis.document ??= { createElement: () => ({ width: 0, height: 0, getContext: () => ctx }) };
 
 const L = await import('../src/wish-lantern.js');
-const { WORLD_BUILDERS } = await import('../src/memory-worlds.js');
-const { STAGING } = await import('../src/memory-trips.js');
+const G = await import('../src/garden-lantern.js');
+const { LAYOUT } = await import('../src/world.js');
+const { isSolid, setGardenProps } = await import('../src/controls.js');
+const { grassAllowed } = await import('../src/garden-grass.js');
 const { edition } = await import('../src/nazi-content.js');
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 
@@ -20,53 +23,43 @@ function memoryStorage() {
   return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), map: m };
 }
 
-test('the NAZI edition has a lantern on the long road, with Danial\'s two lines', () => {
-  const data = edition.trips.lantern;
-  assert.equal(data.world, 'plain');
-  assert.ok(STAGING.plain);
+test('the NAZI edition has its lantern in the garden (not in a memory), with Danial\'s two lines', () => {
+  const data = edition.lantern;
+  assert.equal(edition.trips.lantern, undefined, 'no longer on the long road');
   assert.match(data.storageKey, /^nazanin-house-v1:/);
   assert.equal(data.lines.length, 2);
   // his own words, not an answer (as the places' lines)
   data.lines.forEach((line) => assert.doesNotMatch(line, /^(ولی|و |منم|آره|نه[، ])/));
   for (const key of ['label', 'title', 'note', 'release', 'done', 'hint']) assert.ok(data[key], key);
+  assert.match(data.hint, /سنگ‌فرش/);
   // there is no present in this house: the lantern is a wish, not a gift
   assert.doesNotMatch(JSON.stringify(data), /کادو|هدیه|گردنبند/);
 });
 
-test('the crate stands on walkable ground at the roadside, right beside where they arrive, clear of the golden frame', () => {
-  const built = WORLD_BUILDERS.plain();
-  const { spot } = edition.trips.lantern;
-  const s = STAGING.plain;
-  assert.ok(built.walk(spot.x, spot.z, 0.6), 'she can walk round it');
-  assert.ok(Math.abs(built.height(spot.x, spot.z)) < 0.1, 'on the flat');
-  const d = Math.hypot(spot.x - s.spot.x, spot.z - s.spot.z);
-  assert.ok(d > 1.4, 'not where they come out of the dust');
-  assert.ok(d < 1.9, 'near enough that the lantern is offered the moment they arrive (nearStand: 1.9 m)');
-  assert.ok(spot.z < s.spot.z, 'ahead of them, where the follow camera looks');
-  assert.ok(Math.hypot(spot.x - s.gate.x, spot.z - s.gate.z) > 3, 'not in front of the way home');
+test('the little square the path starts from: round where she begins, the crate on it within reach at once', () => {
+  const plaza = LAYOUT.pathPlaza;
+  const spawn = LAYOUT.spawn;
+  assert.ok(Math.hypot(spawn.x - plaza.x, spawn.z - plaza.z) < plaza.r - 0.5, 'she begins the visit on it');
+  const crate = G.crateSpot(plaza);
+  assert.ok(Math.hypot(crate.x - plaza.x, crate.z - plaza.z) + crate.r < plaza.r, 'the crate is on the square');
+  const d = Math.hypot(crate.x - spawn.x, crate.z - spawn.z);
+  assert.ok(d < 1.9 && d > crate.r + 0.6, 'near enough that «فانوس آرزو هوا کنیم» is offered as the visit begins');
+  assert.ok(crate.z < spawn.z, 'in front of her, where the camera looks (towards the castle)');
+  // the grass and the flower beds keep off the square; no stepping stones on it
+  assert.equal(grassAllowed(plaza.x + 1.5, plaza.z), false);
+  assert.equal(grassAllowed(crate.x, crate.z), false);
+  assert.match(read('src/decor.js'), /Math\.hypot\(x - plaza\.x, z - plaza\.z\) < plaza\.r \+ 0\.4/);
+  assert.match(read('src/world.js'), /if \(sz > plaza\.z - plaza\.r \+ 0\.2\) break;/);
+  // solid, low: she walks round it, the camera passes over it
+  assert.equal(isSolid(crate.x, 0.3, crate.z), false);
+  setGardenProps([crate]);
+  assert.equal(isSolid(crate.x, 0.3, crate.z), true);
+  assert.equal(isSolid(crate.x, 1.2, crate.z), false);
+  assert.equal(isSolid(spawn.x, 0.3, spawn.z), false);
+  setGardenProps([]);
 });
 
-test('the long road turns to sunset and back without building anything new', () => {
-  const built = WORLD_BUILDERS.plain();
-  const u = built.sky.children[0].material.uniforms;
-  const dayTop = u.top.value.getHex();
-  const daySun = u.sunDir.value.y;
-  const dayBg = built.background.getHex();
-  const sunLight = built.group.children.filter((o) => o.isDirectionalLight)[0];
-  const dayIntensity = sunLight.intensity;
-  built.dusk(1);
-  assert.notEqual(u.top.value.getHex(), dayTop);
-  assert.ok(u.sunDir.value.y < 0.1 && u.sunDir.value.z < -0.9, 'the sun sets at the far end of the road');
-  assert.ok(sunLight.intensity < dayIntensity);
-  assert.equal(built.fog.color.getHex(), built.background.getHex());
-  built.dusk(0);
-  assert.equal(u.top.value.getHex(), dayTop, 'and the photo\'s afternoon comes back exactly');
-  assert.ok(Math.abs(u.sunDir.value.y - daySun) < 1e-6);
-  assert.equal(built.background.getHex(), dayBg);
-  assert.equal(sunLight.intensity, dayIntensity);
-});
-
-test('the lantern climbs away down the road, faster as it goes, and fades into a star', () => {
+test('the lantern climbs, faster as it goes, and fades into a star right where its star is', () => {
   const start = L.lanternPath(0);
   assert.equal(start.y, 0);
   assert.ok(start.scale < 0.5 && start.glow === 0);
@@ -78,18 +71,30 @@ test('the lantern climbs away down the road, faster as it goes, and fades into a
   for (let t = L.LANTERN.light + 1; t <= L.LANTERN.light + L.LANTERN.rise; t += 1) {
     const p = L.lanternPath(t);
     assert.ok(p.y > lastY && p.y - lastY > lastStep, `climbs faster at ${t}`);
-    assert.ok(p.z < 0, 'down the road');
+    assert.ok(p.z < 0, 'drifts ahead');
     lastStep = p.y - lastY;
     lastY = p.y;
   }
   const top = L.lanternPath(L.LANTERN.light + L.LANTERN.rise);
   assert.ok(top.y > 30, `high up (${top.y.toFixed(1)} m)`);
-  // seen from behind them it ends in the evening sky above the far end of the road, where the stars are
-  const elev = Math.atan2(top.y, -top.z + 4);
-  assert.ok(elev > 0.4 && elev < 1.1, `elevation ${elev.toFixed(2)}`);
   assert.equal(L.lanternPath(L.LANTERN.light + L.LANTERN.rise + L.LANTERN.star).fade, 1);
   assert.deepEqual(['light', 'rise', 'star', 'back', 'done'].map((ph) => ph), [0.1, 3, L.LANTERN.light + L.LANTERN.rise + 0.1, L.LANTERN_TOTAL - 0.1, L.LANTERN_TOTAL + 1].map(L.lanternPhase));
   assert.ok(L.LANTERN.line1 < L.LANTERN.line2 && L.LANTERN.line2 < L.LANTERN.light + L.LANTERN.rise);
+  // from where the camera watches (behind them), it goes out where its star is in the garden's sky
+  for (const i of [0, 7, 23, 59]) {
+    const star = G.gardenStarPosition(i);
+    const her = LAYOUT.spawn;
+    const fwd = { x: star.x - her.x, z: star.z - her.z };
+    const n = Math.hypot(fwd.x, fwd.z);
+    fwd.x /= n; fwd.z /= n;
+    const cam = { x: her.x - fwd.x * 5, y: 1.45, z: her.z - fwd.z * 5 };
+    const elevStar = Math.atan2(star.y - cam.y, Math.hypot(star.x - cam.x, star.z - cam.z));
+    const k = G.driftFor(elevStar, 5);
+    const ahead = 0.8 + -top.z * k;
+    const end = { x: her.x + fwd.x * ahead, y: 1.05 + top.y, z: her.z + fwd.z * ahead };
+    const elevEnd = Math.atan2(end.y - cam.y, Math.hypot(end.x - cam.x, end.z - cam.z));
+    assert.ok(Math.abs(elevEnd - elevStar) < 0.06, `star ${i}: lantern ends at ${elevEnd.toFixed(2)}, star at ${elevStar.toFixed(2)}`);
+  }
 });
 
 test('wishes are kept on her phone only: trimmed, capped, and anything broken is no wishes', () => {
@@ -114,7 +119,7 @@ test('wishes are kept on her phone only: trimmed, capped, and anything broken is
   assert.doesNotMatch(read('src/wish-lantern.js'), /fetch\(|XMLHttpRequest|sendBeacon|navigator\.share/);
 });
 
-test('the wish stars: evenly spread in the sky over the far end, and in the heart window', () => {
+test('the wish stars: evenly spread over the garden (away from the castle), and in the heart window', () => {
   const dirs = Array.from({ length: L.MAX_STARS }, (_, i) => L.wishStarDirection(i));
   dirs.forEach((d, i) => {
     assert.ok(Math.abs(d.length() - 1) < 1e-6);
@@ -124,11 +129,20 @@ test('the wish stars: evenly spread in the sky over the far end, and in the hear
   for (let i = 0; i < L.MAX_STARS; i += 1) {
     for (let j = 0; j < i; j += 1) assert.ok(dirs[i].angleTo(dirs[j]) > 0.03, `${i} and ${j} apart`);
   }
+  // in the garden they are turned round: out over the path, where the open sky is (the castle is the other way)
+  for (let i = 0; i < L.MAX_STARS; i += 1) {
+    const p = G.gardenStarPosition(i);
+    assert.ok(p.z > 60 && p.y > 30, `garden star ${i} over the garden`);
+    assert.ok(Math.hypot(p.x, p.y, p.z - 20) < 220 - 60, 'well inside the camera\'s far plane');
+  }
   const spots = Array.from({ length: L.MAX_STARS }, (_, i) => L.wishWindowSpot(i));
   spots.forEach((p, i) => assert.ok(Math.hypot(p.x, p.y) <= 1, `window star ${i} inside`));
   assert.ok(Math.hypot(spots[0].x, spots[0].y) < 0.15, 'the first near the middle of the heart');
   for (let i = 0; i < L.MAX_STARS; i += 1) {
     for (let j = 0; j < i; j += 1) assert.ok(Math.hypot(spots[i].x - spots[j].x, spots[i].y - spots[j].y) > 0.1, `${i} and ${j} apart`);
+    const w = G.windowStarPosition(i, LAYOUT.hallLength);
+    assert.ok(Math.abs(w.x) < 1.7 && w.y > 3.4 && w.y < 8.4, `window star ${i} in the heart`);
+    assert.ok(Math.abs(w.z - (-LAYOUT.hallLength + 0.32)) < 1e-9);
   }
   const stars = L.createWishStars();
   stars.setCount(3);
@@ -155,25 +169,28 @@ test('no new light anywhere: the lantern glows with unlit materials (a light wou
   const stand = L.buildLanternStand();
   stand.group.traverse((o) => { if (o.isLight) lights += 1; });
   assert.equal(lights, 0);
-  // the flying lantern shares the crate's materials' kinds, so its shaders are ready with the place
+  // the flying lantern shares the crate's materials' kinds, so its shaders are ready with the crate's
   lantern.set(1, 0.5);
   assert.ok(lantern.paperMat.isMeshBasicMaterial);
 });
 
-test('wired in: the place builds the crate, the prompt offers it, the hall\'s heart window shows the stars', () => {
-  const trips = read('src/memory-trips.js');
-  assert.match(trips, /lanternData\.world === place\.def\.world/);
-  assert.match(trips, /if \(nearStand\(\)\) return \{ action: 'lantern', label: lanternData\.label \}/);
-  assert.match(trips, /if \(!trip \|\| trip\.dir !== 'in' \|\| flight\) return false;/, 'no way home while a lantern climbs');
-  assert.match(trips, /if \(ready\?\.lantern\) setDusk\(ready, 0\)/, 'the photo\'s own light every time she comes in');
-  assert.match(trips, /hooks\.onWish\?\.\(wishes\.length\)/);
+test('wired in: the crate on the square, its prompt, the film, and the stars before the shader warm-up', () => {
   const main = read('src/main.js');
-  assert.match(main, /wishSky = createWishStars\(/);
-  assert.match(main, /wishWindowSpot\(i\)/);
-  assert.match(main, /z: -LAYOUT\.hallLength \+ 0\.32/, 'just in front of the heart window (src/world.js puts it at +0.16)');
+  assert.match(main, /lantern = createGardenLantern\(\{/);
+  assert.match(main, /plaza: LAYOUT\.pathPlaza/);
+  assert.match(main, /setGardenProps\(\[crateSpot\(LAYOUT\.pathPlaza\)\]\)/);
+  assert.match(main, /const wish = !riding && lantern\?\.prompt\(\);/);
+  assert.match(main, /promptTarget\.type === 'lantern'/);
+  assert.match(main, /if \(lantern\) lantern\.update\(dt, t\);/);
+  assert.match(main, /canShow: \(\) => mayWalkIntoFrame\(\) && !trips\?\.active && !transition/);
+  assert.match(main, /if \(lantern\?\.flying\) return;/, 'keys wait while it flies');
+  // after the follow camera and a memory's own camera: the lantern's film has the last word
+  assert.ok(main.indexOf('if (lantern) lantern.update(dt, t);') > main.indexOf('if (trips) trips.update(dt, t);'));
+  // built before the start-up shader compile
+  assert.ok(main.indexOf('lantern = createGardenLantern({') < main.indexOf('\n  warmUpShaders();'));
+  // the long road no longer has it
+  assert.doesNotMatch(read('src/memory-trips.js'), /lantern/i);
   assert.match(read('src/world.js'), /heartWindow\.position\.set\(0, 0, -LAYOUT\.hallLength \+ 0\.16\)/);
-  assert.match(main, /onWish: \(count\) => wishSky\?\.setCount\(count\)/);
-  assert.match(main, /wishSky\?\.update\(t\);/);
-  // the castle's stars are made before the start-up shader compile
-  assert.ok(main.indexOf('wishSky = createWishStars(') < main.indexOf('\n  warmUpShaders();'));
+  assert.doesNotMatch(read('src/garden-lantern.js'), /fetch\(|XMLHttpRequest|sendBeacon|navigator\.share/);
+  assert.doesNotMatch(read('src/garden-lantern.js'), /new THREE\.(Point|Spot|Directional|Hemisphere|RectArea|Ambient)Light/);
 });

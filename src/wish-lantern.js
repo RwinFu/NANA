@@ -1,24 +1,19 @@
-// The wish lantern (edition.trips.lantern). On the long road, at the side of the asphalt, a crate of paper
-// lanterns with one already lit on it. She writes a wish -- or not -- and the two of them let a lantern go: the
-// day turns to sunset (src/memory-worlds.js, the plain's dusk()), the lantern climbs away down the road towards
-// the sun with Danial's lines under it, and where it disappears it becomes a star. Every lantern she has let go
-// is a gold star from then on: in the night sky of the heart window at the end of the hall (src/world.js), and in
-// the road's sky at sunset.
+// The wish lantern's pieces (edition.lantern; the garden's square uses them: src/garden-lantern.js): the wishes
+// kept on her phone, the way a lantern climbs, where its stars go, the lantern itself and its crate, the gold
+// stars, and the little sheet she writes a wish on.
 //
 // The wish stays on her phone (localStorage). Nothing is sent anywhere.
 //
-// Nothing here adds a light (a new light would make every shader in the place compile again, and the screen
-// freeze): the lantern glows with unlit materials and soft additive sprites, and it is built with the place, so
-// src/warmup.js gets its shaders ready with the rest of it.
+// Nothing here adds a light (a new light would make every shader in the house compile again, and the screen
+// freeze): the lantern glows with unlit materials and soft additive sprites.
 import * as THREE from 'three';
 
 // Seconds: one lantern, from her hands to a star
 export const LANTERN = Object.freeze({
   light: 1.4, // it fills with warm light between them, and the camera goes down behind them
-  rise: 9.6, // it climbs away down the road towards the sunset
+  rise: 9.6, // it climbs away into the night
   star: 1.3, // it fades into a star
   back: 1.6, // and the camera comes back to her
-  dusk: 6.5, // how long the day takes to turn to sunset
   line1: 2.4, // Danial's first line, this far in
   line2: 8.2, // and his second
 });
@@ -63,9 +58,9 @@ export function saveWish(storage, key, text, now = Date.now()) {
 }
 
 /**
- * Where the lantern is `t` seconds after it was let go, relative to where it started (place metres): it fills
- * with light in her hands, then climbs, slowly at first and faster as it goes, drifting off down the road (-z)
- * and swaying a little. `scale` and `glow` are its size and brightness, `fade` how far it has turned into a star.
+ * Where the lantern is `t` seconds after it was let go, relative to where it started (metres): it fills with
+ * light in her hands, then climbs, slowly at first and faster as it goes, drifting off ahead (-z; the garden
+ * turns this towards its star) and swaying a little. `scale` and `glow` are its size and brightness, `fade` how far it has turned into a star.
  */
 export function lanternPath(t) {
   const lit = clamp01(t / LANTERN.light);
@@ -94,15 +89,15 @@ export function lanternPhase(t) {
 }
 
 /**
- * The direction (a unit vector, y up) of wish star `i` in a place's sky: a band low over the far end of the view,
- * evenly spread (the long road puts the newborn one exactly where its lantern went out: see place()).
+ * The direction (a unit vector, y up) of wish star `i`: a band low in the sky ahead (-z), evenly spread however
+ * many there are (the garden turns it to face out over the path: src/garden-lantern.js).
  */
 export function wishStarDirection(i) {
   // a sunflower spiral squeezed into an ellipse: evenly spread however many there are
   const r = Math.sqrt((i + 0.5) / MAX_STARS);
   const a = i * 2.399963 + 1.2;
   const elev = 0.415 + Math.sin(a) * r * 0.14; // radians above the horizon
-  const az = -0.1 + Math.cos(a) * r * 0.8; // radians either side of the castle
+  const az = -0.1 + Math.cos(a) * r * 0.8; // radians either side of straight ahead
   const c = Math.cos(elev);
   return new THREE.Vector3(Math.sin(az) * c, Math.sin(elev), -Math.cos(az) * c);
 }
@@ -201,7 +196,7 @@ export function buildLantern() {
   };
 }
 
-/** The crate at the roadside: a few folded lanterns and one lit, waiting on top. `solid`: its footprint. */
+/** The crate: a few folded lanterns and one lit, waiting on top. `solid`: its footprint. */
 export function buildLanternStand() {
   const m = materials();
   const group = new THREE.Group();
@@ -283,14 +278,6 @@ export function createWishStars({ radius = 150, size = 3.2, at = null } = {}) {
     setCount(n) {
       count = Math.max(0, Math.min(MAX_STARS, n | 0));
       geo.setDrawRange(0, count);
-    },
-    /** Put star `i` in direction `dir` (a unit vector): the newborn one, where its lantern went out. */
-    place(i, dir) {
-      if (i < 0 || i >= MAX_STARS) return;
-      pos[i * 3] = dir.x * radius;
-      pos[i * 3 + 1] = dir.y * radius;
-      pos[i * 3 + 2] = dir.z * radius;
-      geo.attributes.position.needsUpdate = true;
     },
     flash(i, k) {
       flashing = i;
