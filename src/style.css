@@ -1731,9 +1731,9 @@ dialog.surprise-sheet img.emoji { display: inline-block; width: 1.15em; height: 
   color: #fff; letter-spacing: 0.12em; text-shadow: 0 2px 10px rgba(0, 0, 0, 0.65);
 }
 .trip-line {
-  /* a film's subtitles: white words low on the screen (just over the prompt) on a soft dark band, who is speaking
-     in their colour */
-  position: absolute; left: 50%; bottom: calc(max(18px, env(safe-area-inset-bottom)) + 92px); translate: -50% 0;
+  /* a film's subtitles: white words at the foot of the screen on a soft dark band, who is speaking in their colour
+     (Danial's lines in the memories, and under the wish lantern). While one is up, the prompt steps up over it. */
+  position: absolute; left: 50%; bottom: calc(max(14px, env(safe-area-inset-bottom)) + 8px); translate: -50% 0;
   margin: 0; max-width: min(90vw, 760px); width: max-content; padding: 6px 16px; direction: rtl; text-align: center;
   font: 600 clamp(16px, 2.5vw, 22px)/1.65 'Vazirmatn Variable', system-ui, sans-serif; color: #fffdf6;
   background: rgba(10, 6, 2, 0.42); border-radius: 8px; box-decoration-break: clone; -webkit-box-decoration-break: clone;
@@ -1741,6 +1741,12 @@ dialog.surprise-sheet img.emoji { display: inline-block; width: 1.15em; height: 
   opacity: 0; transition: opacity 0.45s ease;
 }
 .trip-line.is-on { opacity: 1; }
+.prompt { transition: bottom 0.35s ease; }
+body:has(.trip-line.is-on) .prompt { bottom: calc(max(14px, env(safe-area-inset-bottom)) + 84px); }
+/* on a touch screen the stick and the jump button hold the two bottom corners: the line keeps between them */
+@media (pointer: coarse) {
+  .trip-line { max-width: calc(100vw - 2 * (env(safe-area-inset-left, 0px) + 168px)); font-size: clamp(14px, 2.2vw, 19px); }
+}
 .trip-who { color: #a9d0ff; font-weight: 800; margin-inline-end: 0.4em; }
 .trip-line.is-her .trip-who { color: #ffb8cf; }
 .trip .emoji { height: 1.15em; width: auto; vertical-align: -0.2em; margin: 0 0.08em; }
@@ -1773,8 +1779,14 @@ dialog.memory-sheet .chip.memory-trip[hidden] { display: none; }
 dialog.memory-sheet .chip.memory-trip:hover { filter: brightness(1.05); }
 .memory-trip .emoji { height: 1.1em; width: auto; vertical-align: -0.2em; }
 @media (max-width: 760px) {
-  .trip-line { bottom: calc(max(18px, env(safe-area-inset-bottom)) + 254px); }
   .trip-title { top: 13vh; }
+  /* the prompt is over the stick here already: the line fits under it */
+  body:has(.trip-line.is-on) .prompt { bottom: 186px; }
+}
+/* a phone held upright has no room between them: the line goes just over the stick, and the prompt over the line */
+@media (max-width: 640px) {
+  .trip-line { bottom: calc(max(18px, env(safe-area-inset-bottom)) + 150px); max-width: 92vw; }
+  body:has(.trip-line.is-on) .prompt { bottom: 268px; }
 }
 @media (prefers-reduced-motion: reduce) { .trip-title, .trip-line { transition-duration: 0.2s; } }
 
