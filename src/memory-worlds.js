@@ -82,7 +82,14 @@ function softDot(inner = 'rgba(255,255,255,1)', outer = 'rgba(255,255,255,0)') {
 }
 
 // a cloud: a handful of overlapping soft blobs
+// (kept: a cloud drawn once is shared by every place and sprite that asks for the same one)
+const clouds = new Map();
 function cloudTexture(seed, tint = '255,255,255') {
+  const key = `${seed}|${tint}`;
+  if (!clouds.has(key)) clouds.set(key, drawCloud(seed, tint));
+  return clouds.get(key);
+}
+function drawCloud(seed, tint) {
   const r = rng(seed);
   return canvasTexture(256, 128, (ctx, w, h) => {
     for (let i = 0; i < 14; i += 1) {
@@ -150,14 +157,19 @@ function skyDome({ top, mid, horizon, below = horizon, sunDir = [0, 0.3, -1], su
 
 // A heightfield: `height(x, z)` and `color(x, y, z, out)` in the place's coordinates. Flat-shaded, so ridges and
 // slopes read as facets in the soft light, the way the rest of the house is drawn.
-function terrain({ w, d, segW, segD, cx = 0, cz = 0, height, color, flat = true }) {
+// A generator: it hands control back every so many vertices, so a place can be built a slice at a time between
+// frames (see buildInSlices) instead of in one long stall.
+function* terrain({ w, d, segW, segD, cx = 0, cz = 0, height, color, flat = true }) {
+  yield;
   const geo = new THREE.PlaneGeometry(w, d, segW, segD);
   geo.rotateX(-Math.PI / 2);
   geo.translate(cx, 0, cz);
+  yield;
   const pos = geo.attributes.position;
   const col = new Float32Array(pos.count * 3);
   const c = new THREE.Color();
   for (let i = 0; i < pos.count; i += 1) {
+    if (i % 1200 === 1199) yield;
     const x = pos.getX(i);
     const z = pos.getZ(i);
     const y = height(x, z);
@@ -168,6 +180,7 @@ function terrain({ w, d, segW, segD, cx = 0, cz = 0, height, color, flat = true 
     col[i * 3 + 2] = c.b;
   }
   geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  yield;
   geo.computeVertexNormals();
   const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: flat }));
   return mesh;
@@ -396,7 +409,7 @@ export function buildGate(photoUrl, glowColor = '#ffd98a') {
 
 // The ridge above the winding road: snow on the far peaks, brown earth and patches of snow round them, a flat
 // rock at the edge where they sat with his arm round her.
-export function buildMountain() {
+function* buildMountainSteps() {
   const r = rng(11);
   const group = new THREE.Group();
   const sky = skyDome({ top: '#7aa3d4', mid: '#b9cde2', horizon: '#e7ecef', sunDir: [-0.45, 0.42, -0.6], sunColor: '#fff4dc', disc: 0, glow: 0.35 });
@@ -430,7 +443,7 @@ export function buildMountain() {
   const gravel = new THREE.Color('#8f7d68');
   const snow = new THREE.Color('#eef1f4');
   const dry = new THREE.Color('#a08a63');
-  const ground = terrain({
+  const ground = yield* terrain({
     w: 320, d: 200, segW: 150, segD: 100, cz: -55,
     height,
     color(x, y, z, c) {
@@ -447,7 +460,7 @@ export function buildMountain() {
   group.add(ground);
 
   // the far range: snow above, bare rock below, sharp ridges
-  const range = terrain({
+  const range = yield* terrain({
     w: 560, d: 95, segW: 190, segD: 34, cz: -162,
     height(x, z) {
       const ridged = (px, pz) => 1 - Math.abs(2 * vnoise(px, pz) - 1);
@@ -527,6 +540,7 @@ export function buildMountain() {
     c.set(r() < 0.5 ? '#8a7b6c' : '#6d5f52').offsetHSL(0, 0, (r() - 0.5) * 0.1);
     return true;
   }));
+  yield;
   const tuftGeo = new THREE.ConeGeometry(0.035, 0.38, 3);
   tuftGeo.translate(0, 0.19, 0);
   group.add(scatter(tuftGeo, new THREE.MeshLambertMaterial({ color: '#ffffff' }), 420, (i, d, c) => {
@@ -541,6 +555,7 @@ export function buildMountain() {
     c.set('#b79c62').offsetHSL(0, -0.05, (r() - 0.5) * 0.12);
     return true;
   }));
+  yield;
   const patchMat = new THREE.MeshLambertMaterial({ color: '#f1f3f6' });
   for (let i = 0; i < 9; i += 1) {
     const geo = new THREE.CircleGeometry(1, 14);
@@ -606,7 +621,7 @@ export function buildMountain() {
 
 // The road through the fog: a pale wet road along a green hill, the hill going up into the cloud behind them,
 // a rail on the valley side, fog drifting across.
-export function buildFog() {
+function* buildFogSteps() {
   const r = rng(23);
   const group = new THREE.Group();
   const fogColor = '#ccd3cf';
@@ -626,7 +641,7 @@ export function buildFog() {
   const hillLight = new THREE.Color('#8d9860');
   const earth = new THREE.Color('#857559');
   const gravel = new THREE.Color('#a39d8f');
-  group.add(terrain({
+  group.add(yield* terrain({
     w: 160, d: 100, segW: 140, segD: 90, cz: -10,
     height,
     color(x, y, z, c) {
@@ -638,6 +653,7 @@ export function buildFog() {
       c.lerp(earth, smoothstep(0.58, 0.72, streak) * 0.75);
     },
   }));
+  yield;
   // the road: pale concrete, damp, a worn line down the middle
   const roadTex = canvasTexture(512, 128, (ctx, w, h) => {
     ctx.fillStyle = '#c4bfb5';
@@ -686,6 +702,7 @@ export function buildFog() {
     c.set(r() < 0.5 ? '#4d5f36' : '#5d6e3f').offsetHSL(0, 0, (r() - 0.5) * 0.06);
     return true;
   }));
+  yield;
   const pines = [];
   for (let i = 0; i < 46; i += 1) {
     const x = (r() - 0.5) * 120;
@@ -701,6 +718,7 @@ export function buildFog() {
     c.set('#3e5233').offsetHSL(0, 0, (r() - 0.5) * 0.05);
     return true;
   }));
+  yield;
   group.add(scatter(new THREE.OctahedronGeometry(0.045, 0), new THREE.MeshLambertMaterial({ color: '#ffffff', emissive: '#555555' }), 420, (i, d, c) => {
     const x = (r() - 0.5) * 40;
     const z = -3.6 - r() * 6;
@@ -708,6 +726,7 @@ export function buildFog() {
     c.set(r() < 0.85 ? '#f4f4ee' : '#f2d97a');
     return true;
   }));
+  yield;
   // fog banks drifting across
   const fogTex = cloudTexture(77, '240,243,241');
   const banks = [];
@@ -745,7 +764,7 @@ export function buildFog() {
 }
 
 // The spring park: low sun through fresh leaves, long grass, flowers, a fallen log to sit on, butterflies.
-export function buildSpring() {
+function* buildSpringSteps() {
   const r = rng(37);
   const group = new THREE.Group();
   const sunDir = new THREE.Vector3(-0.55, 0.32, -0.7).normalize();
@@ -765,7 +784,7 @@ export function buildSpring() {
   const grassLight = new THREE.Color('#8fc554');
   const shade = new THREE.Color('#467329');
   const litter = new THREE.Color('#7b6646');
-  group.add(terrain({
+  group.add(yield* terrain({
     w: 230, d: 230, segW: 110, segD: 110,
     height,
     color(x, y, z, c) {
@@ -776,6 +795,7 @@ export function buildSpring() {
     },
     flat: false,
   }));
+  yield;
   // trees round the clearing: big ones and young thin ones, the way the park in the photo has them
   const trees = [];
   const spots = [];
@@ -790,6 +810,7 @@ export function buildSpring() {
     trees.push(treeParts(r, x, z, { height: young ? 5.5 + r() * 2 : 6 + r() * 3, crown: young ? 1.4 : 2.2 + r() * 1.2, lean: (r() - 0.5) * 0.12, young }));
   });
   group.add(buildTrees(trees, { bark: '#6a5444', leaves: '#7fbf4c', leafVar: 0.14, seed: 8 }));
+  yield;
   // long grass, flowers
   const tuft = new THREE.ConeGeometry(0.03, 0.3, 3);
   tuft.translate(0, 0.15, 0);
@@ -805,6 +826,7 @@ export function buildSpring() {
     c.set(r() < 0.6 ? '#6aa53f' : '#88bf52').offsetHSL(0, 0, (r() - 0.5) * 0.1);
     return true;
   }));
+  yield;
   const petals = ['#ffd84a', '#ffffff', '#c7a3f2', '#ffb3c7'];
   group.add(scatter(new THREE.IcosahedronGeometry(0.05, 0), new THREE.MeshLambertMaterial({ color: '#ffffff', emissive: '#333333' }), 320, (i, d, c) => {
     const a = r() * Math.PI * 2;
@@ -816,6 +838,7 @@ export function buildSpring() {
     c.set(petals[Math.floor(r() * petals.length)]);
     return true;
   }));
+  yield;
   // the fallen log they sit on (its top at seat height), a little moss, two mushrooms
   const log = new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.3, 2.7, 12), new THREE.MeshLambertMaterial({ color: '#6b5242', flatShading: true }));
   log.rotation.z = Math.PI / 2;
@@ -925,7 +948,7 @@ export function buildSpring() {
 
 // The street at blue hour: sand-coloured apartment fronts with balconies, wires across, a tree, the lamps coming
 // on, the windows lighting one by one -- and the moon up between the roofs.
-export function buildStreet() {
+function* buildStreetSteps() {
   const r = rng(53);
   const group = new THREE.Group();
   const sky = skyDome({ top: '#2f548f', mid: '#6f94c6', horizon: '#efc89f', below: '#3a3530', sunDir: [0.15, 0.02, -1], sunColor: '#ffb783', glow: 0.75 });
@@ -1002,6 +1025,7 @@ export function buildStreet() {
     kerb.position.set(s * 4.05, 0.03, -50);
     group.add(kerb);
   });
+  yield;
 
   // the buildings: a facade texture per style, tiled per floor; lit windows glow from an emissive copy
   const styles = ['#d8c3a0', '#cdb48c', '#e4d6bc', '#c2a57e', '#d9c9ad'];
@@ -1096,12 +1120,14 @@ export function buildStreet() {
       z -= w;
     }
   });
+  yield;
   group.add(scatter(new THREE.BoxGeometry(0.75, 0.12, 2.4), balconyMat, balconies.length, (i, d, c) => {
     const b = balconies[i];
     d.position.set(b.x, b.y, b.z);
     c.set('#efe4cf');
     return true;
   }));
+  yield;
 
   // wires across the street and along it
   const wire = [];
@@ -1159,6 +1185,7 @@ export function buildStreet() {
   // two street trees and a few parked cars
   const trees = [treeParts(r, 5.1, 9, { height: 7, crown: 2.3 }), treeParts(r, -5.1, -9, { height: 6.5, crown: 2.1 }), treeParts(r, 5.1, -22, { height: 7.5, crown: 2.4 })];
   group.add(buildTrees(trees, { bark: '#5a4a3e', leaves: '#5e8a45', seed: 14 }));
+  yield;
   const carSpots = [[-3.1, 13, '#e9e9e6'], [3.1, 4.5, '#2c2f35'], [-3.1, -6, '#9aa0a8'], [3.1, -14, '#7d1d22'], [-3.1, -25, '#e9e9e6'], [3.1, -33, '#43566e']];
   const cars = [];
   carSpots.forEach(([x, z, color]) => {
@@ -1208,7 +1235,7 @@ export function buildStreet() {
 
 // The park in autumn: tall trees gone yellow and orange, the ground under them all fallen leaves, a strip of grass
 // still green, benches and lamps along it, a few people far off -- and leaves coming down round the two of them.
-export function buildAutumn() {
+function* buildAutumnSteps() {
   const r = rng(61);
   const group = new THREE.Group();
   const sunDir = new THREE.Vector3(0.55, 0.26, -0.8).normalize();
@@ -1222,7 +1249,7 @@ export function buildAutumn() {
   const pale = new THREE.Color('#dcc08a');
   const brown = new THREE.Color('#87664a');
   const grass = new THREE.Color('#6d8a3c');
-  group.add(terrain({
+  group.add(yield* terrain({
     w: 220, d: 220, segW: 110, segD: 110,
     height,
     color(x, y, z, c) {
@@ -1235,6 +1262,7 @@ export function buildAutumn() {
     },
     flat: false,
   }));
+  yield;
   // the trees: tall trunks, crowns yellow, orange and a few still green-gold, close round the clearing and
   // thickening into a wood behind it
   const groups = [[], [], []];
@@ -1253,8 +1281,11 @@ export function buildAutumn() {
     groups[i % 7 === 3 ? 2 : i % 2].push(t);
   });
   group.add(buildTrees(groups[0], { bark: '#4a3b30', leaves: '#e0b13a', leafVar: 0.14, seed: 4 }));
+  yield;
   group.add(buildTrees(groups[1], { bark: '#4d3d31', leaves: '#d27b2c', leafVar: 0.12, seed: 5 }));
+  yield;
   group.add(buildTrees(groups[2], { bark: '#463a30', leaves: '#a9a23e', leafVar: 0.1, seed: 6 }));
+  yield;
   const allTrees = groups.flat();
   // the leaves on the ground: thousands of little flat ones, every colour of the season
   const leafGeo = new THREE.PlaneGeometry(0.13, 0.08);
@@ -1271,6 +1302,7 @@ export function buildAutumn() {
     c.set(fallen[Math.floor(r() * fallen.length)]).offsetHSL(0, 0, (r() - 0.5) * 0.08);
     return true;
   }));
+  yield;
   // benches and lamps along the edge of the lawn
   const wood = new THREE.MeshLambertMaterial({ color: '#7a5636' });
   const iron = new THREE.MeshLambertMaterial({ color: '#2b2f2c' });
@@ -1365,7 +1397,7 @@ export function buildAutumn() {
 
 // The top of a ridge in the wind: a broad crown of dry earth and stones, old snow lying in streaks down the slopes,
 // and range after range of bare brown mountains going pale into the haze.
-export function buildRidge() {
+function* buildRidgeSteps() {
   const r = rng(71);
   const group = new THREE.Group();
   const sunDir = new THREE.Vector3(-0.35, 0.38, -0.85).normalize();
@@ -1414,10 +1446,10 @@ export function buildRidge() {
     // and on the far tops
     if (y > 10 + (fbm(x * 0.03, z * 0.03) - 0.5) * 14) c.lerp(snow, 0.8);
   };
-  const near = terrain({ w: 90, d: 90, segW: 90, segD: 90, height, color: colour });
+  const near = yield* terrain({ w: 90, d: 90, segW: 90, segD: 90, height, color: colour });
   group.add(near);
   // the far country: the same land, coarser, sunk a little where the near piece lies over it
-  const far = terrain({
+  const far = yield* terrain({
     w: 760, d: 760, segW: 150, segD: 150,
     height: (x, z) => height(x, z) - (Math.abs(x) < 46 && Math.abs(z) < 46 ? 3 : 0),
     color: colour,
@@ -1436,6 +1468,7 @@ export function buildRidge() {
     c.set(r() < 0.5 ? '#867565' : '#6b5d50').offsetHSL(0, 0, (r() - 0.5) * 0.1);
     return true;
   }));
+  yield;
   const tuftGeo = new THREE.ConeGeometry(0.035, 0.34, 3);
   tuftGeo.translate(0, 0.17, 0);
   const tufts = [];
@@ -1450,6 +1483,7 @@ export function buildRidge() {
     tufts.push(i);
     return true;
   }));
+  yield;
   const patchMat = new THREE.MeshLambertMaterial({ color: '#f1f3f5' });
   for (let i = 0; i < 7; i += 1) {
     const geo = new THREE.CircleGeometry(1, 14);
@@ -1532,7 +1566,7 @@ export function buildRidge() {
 
 // The long road: a narrow strip of old asphalt running dead straight to the edge of the world between a field of
 // straw on one side and fresh ploughed earth on the other, low mountains on the horizon and a huge sky of clouds.
-export function buildPlain() {
+function* buildPlainSteps() {
   const r = rng(83);
   const group = new THREE.Group();
   const sunDir = new THREE.Vector3(0.55, 0.5, 0.35).normalize();
@@ -1543,10 +1577,11 @@ export function buildPlain() {
     const rad = 90 + r() * 80;
     const y = 22 + r() * 40;
     const s = 50 + r() * 70;
-    const top = new THREE.Sprite(new THREE.SpriteMaterial({ map: cloudTexture(100 + i), transparent: true, opacity: 0.95, depthWrite: false, fog: false }));
+    const top = new THREE.Sprite(new THREE.SpriteMaterial({ map: cloudTexture(100 + (i % 6)), transparent: true, opacity: 0.95, depthWrite: false, fog: false }));
     top.position.set(Math.cos(a) * rad, y, Math.sin(a) * rad);
     top.scale.set(s, s * 0.38, 1);
-    const base = new THREE.Sprite(new THREE.SpriteMaterial({ map: cloudTexture(140 + i, '170,180,195'), transparent: true, opacity: 0.6, depthWrite: false, fog: false }));
+    const base = new THREE.Sprite(new THREE.SpriteMaterial({ map: cloudTexture(140 + (i % 4), '170,180,195'), transparent: true, opacity: 0.6, depthWrite: false, fog: false }));
+    if (i % 4 === 3) yield;
     base.position.set(Math.cos(a) * rad, y - s * 0.07, Math.sin(a) * rad);
     base.scale.set(s * 0.9, s * 0.2, 1);
     sky.add(base, top);
@@ -1575,7 +1610,7 @@ export function buildPlain() {
   const ploughedDark = new THREE.Color('#574234');
   const verge = new THREE.Color('#a59a7c');
   const hills = new THREE.Color('#8592a3');
-  group.add(terrain({
+  group.add(yield* terrain({
     w: 760, d: 760, segW: 190, segD: 190,
     height,
     color(x, y, z, c) {
@@ -1586,6 +1621,7 @@ export function buildPlain() {
       if (y > 1) c.lerp(hills, smoothstep(1, 8, y));
     },
   }));
+  yield;
   // the furrows: long dark lines in the ploughed field, a few near ones, running away along the road
   const furrowMat = new THREE.MeshLambertMaterial({ color: '#4c392d' });
   for (let i = 0; i < 26; i += 1) {
@@ -1646,6 +1682,7 @@ export function buildPlain() {
     c.set(side < 0 ? '#c2a86a' : '#a38c5c').offsetHSL(0, -0.05, (r() - 0.5) * 0.12);
     return true;
   }));
+  yield;
   // clods in the near ploughed field
   group.add(scatter(new THREE.DodecahedronGeometry(1, 0), new THREE.MeshLambertMaterial({ color: '#ffffff', flatShading: true }), 260, (i, d, c) => {
     const x = 3.6 + r() * 22;
@@ -1657,10 +1694,12 @@ export function buildPlain() {
     c.set('#5e4738').offsetHSL(0, 0, (r() - 0.5) * 0.08);
     return true;
   }));
+  yield;
   // a line of poplars far down the road, and the power line along the left edge
   const trees = [];
   for (let i = 0; i < 12; i += 1) trees.push(treeParts(r, -14 - r() * 6, -120 - i * 9 - r() * 4, { height: 9, crown: 1.3, young: true }));
   group.add(buildTrees(trees, { bark: '#5a4a3c', leaves: '#7d8e46', seed: 9 }));
+  yield;
   const poleMat = new THREE.MeshLambertMaterial({ color: '#6d5a48' });
   for (let z = 10; z > -330; z -= 38) {
     const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.13, 7, 6), poleMat);
@@ -1689,6 +1728,52 @@ export function buildPlain() {
     },
   };
 }
+
+// ---------- building a place: all at once, or a slice at a time ------------------------------------------------
+
+/** Run a place's building steps to the end and return the place. */
+export function finishBuild(steps) {
+  let r = steps.next();
+  while (!r.done) r = steps.next();
+  return r.value;
+}
+
+/**
+ * Build a place a slice at a time: each call runs its steps for about `budgetMs` and returns the place once it is
+ * done (null until then). `now` is the clock (Date.now: it moves while the steps run, in every browser).
+ */
+export function buildInSlices(steps, now = Date.now) {
+  let done = null;
+  return {
+    step(budgetMs) {
+      if (done) return done;
+      const t0 = now();
+      do {
+        const r = steps.next();
+        if (r.done) { done = r.value; return done; }
+      } while (now() - t0 < budgetMs);
+      return null;
+    },
+    finish() {
+      if (!done) done = finishBuild(steps);
+      return done;
+    },
+    get done() { return !!done; },
+  };
+}
+
+/** Each place's building steps (a generator), for building it in slices between frames. */
+export const WORLD_STEPS = {
+  mountain: buildMountainSteps, fog: buildFogSteps, spring: buildSpringSteps, street: buildStreetSteps,
+  autumn: buildAutumnSteps, ridge: buildRidgeSteps, plain: buildPlainSteps,
+};
+export const buildMountain = () => finishBuild(buildMountainSteps());
+export const buildFog = () => finishBuild(buildFogSteps());
+export const buildSpring = () => finishBuild(buildSpringSteps());
+export const buildStreet = () => finishBuild(buildStreetSteps());
+export const buildAutumn = () => finishBuild(buildAutumnSteps());
+export const buildRidge = () => finishBuild(buildRidgeSteps());
+export const buildPlain = () => finishBuild(buildPlainSteps());
 
 export const WORLD_BUILDERS = {
   mountain: buildMountain, fog: buildFog, spring: buildSpring, street: buildStreet,

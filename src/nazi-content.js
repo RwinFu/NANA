@@ -223,7 +223,9 @@ edition.trips = {
   sit: 'کنار هم بشینیم',
   stand: 'بلند شدن',
   kicker: 'یه خاطره',
+  // the lines are subtitles at the foot of the screen: Danial's (plain strings; `{ who: 'her', text }` would be Nazanin's)
   who: 'دانیال',
+  whoHer: 'نازنین',
   skip: 'رد کردن',
   count: '{n} از {total} خاطره‌ی جادویی رو رفتی ✨',
   allDone: 'همه‌ی خاطره‌های جادویی رو رفتی 💛 هر وقت دلت خواست، برگرد',

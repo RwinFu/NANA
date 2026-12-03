@@ -18,7 +18,8 @@
 // everything in the castle that reacts to where she is (the front door, the town, the surprise), and the castle's
 // collisions are swapped for the place's own while she is there (setSolidOverride in src/controls.js).
 import * as THREE from 'three';
-import { WORLD_BUILDERS, buildGate } from './memory-worlds.js';
+import { WORLD_BUILDERS, WORLD_STEPS, buildGate } from './memory-worlds.js';
+import { createWarmup, lightsOf, drawablesOf, texturesOf, FRAME } from './warmup.js';
 import { createPortalView, createPortalSurface, createStream, dissolveScale, divePoint, span } from './portal.js';
 
 export const TRIP_ORIGIN = Object.freeze({ x: 600, z: -20 });
@@ -32,6 +33,7 @@ export const TRIP = Object.freeze({
   still: 1.9, // the photo's own shot, held, with them in it
   pull: 2.3, // the camera comes round behind her
   line2: 7.5, // into the stay, Danial's second line
+  lineGap: 6.2, // and each line after it (Nazanin's answer), this long after the one before
   lineFor: 5.6, // how long a line stays up
 });
 
@@ -186,6 +188,13 @@ export function faceToward(x, z, tx, tz) {
 }
 
 /** The phase a trip is in after `t` seconds of it, and how far through it (0..1). Used by the update and tests. */
+/** A trip line: a string is Danial's; `{ who: 'her', text }` is Nazanin's. */
+export function lineOf(entry) {
+  if (!entry) return { her: false, text: '' };
+  if (typeof entry === 'string') return { her: false, text: entry };
+  return { her: entry.who === 'her', text: entry.text ?? '' };
+}
+
 export function phaseAt(order, t) {
   let at = 0;
   for (const [name, len] of order) {
@@ -215,6 +224,7 @@ function buildOverlay(data, say) {
   const title = el('div', 'trip-title', root);
   const kicker = el('p', 'trip-kicker', title);
   const name = el('h2', '', title);
+  // the lines: subtitles at the foot of the screen, with who is speaking (Danial, or Nazanin answering him)
   const line = el('p', 'trip-line', root);
   const who = el('b', 'trip-who', line);
   const text = el('span', 'trip-text', line);
@@ -226,7 +236,7 @@ function buildOverlay(data, say) {
   skip.type = 'button';
   skip.textContent = `${data.skip ?? 'رد کردن'} ›`;
   document.body.append(root);
-  return { root, vignette, photo, veil, title, kicker, name, line, text, back, skip };
+  return { root, vignette, photo, veil, title, kicker, name, line, who, text, back, skip };
 }
 
 /**
@@ -333,12 +343,18 @@ export function createTrips({ scene, renderer, camera, controls, hero, audio, da
     if (!def) return null;
     const staging = STAGING[def.world];
     const builder = WORLD_BUILDERS[def.world];
-    if (!staging || !builder) return null;
-    return { id, def, staging, builder };
+    const steps = WORLD_STEPS[def.world];
+    if (!staging || !builder || !steps) return null;
+    return { id, def, staging, builder, steps, key: `place:${def.world}` };
   }
+  /** The place, ready: if it is not yet (src/warmup.js got there first, most times), the rest of it right now. */
   function worldFor(place, image) {
-    if (worlds.has(place.def.world)) return worlds.get(place.def.world);
-    const built = place.builder();
+    prepare(place, image);
+    prep.finish(place.key);
+    return worlds.get(place.def.world);
+  }
+  /** Put a built place together: its scene, the golden frame home, its walls. */
+  function assemble(place, image, built) {
     const s = new THREE.Scene();
     s.background = built.background;
     s.fog = built.fog;
@@ -393,17 +409,90 @@ export function createTrips({ scene, renderer, camera, controls, hero, audio, da
       if (y < 0.9 && !built.walk(lx, lz, m)) return true;
       return false;
     };
-    const w = { scene: s, built, gate, seat, solid, compiled: false };
+    const w = { scene: s, built, gate, seat, solid };
     worlds.set(place.def.world, w);
     return w;
   }
+
+  // ---- getting ready, a little at a time (src/warmup.js) ----
+  // Every place is built, its pictures sent to the graphics card and its shaders compiled -- for the portal's
+  // window and for the screen, the two of them (in what they wore there) and the birds in its light -- a few
+  // milliseconds a frame while she walks about the hall, nearest frame first; and the hall's own shaders for the
+  // window home. So that the way between the two worlds has nothing left to build on the frame it is first drawn.
+  const prep = createWarmup(renderer, camera);
+  function prepare(place, image) {
+    return prep.add(place.key, function* placeSteps() {
+      if (!worlds.has(place.def.world)) {
+        const built = yield* place.steps();
+        assemble(place, image, built);
+        yield FRAME;
+      }
+      const w = worlds.get(place.def.world);
+      const lights = lightsOf(w.scene);
+      // the two of them as they will be there: listed in what they wore that day, put on and taken off in the same
+      // moment (not while they are wearing another place's: then as they are)
+      const outfit = place.def.outfit ?? null;
+      let couple;
+      if (outfit && !hero.outfitOn?.()) {
+        hero.setOutfit?.(outfit);
+        couple = drawablesOf(hero.root);
+        hero.setOutfit?.(null);
+      } else couple = drawablesOf(hero.root);
+      yield;
+      const birds = (hooks.birds()?.parts?.() ?? []).flatMap((o) => drawablesOf(o));
+      const both = [...drawablesOf(w.scene), ...couple, ...birds, ...drawablesOf(dustOn.points)];
+      const screenOnly = drawablesOf(gateSurface.mesh);
+      for (const tex of texturesOf([...both, ...screenOnly], w.scene)) yield* prep.upload(tex);
+      const rt = view.target();
+      for (const target of [rt, null]) {
+        for (const [o, m] of both) yield* prep.compile(o, m, lights, target);
+      }
+      for (const [o, m] of screenOnly) yield* prep.compile(o, m, lights, null);
+      return w;
+    });
+  }
+  // the hall drawn into the window home (linear light, its own shaders), and the portal's pieces on its screen
+  prep.add('hall', function* hallSteps() {
+    const lights = lightsOf(scene);
+    for (const o of [hallSurface.mesh, dustOff.points, dustOn.points]) {
+      for (const [x, m] of drawablesOf(o)) yield* prep.compile(x, m, lights, null);
+    }
+    const rt = view.target();
+    for (const [o, m] of drawablesOf(scene)) yield* prep.compile(o, m, lights, rt);
+  });
+  /** What to get ready now: the trip's own place, then the hall; in the hall, the nearest place not ready yet (the
+   * hall itself straight after the first). */
+  function nextJob() {
+    if (trip) return prep.done(trip.place.key) ? 'hall' : trip.place.key;
+    if (hooks.canPrepare && !hooks.canPrepare()) return null;
+    let best = null;
+    let bestD = Infinity;
+    const her = hero.root.position;
+    portals.forEach((f) => {
+      const place = placeFor(f.memory.id);
+      if (!place || prep.done(place.key)) return;
+      const d = Math.hypot(f.center.x - her.x, f.center.z - her.z);
+      if (d < bestD) { bestD = d; best = [place, f]; }
+    });
+    if (!best) return prep.done('hall') ? null : 'hall';
+    // the hall's window home is needed on every way back: straight after the first place
+    if (!prep.done('hall') && prep.keys().some((k) => k !== 'hall' && prep.done(k))) return 'hall';
+    prepare(best[0], best[1].memory.image);
+    return best[0].key;
+  }
+  // how long the way in may wait for its place, at the frame, before it is finished there and then
+  const HOLD_MAX = 2.5;
 
   // ---- the words ----
   function showTitle(on) {
     ui.title.classList.toggle('is-on', on);
   }
-  function showLine(text) {
+  /** A line as a subtitle: a string is Danial's, `{ who: 'her', text }` Nazanin's. */
+  function showLine(entry) {
+    const { her, text } = lineOf(entry);
     if (!text) return;
+    ui.who.textContent = `${her ? data.whoHer ?? 'نازنین' : data.who ?? 'دانیال'}:`;
+    ui.line.classList.toggle('is-her', her);
     hooks.say(ui.text, text);
     ui.line.classList.remove('is-on');
     void ui.line.offsetWidth;
@@ -472,7 +561,6 @@ export function createTrips({ scene, renderer, camera, controls, hero, audio, da
   const dustOff = createStream({ seed: 11 });
   const dustOn = createStream({ seed: 29 });
   const res = new THREE.Vector2();
-  let hallWarmed = false;
 
   /** Is the camera, and the frame, in the hall (a box: a straight flight between two points in it stays in it)? */
   function inHall(v) {
@@ -509,47 +597,6 @@ export function createTrips({ scene, renderer, camera, controls, hero, audio, da
     const k = Math.max(0.001, Math.min(1, s));
     hero.root.scale.setScalar(k);
     if (k < 1) hero.root.position.y += 0.8 * (1 - k);
-  }
-
-  /**
-   * The place's shaders, built while the camera walks up to the frame: for the screen and for the window (three.js
-   * builds a shader per target: a render target is drawn in linear light, the screen tone mapped), and the outfit
-   * they wear there, put on and taken off again in the same moment so it is compiled too. compileAsync hands the
-   * work to the driver's own threads where it can, so none of it is a stall on the frame it is first drawn.
-   */
-  function warmPlace(place, image) {
-    const w = worldFor(place, image);
-    if (w.warmed) return;
-    w.warmed = true;
-    if (!renderer.compileAsync) return;
-    const rt = view.target();
-    const was = renderer.getRenderTarget();
-    const outfit = place.def.outfit ?? null;
-    try {
-      // her gown and his coat through the window home (the hall's lights)
-      renderer.setRenderTarget(rt);
-      renderer.compileAsync(hero.root, camera, scene).catch(() => {});
-      if (outfit) hero.setOutfit?.(outfit);
-      [null, rt].forEach((target) => {
-        renderer.setRenderTarget(target);
-        renderer.compileAsync(w.scene, camera).catch(() => {});
-        renderer.compileAsync(hero.root, camera, w.scene).catch(() => {});
-      });
-    } catch { /* compiled on first draw instead */ }
-    if (outfit) hero.setOutfit?.(null);
-    renderer.setRenderTarget(was);
-  }
-  /** The hall's own shaders for the window home: once, a while into the first stay, when nothing else is going on. */
-  function warmHall() {
-    if (hallWarmed || !renderer.compileAsync) return;
-    hallWarmed = true;
-    const rt = view.target();
-    const was = renderer.getRenderTarget();
-    try {
-      renderer.setRenderTarget(rt);
-      renderer.compileAsync(scene, camera).catch(() => {});
-    } catch { /* compiled on first draw instead */ }
-    renderer.setRenderTarget(was);
   }
 
   /** Into the photo on frame `f`. `fromRect`: the photo's rectangle on screen, when it comes from the viewer. */
@@ -589,13 +636,9 @@ export function createTrips({ scene, renderer, camera, controls, hero, audio, da
     };
     shotFor(place, trip.shotPos, trip.shotLook);
     if (fromRect && !portal) trip.t = TRIP.approach; // the viewer's photo is already up close: no walk to the frame
-    // the place is built and its shaders compiled while the camera walks up to the frame and the photo grows, not
-    // in the one frame it is first drawn (the next task, so the click itself stays quick)
-    const warmFor = trip;
-    setTimeout(() => {
-      if (trip !== warmFor || trip.swapped) return;
-      warmPlace(place, f.memory.image);
-    }, 0);
+    // (most times the place is ready already: src/warmup.js; if not, it is got ready first, while the camera walks
+    // up to the frame -- and waits there for it a moment if need be)
+    prepare(place, f.memory.image);
     hooks.onFilm(true);
     hooks.releaseLook();
     // stop a dance; the place has its own pose for them
@@ -650,10 +693,6 @@ export function createTrips({ scene, renderer, camera, controls, hero, audio, da
     hero.root.updateMatrixWorld(true);
     w.built.group.updateMatrixWorld(true);
     shotFor(place, trip.shotPos, trip.shotLook);
-    if (!w.compiled) {
-      try { renderer.compile(w.scene, camera); } catch { /* compiled on first draw instead */ }
-      w.compiled = true;
-    }
     trip.swapped = true;
     if (trip.portal) {
       // they come out of the dust where the photo has them, in front of the window they came in by
@@ -859,8 +898,11 @@ export function createTrips({ scene, renderer, camera, controls, hero, audio, da
       lineTimer -= dt;
       if (lineTimer <= 0) hideLine();
     }
+    // a few milliseconds of getting ready (more for the place the camera is on its way into)
+    prep.tick(nextJob, trip && !trip.swapped ? 6 : 3);
     if (!trip) return;
     trip.t += dt;
+    holdForPlace();
     const w = trip.world;
     // the place lives while it is on the screen or in the window
     if (w && (trip.swapped || trip.view === 'place')) {
@@ -881,6 +923,19 @@ export function createTrips({ scene, renderer, camera, controls, hero, audio, da
     if (trip) tickAppear(t);
   }
 
+  /**
+   * On the way in, the moment the place is first drawn waits for it to be ready: the camera stays at the frame
+   * (the gold rings still running over it) or the photo stays over the screen, up to HOLD_MAX, and only then is
+   * the rest of it done there and then.
+   */
+  function holdForPlace() {
+    if (trip.dir !== 'in' || trip.swapped || trip.world || prep.done(trip.place.key)) return;
+    const edge = trip.portal ? PORTAL.approach : TRIP.approach + TRIP.grow;
+    if (trip.t <= edge) return;
+    trip.waited = (trip.waited ?? 0) + (trip.t - edge);
+    if (trip.waited < HOLD_MAX) trip.t = edge;
+  }
+
   function updateInPortal(dt, t) {
     const ph = phaseAt(ORDER_PORTAL_IN, trip.t);
     if (ph.name === 'approach') {
@@ -892,10 +947,7 @@ export function createTrips({ scene, renderer, camera, controls, hero, audio, da
       return;
     }
     if (ph.name === 'awaken' || ph.name === 'dive') {
-      if (!trip.world) {
-        warmPlace(trip.place, trip.f.memory.image);
-        trip.world = worldFor(trip.place, trip.f.memory.image);
-      }
+      if (!trip.world) trip.world = worldFor(trip.place, trip.f.memory.image);
       dust.forEach((d) => { d.quiet = d.f === trip.f; });
       let wake;
       let reveal;
@@ -981,12 +1033,13 @@ export function createTrips({ scene, renderer, camera, controls, hero, audio, da
       hooks.toast(data.walk, 4600);
     }
     if (walkOut()) return;
-    if (trip.lines < 2 && since > TRIP.line2) {
-      trip.lines = 2;
-      showLine(trip.place.def.lines?.[1]);
+    // the rest of the lines, one after another: Danial's second, then Nazanin's answer
+    const lines = trip.place.def.lines ?? [];
+    const n = trip.lines;
+    if (n >= 1 && n < lines.length && since > TRIP.line2 + (n - 1) * TRIP.lineGap) {
+      trip.lines = n + 1;
+      showLine(lines[n]);
     }
-    // the hall's shaders for the window home, while she walks about
-    if (!hallWarmed && since > 1.5) warmHall();
   }
 
   function updateIn() {
@@ -1252,6 +1305,16 @@ export function createTrips({ scene, renderer, camera, controls, hero, audio, da
         if (close) { hinted = true; hooks.toast(data.hint, 4200); }
       }
     },
+    /** What is ready (src/warmup.js): the places' and the hall's keys. */
+    prepared: () => prep.keys().filter((k) => prep.done(k)),
+    /** Get a frame's place (and the hall's window home) ready right now: for tests. */
+    prepareNow(id) {
+      const f = portals.find((x) => x.memory.id === id);
+      const place = f && placeFor(id);
+      if (place) worldFor(place, f.memory.image);
+      prep.finish('hall');
+    },
+    prepInfo: () => ({ keys: prep.keys(), waiting: prep.waiting, parallel: prep.parallel, next: trip ? null : nextJob() }),
     debug: () => trip && { id: trip.f.memory.id, dir: trip.dir, phase: (trip.dir === 'in' ? phaseAt(orderIn(), trip.t) : phaseAt(ORDER_OUT, trip.t)).name, t: +trip.t.toFixed(2), swapped: trip.swapped, seated: trip.seated, portal: trip.portal, view: trip.view, scale: +hero.root.scale.x.toFixed(3), cam: camera.position.toArray().map((v) => +v.toFixed(2)), gate: trip.world ? [TRIP_ORIGIN.x + trip.place.staging.gate.x, TRIP_ORIGIN.z + trip.place.staging.gate.z, trip.world.gate.group.rotation.y] : null },
   };
 }

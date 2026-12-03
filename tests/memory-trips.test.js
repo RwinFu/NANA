@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   TRIP, PORTAL, TRIP_ORIGIN, STAGING, smooth, easeInOut, approachDistance, coverRect, lerpRect, rectTransform, besideHer,
-  viewYaw, shotPullBack, faceToward, phaseAt,
+  viewYaw, shotPullBack, faceToward, phaseAt, lineOf,
 } from '../src/memory-trips.js';
 import { WORLD_BUILDERS } from '../src/memory-worlds.js';
 import { isSolid, setSolidOverride } from '../src/controls.js';
@@ -25,7 +25,9 @@ test('seven of the hall photos are doors, each into a place that exists, with tw
     assert.ok(WORLD_BUILDERS[p.world], `${id}: place ${p.world} is built`);
     assert.ok(STAGING[p.world], `${id}: place ${p.world} is staged`);
     assert.equal(p.lines.length, 2, `${id}: two lines`);
-    p.lines.forEach((l) => assert.ok(l.length > 6));
+    const said = p.lines.map(lineOf);
+    assert.deepEqual(said.map((l) => l.her), [false, false], `${id}: Danial's, both (no lines for Nazanin)`);
+    said.forEach((l) => assert.ok(l.text.length > 6));
     assert.ok(p.title);
   });
   ['hint', 'walk', 'enter', 'viewer', 'back', 'sit', 'stand', 'count', 'allDone'].forEach((k) => assert.ok(trips[k], k));
@@ -130,4 +132,22 @@ test('the overlay sits over the birds\' film and under the dialogs', () => {
   const css = read('src/style.css');
   const z = +css.match(/\.trip \{ position: fixed; inset: 0; z-index: (\d+);/)[1];
   assert.ok(z > 32 && z < 40);
+});
+
+test('the lines are subtitles: who is speaking (Danial or Nazanin, each in their colour) and the words, low on the screen', () => {
+  assert.deepEqual(lineOf('سلام'), { her: false, text: 'سلام' });
+  assert.deepEqual(lineOf({ who: 'her', text: 'سلام' }), { her: true, text: 'سلام' });
+  assert.deepEqual(lineOf(null), { her: false, text: '' });
+  assert.equal(trips.who, 'دانیال');
+  assert.equal(trips.whoHer, 'نازنین');
+  const css = read('src/style.css');
+  const block = css.slice(css.indexOf('.trip-line {'), css.indexOf('.trip .emoji'));
+  assert.match(block, /color: #fffdf6/);
+  assert.match(block, /text-shadow:/);
+  assert.doesNotMatch(block, /box-shadow/, 'no bubble');
+  assert.match(block, /\.trip-line\.is-her \.trip-who \{ color:/);
+  const src = read('src/memory-trips.js');
+  assert.match(src, /ui\.line\.classList\.toggle\('is-her', her\)/);
+  assert.match(src, /TRIP\.line2 \+ \(n - 1\) \* TRIP\.lineGap/);
+  assert.ok(TRIP.lineGap > TRIP.lineFor, 'one line is gone before the next');
 });
