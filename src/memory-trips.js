@@ -33,6 +33,7 @@ export const TRIP = Object.freeze({
   still: 1.9, // the photo's own shot, held, with them in it
   pull: 2.3, // the camera comes round behind her
   line2: 7.5, // into the stay, Danial's second line
+  lineGap: 6.2, // and each line after it (Nazanin's answer), this long after the one before
   lineFor: 5.6, // how long a line stays up
 });
 
@@ -187,6 +188,13 @@ export function faceToward(x, z, tx, tz) {
 }
 
 /** The phase a trip is in after `t` seconds of it, and how far through it (0..1). Used by the update and tests. */
+/** A trip line: a string is Danial's; `{ who: 'her', text }` is Nazanin's. */
+export function lineOf(entry) {
+  if (!entry) return { her: false, text: '' };
+  if (typeof entry === 'string') return { her: false, text: entry };
+  return { her: entry.who === 'her', text: entry.text ?? '' };
+}
+
 export function phaseAt(order, t) {
   let at = 0;
   for (const [name, len] of order) {
@@ -216,6 +224,7 @@ function buildOverlay(data, say) {
   const title = el('div', 'trip-title', root);
   const kicker = el('p', 'trip-kicker', title);
   const name = el('h2', '', title);
+  // the lines: subtitles at the foot of the screen, with who is speaking (Danial, or Nazanin answering him)
   const line = el('p', 'trip-line', root);
   const who = el('b', 'trip-who', line);
   const text = el('span', 'trip-text', line);
@@ -227,7 +236,7 @@ function buildOverlay(data, say) {
   skip.type = 'button';
   skip.textContent = `${data.skip ?? 'رد کردن'} ›`;
   document.body.append(root);
-  return { root, vignette, photo, veil, title, kicker, name, line, text, back, skip };
+  return { root, vignette, photo, veil, title, kicker, name, line, who, text, back, skip };
 }
 
 /**
@@ -478,8 +487,12 @@ export function createTrips({ scene, renderer, camera, controls, hero, audio, da
   function showTitle(on) {
     ui.title.classList.toggle('is-on', on);
   }
-  function showLine(text) {
+  /** A line as a subtitle: a string is Danial's, `{ who: 'her', text }` Nazanin's. */
+  function showLine(entry) {
+    const { her, text } = lineOf(entry);
     if (!text) return;
+    ui.who.textContent = `${her ? data.whoHer ?? 'نازنین' : data.who ?? 'دانیال'}:`;
+    ui.line.classList.toggle('is-her', her);
     hooks.say(ui.text, text);
     ui.line.classList.remove('is-on');
     void ui.line.offsetWidth;
@@ -1020,9 +1033,12 @@ export function createTrips({ scene, renderer, camera, controls, hero, audio, da
       hooks.toast(data.walk, 4600);
     }
     if (walkOut()) return;
-    if (trip.lines < 2 && since > TRIP.line2) {
-      trip.lines = 2;
-      showLine(trip.place.def.lines?.[1]);
+    // the rest of the lines, one after another: Danial's second, then Nazanin's answer
+    const lines = trip.place.def.lines ?? [];
+    const n = trip.lines;
+    if (n >= 1 && n < lines.length && since > TRIP.line2 + (n - 1) * TRIP.lineGap) {
+      trip.lines = n + 1;
+      showLine(lines[n]);
     }
   }
 
