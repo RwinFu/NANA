@@ -6,6 +6,7 @@
 // (the walk controls know no other ground), and everything else -- cliffs, hills, buildings -- rises or falls
 // away beyond the walk area. The trip moves the place's group to TRIP_ORIGIN, far from the castle.
 import * as THREE from 'three';
+import { buildDena } from './dena.js';
 
 // ---------- small helpers -------------------------------------------------------------------------------------
 
@@ -1566,6 +1567,19 @@ function* buildRidgeSteps() {
 
 // The long road: a narrow strip of old asphalt running dead straight to the edge of the world between a field of
 // straw on one side and fresh ploughed earth on the other, low mountains on the horizon and a huge sky of clouds.
+// where the car stands on the long road: its middle, a few steps ahead of where they stand (0, 0) facing +z,
+// turned a little so its front three-quarters shows over her shoulder
+export const PLAIN_CAR = Object.freeze({ x: 0.3, z: 9.2, turn: Math.PI + 0.24, halfW: 0.9, halfL: 2.32 });
+
+/** The box round a turned car on the ground, axis-aligned, for the walk. */
+export function carBox({ x, z, turn, halfW, halfL }) {
+  const c = Math.abs(Math.cos(turn));
+  const sn = Math.abs(Math.sin(turn));
+  const ex = halfW * c + halfL * sn;
+  const ez = halfL * c + halfW * sn;
+  return { x0: x - ex, x1: x + ex, z0: z - ez, z1: z + ez };
+}
+
 function* buildPlainSteps() {
   const r = rng(83);
   const group = new THREE.Group();
@@ -1708,6 +1722,12 @@ function* buildPlainSteps() {
     bar.position.set(-9, 6.7, z);
     group.add(pole, bar);
   }
+  // their black Dena, stopped in the middle of the road a few steps ahead of them, its nose turned to them
+  const car = buildDena();
+  car.position.set(PLAIN_CAR.x, 0.012, PLAIN_CAR.z);
+  car.rotation.y = PLAIN_CAR.turn;
+  group.add(car);
+  yield;
   const dust = motes({ count: 140, size: 0.035, color: '#fff2d6', box: [24, 5, 24], fall: 0, sway: 1.2, opacity: 0.5, seed: 21, additive: true });
   group.add(dust.points);
   const lights = [
@@ -1722,7 +1742,8 @@ function* buildPlainSteps() {
     fog: new THREE.Fog('#dae6ee', 70, 520),
     // a long stretch of the road and a little way into the fields on either side: room to walk
     walk: (x, z, m) => Math.abs(x) < 7.5 - m && z < 14 - m && z > -60 + m,
-    solids: [],
+    // the car, for her feet (the camera may look over its roof)
+    solids: [carBox(PLAIN_CAR)],
     update(dt, t, cam) {
       dust.update(dt, t, cam);
     },
