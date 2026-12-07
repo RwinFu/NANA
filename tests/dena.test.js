@@ -10,22 +10,42 @@ const ctx = new Proxy({}, {
 globalThis.document ??= { createElement: () => ({ width: 0, height: 0, getContext: () => ctx }) };
 
 const THREE = await import('three');
-const { buildDena, DENA, plan } = await import('../src/dena.js');
+const { buildDena, DENA, halfWidth, bottom, cabinTop, belt } = await import('../src/dena.js');
 const { WORLD_BUILDERS, PLAIN_CAR } = await import('../src/memory-worlds.js');
 const { STAGING } = await import('../src/memory-trips.js');
 
 test('the Dena is a sedan of its size, standing on its wheels', () => {
   const car = buildDena();
-  const box = new THREE.Box3().setFromObject(car.children.find((m) => m.isMesh));
+  const shadow = car.getObjectByName('dena-shadow');
+  shadow.visible = false;
+  const box = new THREE.Box3();
+  car.traverse((o) => { if (o.isMesh && o !== shadow) box.expandByObject(o); });
   const size = box.getSize(new THREE.Vector3());
-  assert.ok(Math.abs(size.z - DENA.length) < 0.12, `length ${size.z}`);
-  assert.ok(Math.abs(size.x - DENA.width) < 0.04, `width ${size.x}`);
-  const whole = new THREE.Box3().setFromObject(car);
-  assert.ok(whole.max.y > 1.4 && whole.max.y < 1.55, `height ${whole.max.y}`);
-  assert.ok(Math.abs(whole.min.y) < 0.01, 'its tyres on the ground');
-  // nose and tail drawn in from above, the doors full width
-  assert.equal(plan(0), 1);
-  assert.ok(plan(2.3) < 0.93 && plan(-2.3) < 0.95);
+  assert.ok(Math.abs(size.z - DENA.length) < 0.1, `length ${size.z}`);
+  assert.ok(size.x > DENA.width && size.x < 2.0, `width with the mirrors ${size.x}`);
+  assert.ok(box.max.y > 1.4 && box.max.y < 1.5, `height ${box.max.y}`);
+  assert.ok(Math.abs(box.min.y) < 0.01, 'its tyres on the ground');
+  // the body itself is 1.72 m across, drawn in at the nose and the tail
+  assert.equal(halfWidth(0) * 2, DENA.width);
+  assert.ok(halfWidth(2.3) < 0.76 && halfWidth(-2.29) < 0.79);
+  // merged by material: a few draws, not a hundred
+  assert.ok(car.children.length < 20, `${car.children.length} meshes`);
+});
+
+test('the body: wheel arches cut over the wheels, the glasshouse over the doors only', () => {
+  assert.ok(bottom(1.36) > 0.68 && bottom(-1.31) > 0.68, 'arches over the axles, a hand over the tyres');
+  assert.ok(bottom(1.36) - (DENA.wheel * 2) < 0.1);
+  assert.ok(bottom(0) < 0.3, 'the sill between them');
+  assert.ok(cabinTop(-0.3) > 1.4, 'the roof');
+  assert.equal(cabinTop(1.8), belt(1.8), 'no glasshouse over the bonnet');
+  assert.equal(cabinTop(-2), belt(-2), 'nor over the boot');
+  // the windscreen rises from the bonnet to the roof without a step
+  let last = cabinTop(1.02);
+  for (let z = 1.0; z > 0.2; z -= 0.02) {
+    const y = cabinTop(z);
+    assert.ok(y >= last - 1e-9, `rising at ${z}`);
+    last = y;
+  }
 });
 
 test('it stands in the middle of the long road, ahead of them, and she walks round it', () => {
