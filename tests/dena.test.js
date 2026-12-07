@@ -10,7 +10,7 @@ const ctx = new Proxy({}, {
 globalThis.document ??= { createElement: () => ({ width: 0, height: 0, getContext: () => ctx }) };
 
 const THREE = await import('three');
-const { buildDena, DENA, halfWidth, bottom, cabinTop, belt } = await import('../src/dena.js');
+const { buildDena, denaSteps, DENA, halfWidth, bottom, cabinTop, belt } = await import('../src/dena.js');
 const { WORLD_BUILDERS, PLAIN_CAR } = await import('../src/memory-worlds.js');
 const { STAGING } = await import('../src/memory-trips.js');
 
@@ -68,7 +68,26 @@ test('it stands in the middle of the long road, ahead of them, and she walks rou
   assert.ok(built.walk(PLAIN_CAR.x, box.z1 + 0.8, 0.3), 'and behind it');
 });
 
-test('the plain builds it in its own slice', () => {
+test('the plain builds it in slices of its own, none of them long: no stall on the way between the frames', () => {
   const src = readFileSync(new URL('../src/memory-worlds.js', import.meta.url), 'utf8');
-  assert.match(src, /const car = buildDena\(\);[\s\S]{0,200}group\.add\(car\);\s*yield;/);
+  assert.match(src, /yield;[\s\S]{0,300}const car = yield\* denaSteps\(\);[\s\S]{0,200}group\.add\(car\);\s*yield;/);
+  // warmed up once (the first run pays for the JIT), then timed slice by slice
+  const run = () => {
+    const steps = denaSteps();
+    const times = [];
+    let r;
+    do {
+      const t0 = performance.now();
+      r = steps.next();
+      times.push(performance.now() - t0);
+    } while (!r.done);
+    return { times, car: r.value };
+  };
+  run();
+  const { times, car } = run();
+  assert.ok(times.length >= 20, `${times.length} slices`);
+  const total = times.reduce((a, b) => a + b, 0);
+  assert.ok(Math.max(...times) < Math.max(12, total * 0.25), `longest slice ${Math.max(...times).toFixed(1)} ms of ${total.toFixed(1)}`);
+  // the same car as built at once
+  assert.equal(car.children.length, buildDena().children.length);
 });

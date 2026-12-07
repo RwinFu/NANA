@@ -203,7 +203,7 @@ function ring(z, scale = 1) {
   return pts.map(([x, y]) => [x * scale, yc + (y - yc) * scale]);
 }
 
-function loftBody() {
+function* loftBody() {
   const zs = [];
   const step = 0.025;
   for (let z = TAIL; z < NOSE - 1e-6; z += step) zs.push(z);
@@ -222,7 +222,11 @@ function loftBody() {
   ];
   const n = ring(0).length;
   const pos = [];
-  rings.forEach((r) => ring(r.at, r.k).forEach(([x, y]) => pos.push(x, y, r.z)));
+  for (let i = 0; i < rings.length; i += 1) {
+    const r = rings[i];
+    ring(r.at, r.k).forEach(([x, y]) => pos.push(x, y, r.z));
+    if (i % 48 === 47) yield;
+  }
   const idx = [];
   for (let i = 0; i < rings.length - 1; i += 1) {
     for (let j = 0; j < n; j += 1) {
@@ -236,7 +240,9 @@ function loftBody() {
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setIndex(idx);
+  yield;
   g.computeVertexNormals();
+  yield;
   // the two end faces, flat, on vertices of their own
   const cap = (r, front) => {
     const pts = ring(r.at, r.k);
@@ -480,28 +486,43 @@ function wheel(side, mats) {
 }
 
 /** Every mesh in `group` that shares a material, merged into one: a dozen draws for the whole car. */
-function mergeByMaterial(group) {
+/**
+ * One mesh per material, in steps: the pieces put into the car's own frame, then each material's merged on its
+ * own step. Kept indexed (a flat piece gets a plain index of its own), so the shared corners of the skin stay
+ * shared -- a third of the vertices a non-indexed merge would make, and a third the work.
+ */
+function* mergeByMaterial(group) {
   group.updateMatrixWorld(true);
   const inv = new THREE.Matrix4().copy(group.matrixWorld).invert();
   const buckets = new Map();
-  group.traverse((o) => {
-    if (!o.isMesh || o.userData.keep) return;
-    const g = o.geometry.clone().applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld));
-    const flat = g.index ? g.toNonIndexed() : g;
-    if (!o.material.map) flat.deleteAttribute('uv');
-    if (!flat.attributes.normal) flat.computeVertexNormals();
+  const meshes = [];
+  group.traverse((o) => { if (o.isMesh && !o.userData.keep) meshes.push(o); });
+  const local = new THREE.Matrix4();
+  for (let i = 0; i < meshes.length; i += 1) {
+    const o = meshes[i];
+    const g = o.geometry.clone().applyMatrix4(local.multiplyMatrices(inv, o.matrixWorld));
+    if (!o.material.map) g.deleteAttribute('uv');
+    if (!g.attributes.normal) g.computeVertexNormals();
+    if (!g.index) {
+      const n = g.attributes.position.count;
+      const ix = new (n > 65535 ? Uint32Array : Uint16Array)(n);
+      for (let k = 0; k < n; k += 1) ix[k] = k;
+      g.setIndex(new THREE.BufferAttribute(ix, 1));
+    }
+    g.clearGroups();
     const list = buckets.get(o.material) ?? [];
-    list.push(flat);
+    list.push(g);
     buckets.set(o.material, list);
-  });
+    if (i % 24 === 23) yield;
+  }
   const keep = group.children.filter((o) => o.userData.keep);
   group.clear();
-  buckets.forEach((list, mat) => {
-    const names = (g) => Object.keys(g.attributes).sort().join();
+  const names = (g) => Object.keys(g.attributes).sort().join();
+  for (const [mat, list] of buckets) {
     const want = names(list[0]);
-    const same = list.filter((g) => names(g) === want);
-    group.add(new THREE.Mesh(mergeGeometries(same), mat));
-  });
+    group.add(new THREE.Mesh(mergeGeometries(list.filter((g) => names(g) === want)), mat));
+    yield;
+  }
   keep.forEach((o) => group.add(o));
 }
 
@@ -593,7 +614,19 @@ function meshTexture() {
 // ---------- the car ----------------------------------------------------------------------------------------------
 
 /** The car: a group standing on y 0, its nose at +z. */
-export function buildDena({ paint = '#07080a' } = {}) {
+/** The car, built all at once. */
+export function buildDena(opts) {
+  const steps = denaSteps(opts);
+  let r = steps.next();
+  while (!r.done) r = steps.next();
+  return r.value;
+}
+
+/**
+ * The car's building steps (a generator): each a slice of a few milliseconds, so the place it stands in can be built
+ * between frames while she walks about the hall, without a stall on the way to a frame.
+ */
+export function* denaSteps({ paint = '#07080a' } = {}) {
   const env = reflections();
   const car = new THREE.Group();
   car.name = 'dena';
@@ -630,13 +663,16 @@ export function buildDena({ paint = '#07080a' } = {}) {
     return m;
   };
 
+  yield;
   // the skin
-  add(loftBody(), mats.paint);
+  add(yield* loftBody(), mats.paint);
+  yield;
 
   // ---- the glass, and the black round it ----
   // the windscreen and the back window over the top
   add(patch(ROOF_FRONT + 0.04, SCREEN_FOOT - 0.02, 8.55, 10, 0.004, 18, 10), mats.glass);
   add(patch(REAR_FOOT + 0.035, ROOF_BACK - 0.04, 8.55, 10, 0.004, 16, 10), mats.glass);
+  yield;
   // the side windows: the front door's, a gloss-black B pillar, the rear door's with its fixed quarter light behind
   // a black bar, and a black triangle at the front corner where the mirror stands
   add(patch(-0.1, 0.88, 7.08, 7.93, 0.004, 18, 6), mats.glass);
@@ -645,6 +681,7 @@ export function buildDena({ paint = '#07080a' } = {}) {
   add(patch(-1.075, -1.05, 7.05, 7.96, 0.007, 1, 6), mats.trim);
   add(patch(0.7, 0.9, 7.05, 7.95, 0.006, 4, 6), mats.trim);
 
+  yield;
   // ---- shut lines: the doors' edges, round the bonnet and the boot lid, the sill's top ----
   const line = 0.0045;
   [0.93, -0.17, -1.15].forEach((z) => add(patch(z - line, z + line, 1.15, 6.95, 0.0025, 1, 16), mats.shut));
@@ -654,6 +691,7 @@ export function buildDena({ paint = '#07080a' } = {}) {
   add(patch(TAIL + 0.03, REAR_FOOT - 0.03, 6.13, 6.19, 0.0025, 12, 1), mats.shut);
   add(patch(REAR_AXLE + ARCH.r + 0.03, FRONT_AXLE - ARCH.r - 0.03, 2.3, 2.36, 0.0025, 20, 1), mats.shut);
 
+  yield;
   // ---- the wheel arches: a lip round each, black wells over the wheels ----
   [FRONT_AXLE, REAR_AXLE].forEach((z) => {
     const well = new THREE.CylinderGeometry(ARCH.r - 0.01, ARCH.r - 0.01, 1.3, 20, 1, true, 0, Math.PI);
@@ -666,10 +704,11 @@ export function buildDena({ paint = '#07080a' } = {}) {
     });
   });
 
+  yield;
   // ---- the face: the "X" of the Dena ----
   const front = NOSE + 0.04;
   const face = (pts, depth, mat, opts = {}) => add(facePiece(pts, depth, { z: front, ...opts }), mat);
-  [1, -1].forEach((side) => {
+  for (const side of [1, -1]) {
     const f = (pts) => pts.map(([x, y]) => [x * side, y]);
     const m = (pts) => (Array.isArray(pts) ? f(pts) : { outer: f(pts.outer), hole: f(pts.hole) });
     const bend = {};
@@ -691,7 +730,9 @@ export function buildDena({ paint = '#07080a' } = {}) {
     face(m([[0.555, 0.335], [0.665, 0.34], [0.655, 0.41], [0.575, 0.405]]), 0.02, mats.trim, { at: 0.004 });
     face(m([[0.578, 0.35], [0.645, 0.354], [0.638, 0.395], [0.59, 0.392]]), 0.024, mats.lens, { at: 0.006 });
     face(m(strip([[0.56, 0.425], [0.66, 0.428]], 0.006)), 0.026, mats.chrome, { at: 0.006 });
-  });
+  }
+  yield;
+  yield;
   // the upper grille: a wide hexagon of black mesh in a chrome frame, the lion on it
   const grille = [[-0.3, 0.765], [0.3, 0.765], [0.27, 0.61], [-0.27, 0.61]];
   face(grille, 0.02, mats.mesh, { at: 0.002 });
@@ -705,6 +746,7 @@ export function buildDena({ paint = '#07080a' } = {}) {
   face(strip([[-0.5, 0.322], [0.5, 0.322]], 0.008), 0.024, mats.chrome, { at: 0.005 });
   add(new THREE.PlaneGeometry(0.52, 0.114), mats.plate, 0, 0.46, front + 0.006);
 
+  yield;
   // ---- the tail: wide lamps wrapping round the corners, the plate on the boot lid with a chrome strip over it ----
   const rear = TAIL - 0.04;
   const back = (pts, depth, mat, opts = {}) => add(facePiece(pts, depth, { z: rear, rear: true, ...opts }), mat);
@@ -721,6 +763,7 @@ export function buildDena({ paint = '#07080a' } = {}) {
     // reflectors low on the bumper's corners
     back(m([[0.58, 0.42], [0.66, 0.425], [0.655, 0.47], [0.585, 0.466]]), 0.02, mats.red, { at: 0.004 });
   });
+  yield;
   // the boot lid: its shut line under the lamps, the plate in a dark recess, the chrome strip over it, the badge
   back([[-0.32, 0.765], [0.32, 0.765], [0.32, 0.771], [-0.32, 0.771]], 0.012, mats.shut, { at: 0.002 });
   back([[-0.28, 0.79], [0.28, 0.79], [0.28, 0.915], [-0.28, 0.915]], 0.012, mats.trim, { at: 0.002 });
@@ -736,6 +779,7 @@ export function buildDena({ paint = '#07080a' } = {}) {
   pipe.rotateX(Math.PI / 2);
   add(pipe, mats.chrome, 0.42, 0.29, TAIL + 0.02);
 
+  yield;
   // ---- mirrors on the black triangles, door handles under the crease, the fin aerial, the wipers ----
   [1, -1].forEach((side) => {
     const at = skin(0.8, 7.2);
@@ -765,6 +809,7 @@ export function buildDena({ paint = '#07080a' } = {}) {
     wiper.rotation.x = -0.5;
   });
 
+  yield;
   // the wheels
   [[FRONT_AXLE, 1], [FRONT_AXLE, -1], [REAR_AXLE, 1], [REAR_AXLE, -1]].forEach(([z, side]) => {
     const w = wheel(side, mats);
@@ -772,7 +817,8 @@ export function buildDena({ paint = '#07080a' } = {}) {
     car.add(w);
   });
 
-  mergeByMaterial(car);
+  yield;
+  yield* mergeByMaterial(car);
 
   // a soft shadow under it, so it stands on the road rather than floating over it
   const shadow = new THREE.Mesh(
