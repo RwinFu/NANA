@@ -13,19 +13,25 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
-export const DENA = Object.freeze({ length: 4.66, width: 1.72, height: 1.45, wheelbase: 2.67, wheel: 0.31 });
+// The real car (IKCO's figures): 4559 mm long, 1720 wide without the mirrors, 1460 high, a 2671 mm wheelbase,
+// about 0.9 m of overhang in front and a metre behind; 205/60 R15 tyres. The shape below is read off photographs
+// of it (front three-quarter, rear three-quarter, side): a long bonnet that falls a little to a tall blunt face, a
+// steep long windscreen, the roof's crown over the B pillar, a long back window onto a short high boot, a waist
+// line rising toward the back and a sharp shoulder crease at door-handle height running from the headlamps to
+// the tail lamps.
+export const DENA = Object.freeze({ length: 4.61, width: 1.72, height: 1.46, wheelbase: 2.671, wheel: 0.31 });
 
-const FRONT_AXLE = 1.36;
+const FRONT_AXLE = 1.38;
 const REAR_AXLE = FRONT_AXLE - DENA.wheelbase;
-const NOSE = 2.3;
-const TAIL = -2.29;
-const ARCH = { r: 0.39, cy: 0.31 };
+const NOSE = 2.28;
+const TAIL = -2.28;
+const ARCH = { r: 0.385, cy: 0.31 };
 // the glasshouse along the car: windscreen foot, roof front and back, back window foot
-const SCREEN_FOOT = 1.02;
-const ROOF_FRONT = 0.22;
-const ROOF_BACK = -0.86;
-const REAR_FOOT = -1.62;
-const ROOF = 1.405;
+const SCREEN_FOOT = 0.95;
+const ROOF_FRONT = 0.05;
+const ROOF_BACK = -0.95;
+const REAR_FOOT = -1.68;
+const ROOF = 1.415;
 
 // ---------- the shape, as pure functions of z (tests/dena.test.js) ---------------------------------------------
 
@@ -63,10 +69,10 @@ function table(rows) {
 }
 
 /** Half the body's width at z, at its widest (a little under the shoulder). */
-export const halfWidth = table([[TAIL, 0.775], [-2.15, 0.83], [-1.9, 0.855], [-1.5, 0.86], [1.35, 0.86], [1.85, 0.85], [2.12, 0.815], [NOSE, 0.745]]);
-/** The shoulder: the waist line along the doors, the bonnet at the front, the boot lid at the back. */
-export const belt = table([[TAIL, 0.93], [-2.2, 0.978], [-2.06, 0.996], [-1.75, 1.0], [-1.6, 0.995], [SCREEN_FOOT, 0.935], [1.5, 0.908], [1.9, 0.866], [2.15, 0.822], [NOSE, 0.785]]);
-const floorLine = table([[TAIL, 0.33], [-2.18, 0.285], [-2.0, 0.265], [2.0, 0.265], [2.18, 0.275], [NOSE, 0.3]]);
+export const halfWidth = table([[TAIL, 0.775], [-2.15, 0.83], [-1.95, 0.852], [-1.6, 0.86], [1.5, 0.86], [1.9, 0.85], [2.14, 0.82], [NOSE, 0.755]]);
+/** The waist: the window sills along the doors (rising toward the back), the bonnet at the front, the boot lid at the back. */
+export const belt = table([[TAIL, 0.965], [-2.17, 1.005], [-1.98, 1.02], [-1.7, 1.015], [-1.2, 1.0], [0, 0.965], [SCREEN_FOOT, 0.94], [1.25, 0.922], [1.6, 0.895], [1.95, 0.862], [2.16, 0.835], [NOSE, 0.805]]);
+const floorLine = table([[TAIL, 0.31], [-2.16, 0.27], [-1.95, 0.25], [1.95, 0.25], [2.16, 0.255], [NOSE, 0.27]]);
 
 /** The body's foot: the sill, and over each wheel the arch. */
 export function bottom(z) {
@@ -78,7 +84,7 @@ export function bottom(z) {
   return y;
 }
 
-const roofAt = (z) => ROOF + 0.025 * (1 - Math.min(1, ((z + 0.32) / 0.62) ** 2));
+const roofAt = (z) => ROOF + 0.03 * (1 - Math.min(1, ((z + 0.38) / 0.62) ** 2));
 /** The top of the glasshouse at z (the shoulder where there is none). */
 export function cabinTop(z) {
   const b = belt(z);
@@ -105,24 +111,28 @@ const smooth01 = (x) => {
  * along the sill, up the side to the shoulder (6), and on over the bonnet -- or up the side window (7 to 8) to the
  * roof's edge (9) -- to the middle of the top (10).
  */
+/** The shoulder crease: a hand under the waist, where the side is widest. */
+export const crease = (z) => belt(z) - 0.115;
+
 export function section(z) {
   const yb = bottom(z);
   const yt = belt(z);
   const W = halfWidth(z);
   const hg = cabinTop(z);
-  const h = yt - yb;
+  const yc = Math.max(yb + 0.08, crease(z));
+  const hl = yc - yb;
   const c = smooth01((hg - yt) / 0.1);
-  const glassFoot = W * 0.865;
+  const glassFoot = W * 0.875;
   const roofEdge = W * 0.7;
   return [
     [0, yb],
-    [W * 0.93, yb],
-    [W * 0.985, yb + 0.2 * h],
-    [W, yb + 0.58 * h],
-    [W * 0.995, yb + 0.86 * h],
-    [W * 0.972, yt - 0.01],
-    [W * 0.925, yt + 0.006],
-    [lerp(W * 0.75, glassFoot, c), lerp(yt + 0.018, yt + 0.022, c)],
+    [W * 0.94, yb],
+    [W * 0.975, yb + Math.min(0.06, hl * 0.2)],
+    [W * 0.968, yb + 0.34 * hl], // the doors' lower sculpt, a little hollow
+    [W * 0.993, yc - 0.06],
+    [W, yc], // the crease
+    [W * 0.945, yt], // up the shoulder, leaning in, to the window sill
+    [lerp(W * 0.78, glassFoot, c), lerp(yt + 0.016, yt + 0.02, c)],
     [lerp(W * 0.52, roofEdge + 0.045, c), lerp(yt + 0.026, hg - 0.055, c)],
     [lerp(W * 0.27, roofEdge, c), lerp(yt + 0.03, hg - 0.008, c)],
     [0, lerp(yt + 0.032, hg + 0.012, c)],
@@ -200,11 +210,15 @@ function loftBody() {
   zs.push(NOSE);
   // the ends, rounded off: two more rings, a little smaller each, beyond each end
   const rings = [
-    { z: TAIL - 0.026, k: 0.935, at: TAIL },
-    { z: TAIL - 0.014, k: 0.982, at: TAIL },
+    { z: TAIL - 0.04, k: 0.9, at: TAIL },
+    { z: TAIL - 0.032, k: 0.95, at: TAIL },
+    { z: TAIL - 0.02, k: 0.978, at: TAIL },
+    { z: TAIL - 0.008, k: 0.994, at: TAIL },
     ...zs.map((z) => ({ z, k: 1, at: z })),
-    { z: NOSE + 0.014, k: 0.982, at: NOSE },
-    { z: NOSE + 0.026, k: 0.935, at: NOSE },
+    { z: NOSE + 0.008, k: 0.994, at: NOSE },
+    { z: NOSE + 0.02, k: 0.978, at: NOSE },
+    { z: NOSE + 0.032, k: 0.95, at: NOSE },
+    { z: NOSE + 0.04, k: 0.9, at: NOSE },
   ];
   const n = ring(0).length;
   const pos = [];
@@ -491,6 +505,91 @@ function mergeByMaterial(group) {
   keep.forEach((o) => group.add(o));
 }
 
+// ---------- the face and the tail: flat pieces laid on the end faces -------------------------------------------
+
+/** The IKCO lion's head, in profile, in a unit square: the badge on the grille and the boot. */
+const LION = [[-0.05, 0.5], [0.22, 0.6], [0.45, 0.55], [0.58, 0.36], [0.5, 0.14], [0.56, -0.08], [0.48, -0.32], [0.32, -0.5],
+  [0.12, -0.44], [0.06, -0.24], [-0.14, -0.22], [-0.36, -0.12], [-0.5, 0.02], [-0.42, 0.14], [-0.26, 0.18], [-0.2, 0.34]];
+
+/** The edges of a polygon, cut every `step` metres, so a bent piece bends smoothly. */
+function dense(pts, step = 0.025) {
+  const out = [];
+  pts.forEach((a, i) => {
+    const b = pts[(i + 1) % pts.length];
+    const n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / step));
+    for (let k = 0; k < n; k += 1) out.push([a[0] + (b[0] - a[0]) * (k / n), a[1] + (b[1] - a[1]) * (k / n)]);
+  });
+  return out;
+}
+
+/** A ring `w` wide round a polygon: its outline grown by w, with the polygon as the hole. */
+function outline(pts, w) {
+  const cx = pts.reduce((a, p) => a + p[0], 0) / pts.length;
+  const cy = pts.reduce((a, p) => a + p[1], 0) / pts.length;
+  const grow = pts.map(([x, y]) => {
+    const d = Math.hypot(x - cx, y - cy) || 1;
+    return [x + ((x - cx) / d) * w, y + ((y - cy) / d) * w];
+  });
+  return { outer: grow, hole: pts };
+}
+
+/** A thin band `w` high along a polyline. */
+function strip(line, w) {
+  return [...line.map(([x, y]) => [x, y + w / 2]), ...line.slice().reverse().map(([x, y]) => [x, y - w / 2])];
+}
+
+const bendAt = (x, { bendFrom = Infinity, bendTo = 1, bendBy = 0 } = {}) => {
+  const ax = Math.abs(x);
+  return ax > bendFrom ? bendBy * ((ax - bendFrom) / (bendTo - bendFrom)) ** 2 : 0;
+};
+
+/**
+ * A flat piece `depth` thick, from a polygon (or { outer, hole }) in the end face's (x, y), standing `at` metres
+ * proud of the face at `z`; on the tail (`rear`) it faces back. Its outer ends can bend back round the corners.
+ */
+function facePiece(pts, depth, { z, rear = false, at = 0.004, scale = 1, dx = 0, dy = 0, ...bend }) {
+  const tf = (p) => p.map(([x, y]) => [x * scale + dx, y * scale + dy]);
+  const ring = Array.isArray(pts) ? { outer: pts } : pts;
+  const flip = (p) => (rear ? p.map(([x, y]) => [-x, y]) : p);
+  const v = (p) => p.map(([x, y]) => new THREE.Vector2(x, y));
+  const shape = new THREE.Shape(v(flip(dense(tf(ring.outer)))));
+  if (ring.hole) shape.holes.push(new THREE.Path(v(flip(dense(tf(ring.hole))))));
+  const g = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false, curveSegments: 2 });
+  g.translate(0, 0, at - depth);
+  const p = g.attributes.position;
+  for (let i = 0; i < p.count; i += 1) p.setZ(i, p.getZ(i) - bendAt(p.getX(i), bend));
+  if (rear) g.rotateY(Math.PI);
+  g.translate(0, 0, z);
+  g.computeVertexNormals();
+  return g;
+}
+
+function meshTexture() {
+  const c = document.createElement('canvas');
+  c.width = c.height = 32;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#050506';
+  ctx.fillRect(0, 0, 32, 32);
+  // a diamond mesh: the bars catch the light along their tops
+  ctx.lineWidth = 4;
+  ctx.strokeStyle = '#2b2e33';
+  ctx.beginPath();
+  ctx.moveTo(-16, 16); ctx.lineTo(16, -16); ctx.moveTo(0, 32); ctx.lineTo(32, 0); ctx.moveTo(16, 48); ctx.lineTo(48, 16);
+  ctx.moveTo(-16, 16); ctx.lineTo(16, 48); ctx.moveTo(0, 0); ctx.lineTo(32, 32); ctx.moveTo(16, -16); ctx.lineTo(48, 16);
+  ctx.stroke();
+  ctx.lineWidth = 1.2;
+  ctx.strokeStyle = '#5a5f66';
+  ctx.beginPath();
+  ctx.moveTo(-16, 15); ctx.lineTo(16, -17); ctx.moveTo(0, 31); ctx.lineTo(32, -1); ctx.moveTo(16, 47); ctx.lineTo(48, 15);
+  ctx.stroke();
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(30, 30);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  return t;
+}
+
 // ---------- the car ----------------------------------------------------------------------------------------------
 
 /** The car: a group standing on y 0, its nose at +z. */
@@ -504,11 +603,17 @@ export function buildDena({ paint = '#07080a' } = {}) {
   const mats = {
     paint: new THREE.MeshPhysicalMaterial({ color: paint, metalness: 0, roughness: 0.5, clearcoat: 1, clearcoatRoughness: 0.06, envMap: env }),
     glass: new THREE.MeshPhysicalMaterial({ color: '#06090d', metalness: 0, roughness: 0.04, clearcoat: 1, clearcoatRoughness: 0.02, envMap: env }),
-    chrome: std({ color: '#ffffff', metalness: 1, roughness: 0.12 }),
+    chrome: std({ color: '#ffffff', metalness: 1, roughness: 0.14, emissive: '#3a3e44', emissiveIntensity: 0.6 }),
     rim: std({ color: '#cfd4da', metalness: 0.9, roughness: 0.3 }),
     lens: std({ color: '#dfe7ef', metalness: 0.95, roughness: 0.08, emissive: '#2a313a' }),
     red: std({ color: '#9b1019', metalness: 0.2, roughness: 0.18, emissive: '#2c0306' }),
     amber: std({ color: '#d97f18', metalness: 0.2, roughness: 0.2, emissive: '#331c00' }),
+    redDark: std({ color: '#5c070c', metalness: 0.3, roughness: 0.15, emissive: '#1a0204' }),
+    // the lamps' silver insides: seen from above a mirror would show only the dark ground, so they light a little
+    lamp: std({ color: '#b9bec6', metalness: 0.7, roughness: 0.3, emissive: '#6a7079', emissiveIntensity: 0.55 }),
+    led: std({ color: '#ffffff', emissive: '#eaf4ff', emissiveIntensity: 1.1, roughness: 0.3 }),
+    mesh: std({ map: meshTexture(), color: '#ffffff', metalness: 0.5, roughness: 0.45 }),
+    pillar: new THREE.MeshPhysicalMaterial({ color: '#020203', roughness: 0.15, clearcoat: 1, envMap: env }),
     trim: new THREE.MeshLambertMaterial({ color: '#0d0d0f' }),
     shut: new THREE.MeshBasicMaterial({ color: '#000000' }),
     dark: new THREE.MeshLambertMaterial({ color: '#08080a', side: THREE.DoubleSide }),
@@ -518,6 +623,7 @@ export function buildDena({ paint = '#07080a' } = {}) {
     badge: std({ map: badgeTexture(), alphaTest: 0.4, metalness: 0.8, roughness: 0.2 }),
   };
   const add = (geo, mat, x = 0, y = 0, z = 0) => {
+    if (!geo) return null;
     const m = new THREE.Mesh(geo, mat);
     m.position.set(x, y, z);
     car.add(m);
@@ -526,115 +632,137 @@ export function buildDena({ paint = '#07080a' } = {}) {
 
   // the skin
   add(loftBody(), mats.paint);
-  // the glass: the windscreen and the back window over the top, two windows a side either side of the B pillar
+
+  // ---- the glass, and the black round it ----
+  // the windscreen and the back window over the top
   add(patch(ROOF_FRONT + 0.04, SCREEN_FOOT - 0.02, 8.55, 10, 0.004, 18, 10), mats.glass);
   add(patch(REAR_FOOT + 0.035, ROOF_BACK - 0.04, 8.55, 10, 0.004, 16, 10), mats.glass);
-  add(patch(-0.04, 0.93, 7.08, 7.93, 0.004, 18, 6), mats.glass);
-  add(patch(-1.24, -0.15, 7.08, 7.93, 0.004, 18, 6), mats.glass);
-  // the shut lines: the doors' edges down the sides, round the bonnet and the boot lid
+  // the side windows: the front door's, a gloss-black B pillar, the rear door's with its fixed quarter light behind
+  // a black bar, and a black triangle at the front corner where the mirror stands
+  add(patch(-0.1, 0.88, 7.08, 7.93, 0.004, 18, 6), mats.glass);
+  add(patch(-0.25, -0.1, 7.02, 7.99, 0.005, 3, 6), mats.pillar);
+  add(patch(-1.36, -0.25, 7.08, 7.93, 0.004, 18, 6), mats.glass);
+  add(patch(-1.075, -1.05, 7.05, 7.96, 0.007, 1, 6), mats.trim);
+  add(patch(0.7, 0.9, 7.05, 7.95, 0.006, 4, 6), mats.trim);
+
+  // ---- shut lines: the doors' edges, round the bonnet and the boot lid, the sill's top ----
   const line = 0.0045;
-  [0.91, -0.095, -1.18].forEach((z) => add(patch(z - line, z + line, 1.15, 6.9, 0.0025, 1, 16), mats.shut));
-  add(patch(1.06 - line, 1.06 + line, 6.3, 10, 0.0025, 1, 10), mats.shut);
-  add(patch(1.06, NOSE - 0.06, 6.62, 6.68, 0.0025, 24, 1), mats.shut);
-  add(patch(-1.69 - line, -1.69 + line, 6.3, 10, 0.0025, 1, 10), mats.shut);
-  add(patch(TAIL + 0.07, -1.69, 6.62, 6.68, 0.0025, 12, 1), mats.shut);
-  // a matt black sill between the arches, and black wells over the wheels
-  add(patch(REAR_AXLE + ARCH.r + 0.02, FRONT_AXLE - ARCH.r - 0.02, 1.0, 1.55, 0.003, 20, 3), mats.trim);
+  [0.93, -0.17, -1.15].forEach((z) => add(patch(z - line, z + line, 1.15, 6.95, 0.0025, 1, 16), mats.shut));
+  add(patch(SCREEN_FOOT + 0.04 - line, SCREEN_FOOT + 0.04 + line, 6.1, 10, 0.0025, 1, 10), mats.shut);
+  add(patch(SCREEN_FOOT + 0.04, NOSE - 0.04, 6.13, 6.19, 0.0025, 24, 1), mats.shut);
+  add(patch(REAR_FOOT - 0.03 - line, REAR_FOOT - 0.03 + line, 6.1, 10, 0.0025, 1, 10), mats.shut);
+  add(patch(TAIL + 0.03, REAR_FOOT - 0.03, 6.13, 6.19, 0.0025, 12, 1), mats.shut);
+  add(patch(REAR_AXLE + ARCH.r + 0.03, FRONT_AXLE - ARCH.r - 0.03, 2.3, 2.36, 0.0025, 20, 1), mats.shut);
+
+  // ---- the wheel arches: a lip round each, black wells over the wheels ----
   [FRONT_AXLE, REAR_AXLE].forEach((z) => {
     const well = new THREE.CylinderGeometry(ARCH.r - 0.01, ARCH.r - 0.01, 1.3, 20, 1, true, 0, Math.PI);
     well.rotateZ(Math.PI / 2);
     add(well, mats.dark, 0, ARCH.cy, z);
-  });
-
-  // the nose: the swept headlights, the chrome grille with the lion between them, the bumper below
-  const front = NOSE + 0.026;
-  [1, -1].forEach((side) => {
-    const g = sweptBox(0.42, 0.11, 0.07, 0.04, 0.08);
-    const lamp = add(side > 0 ? g : mirrorX(g), mats.lens, side * 0.49, 0.675, front - 0.014);
-    lamp.rotation.y = side * 0.16;
-    const housing = sweptBox(0.44, 0.14, 0.064, 0.04, 0.08);
-    add(side > 0 ? housing : mirrorX(housing), mats.trim, side * 0.49, 0.675, front - 0.018).rotation.y = side * 0.16;
-    const brow = sweptBox(0.42, 0.016, 0.074, 0.04, 0.08);
-    add(side > 0 ? brow : mirrorX(brow), mats.chrome, side * 0.49, 0.741, front - 0.014).rotation.y = side * 0.16;
-    // the two lamps behind the lens
-    [0.36, 0.52].forEach((x, k) => {
-      const r = 0.036 - k * 0.004;
-      const bezel = new THREE.CylinderGeometry(r + 0.008, r + 0.008, 0.016, 20);
-      bezel.rotateX(Math.PI / 2);
-      add(bezel, mats.trim, side * x, 0.672 + k * 0.016, front + 0.022 - k * 0.016);
-      const pr = new THREE.SphereGeometry(r, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2);
-      pr.rotateX(Math.PI / 2);
-      add(pr, mats.lens, side * x, 0.672 + k * 0.016, front + 0.026 - k * 0.016);
+    [1, -1].forEach((side) => {
+      const lip = new THREE.TorusGeometry(ARCH.r + 0.004, 0.013, 6, 28, Math.PI);
+      lip.rotateY(Math.PI / 2);
+      add(lip, mats.paint, side * halfWidth(z) * 0.968, ARCH.cy, z);
     });
-    const ind = sweptBox(0.06, 0.04, 0.06, 0.012, 0.05);
-    add(side > 0 ? ind : mirrorX(ind), mats.amber, side * 0.68, 0.71, front - 0.07).rotation.y = side * 0.5;
-    // fog lamps in the bumper, ringed in chrome
-    const fog = new THREE.CylinderGeometry(0.042, 0.042, 0.03, 20);
-    fog.rotateX(Math.PI / 2);
-    add(fog, mats.lens, side * 0.5, 0.405, front - 0.004);
-    const ring = new THREE.TorusGeometry(0.048, 0.008, 6, 20);
-    add(ring, mats.chrome, side * 0.5, 0.405, front + 0.012);
   });
-  add(new THREE.BoxGeometry(0.5, 0.11, 0.03), mats.trim, 0, 0.68, front);
-  for (let i = 0; i < 3; i += 1) add(new THREE.BoxGeometry(0.48, 0.012, 0.022), mats.chrome, 0, 0.65 + i * 0.03, front + 0.012);
-  [[0.52, 0.014, 0, 0.738], [0.46, 0.014, 0, 0.624]].forEach(([w, h, x, y]) => add(new THREE.BoxGeometry(w, h, 0.03), mats.chrome, x, y, front + 0.008));
-  [1, -1].forEach((side) => add(new THREE.BoxGeometry(0.014, 0.12, 0.03), mats.chrome, side * 0.255, 0.681, front + 0.008));
-  const lion = new THREE.CylinderGeometry(0.042, 0.042, 0.016, 24);
-  lion.rotateX(Math.PI / 2);
-  add(lion, mats.chrome, 0, 0.683, front + 0.026);
-  const lionFace = new THREE.CylinderGeometry(0.03, 0.03, 0.006, 20);
-  lionFace.rotateX(Math.PI / 2);
-  add(lionFace, mats.trim, 0, 0.683, front + 0.034);
-  add(new THREE.BoxGeometry(0.018, 0.05, 0.008), mats.chrome, 0, 0.683, front + 0.038);
-  // the lower intake, a chrome lip over it, the plate between it and the grille
-  add(new THREE.BoxGeometry(0.78, 0.1, 0.03), mats.trim, 0, 0.405, front - 0.004);
-  add(new THREE.BoxGeometry(0.8, 0.012, 0.03), mats.chrome, 0, 0.462, front + 0.002);
-  add(new THREE.PlaneGeometry(0.52, 0.114), mats.plate, 0, 0.53, front + 0.006);
 
-  // the tail: the wide red lamps, a chrome strip over the plate, the badge, reflectors, the tailpipe
-  const rear = TAIL - 0.026;
+  // ---- the face: the "X" of the Dena ----
+  const front = NOSE + 0.04;
+  const face = (pts, depth, mat, opts = {}) => add(facePiece(pts, depth, { z: front, ...opts }), mat);
   [1, -1].forEach((side) => {
-    const g = sweptBox(0.4, 0.12, 0.07, 0.02, -0.07);
-    const lamp = add(side > 0 ? g : mirrorX(g), mats.red, side * 0.49, 0.8, rear + 0.012);
-    lamp.rotation.y = -side * 0.1;
-    add(new THREE.BoxGeometry(0.09, 0.04, 0.074), mats.lens, side * 0.38, 0.78, rear + 0.008);
-    add(new THREE.BoxGeometry(0.09, 0.035, 0.074), mats.amber, side * 0.38, 0.83, rear + 0.008);
-    add(new THREE.BoxGeometry(0.12, 0.03, 0.03), mats.red, side * 0.56, 0.44, rear + 0.004);
+    const f = (pts) => pts.map(([x, y]) => [x * side, y]);
+    const m = (pts) => (Array.isArray(pts) ? f(pts) : { outer: f(pts.outer), hole: f(pts.hole) });
+    const bend = {};
+    // the headlamps: angular, the top edge level, the bottom rising toward the wing, swept back round the corner
+    const lamp = [[0.31, 0.762], [0.63, 0.786], [0.656, 0.77], [0.652, 0.71], [0.5, 0.645], [0.31, 0.62]];
+    face(m(lamp), 0.03, mats.lamp, { ...bend, at: 0.005 });
+    face(m(outline(lamp, 0.01)), 0.026, mats.chrome, { ...bend, at: 0.004 });
+    // the projector, a second reflector, and the light strip along the lamp's foot
+    [[0.395, 0.696, 0.032], [0.545, 0.722, 0.026]].forEach(([x, y, r]) => {
+      const bezel = new THREE.CylinderGeometry(r + 0.005, r + 0.005, 0.012, 20);
+      bezel.rotateX(Math.PI / 2);
+      add(bezel, mats.trim, side * x, y, front + 0.022 - bendAt(x, bend));
+      const lens = new THREE.SphereGeometry(r, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2);
+      lens.rotateX(Math.PI / 2);
+      add(lens, mats.chrome, side * x, y, front + 0.024 - bendAt(x, bend));
+    });
+    face(m(strip([[0.33, 0.636], [0.5, 0.66], [0.64, 0.722]], 0.009)), 0.034, mats.led, { ...bend, at: 0.006 });
+    // fog lamps in the bumper's corners, a chrome strip under each running in to the lower grille
+    face(m([[0.555, 0.335], [0.665, 0.34], [0.655, 0.41], [0.575, 0.405]]), 0.02, mats.trim, { at: 0.004 });
+    face(m([[0.578, 0.35], [0.645, 0.354], [0.638, 0.395], [0.59, 0.392]]), 0.024, mats.lens, { at: 0.006 });
+    face(m(strip([[0.56, 0.425], [0.66, 0.428]], 0.006)), 0.026, mats.chrome, { at: 0.006 });
   });
-  add(new THREE.BoxGeometry(0.56, 0.026, 0.03), mats.chrome, 0, 0.735, rear - 0.004);
-  const badge = add(new THREE.PlaneGeometry(0.2, 0.05), mats.badge, -0.38, 0.7, rear - 0.006);
-  badge.rotation.y = Math.PI;
-  const plateBack = add(new THREE.PlaneGeometry(0.52, 0.114), mats.plate, 0, 0.61, rear - 0.006);
+  // the upper grille: a wide hexagon of black mesh in a chrome frame, the lion on it
+  const grille = [[-0.3, 0.765], [0.3, 0.765], [0.27, 0.61], [-0.27, 0.61]];
+  face(grille, 0.02, mats.mesh, { at: 0.002 });
+  face(outline(grille, 0.012), 0.024, mats.chrome, { at: 0.004 });
+  face(LION, 0.012, mats.chrome, { at: 0.016, scale: 0.075, dx: 0, dy: 0.692 });
+  // the lower grille, the Plus's big one: a black mesh trapezoid widening toward the ground across most of the
+  // bumper, a chrome lip along its foot, and the plate standing in it
+  const lower = [[-0.36, 0.585], [0.36, 0.585], [0.52, 0.305], [-0.52, 0.305]];
+  face(lower, 0.02, mats.mesh, { at: 0.002 });
+  face(outline(lower, 0.01), 0.022, mats.trim, { at: 0.003 });
+  face(strip([[-0.5, 0.322], [0.5, 0.322]], 0.008), 0.024, mats.chrome, { at: 0.005 });
+  add(new THREE.PlaneGeometry(0.52, 0.114), mats.plate, 0, 0.46, front + 0.006);
+
+  // ---- the tail: wide lamps wrapping round the corners, the plate on the boot lid with a chrome strip over it ----
+  const rear = TAIL - 0.04;
+  const back = (pts, depth, mat, opts = {}) => add(facePiece(pts, depth, { z: rear, rear: true, ...opts }), mat);
+  [1, -1].forEach((side) => {
+    const f = (pts) => pts.map(([x, y]) => [x * side, y]);
+    const m = (pts) => (Array.isArray(pts) ? f(pts) : { outer: f(pts.outer), hole: f(pts.hole) });
+    const bend = {};
+    const lamp = [[0.3, 0.925], [0.64, 0.932], [0.66, 0.9], [0.66, 0.79], [0.4, 0.775], [0.3, 0.815]];
+    back(m(lamp), 0.03, mats.red, { ...bend, at: 0.006 });
+    back(m([[0.34, 0.815], [0.46, 0.79], [0.47, 0.84], [0.32, 0.855]]), 0.034, mats.lens, { at: 0.008 });
+    back(m(strip([[0.5, 0.885], [0.645, 0.888]], 0.014)), 0.034, mats.redDark, { ...bend, at: 0.008 });
+    // round the corner onto the wing
+    add(side > 0 ? patch(TAIL + 0.004, TAIL + 0.2, 4.4, 5.9, 0.004, 6, 4) : null, mats.red);
+    // reflectors low on the bumper's corners
+    back(m([[0.58, 0.42], [0.66, 0.425], [0.655, 0.47], [0.585, 0.466]]), 0.02, mats.red, { at: 0.004 });
+  });
+  // the boot lid: its shut line under the lamps, the plate in a dark recess, the chrome strip over it, the badge
+  back([[-0.32, 0.765], [0.32, 0.765], [0.32, 0.771], [-0.32, 0.771]], 0.012, mats.shut, { at: 0.002 });
+  back([[-0.28, 0.79], [0.28, 0.79], [0.28, 0.915], [-0.28, 0.915]], 0.012, mats.trim, { at: 0.002 });
+  const plateBack = add(new THREE.PlaneGeometry(0.52, 0.114), mats.plate, 0, 0.852, rear - 0.006);
   plateBack.rotation.y = Math.PI;
-  add(new THREE.BoxGeometry(1.2, 0.04, 0.03), mats.trim, 0, 0.47, rear - 0.002);
-  const pipe = new THREE.CylinderGeometry(0.033, 0.033, 0.14, 16, 1, true);
+  back([[-0.29, 0.922], [0.29, 0.922], [0.29, 0.934], [-0.29, 0.934]], 0.016, mats.chrome, { at: 0.006 });
+  const badge = add(new THREE.PlaneGeometry(0.16, 0.04), mats.badge, -0.47, 0.745, rear - 0.004);
+  badge.rotation.y = Math.PI;
+  back(LION, 0.01, mats.chrome, { at: 0.006, scale: 0.05, dx: 0.47, dy: 0.745 });
+  // a black band low across the bumper, and the tailpipe tucked under it
+  back([[-0.68, 0.335], [0.68, 0.335], [0.66, 0.39], [-0.66, 0.39]], 0.012, mats.trim, { at: 0.002 });
+  const pipe = new THREE.CylinderGeometry(0.03, 0.03, 0.12, 16, 1, true);
   pipe.rotateX(Math.PI / 2);
   add(pipe, mats.chrome, 0.42, 0.29, TAIL + 0.02);
 
-  // mirrors on the doors, door handles, the aerial, the wipers
+  // ---- mirrors on the black triangles, door handles under the crease, the fin aerial, the wipers ----
   [1, -1].forEach((side) => {
-    const at = skin(0.8, 6.5);
-    const arm = add(new THREE.BoxGeometry(0.1, 0.035, 0.06), mats.trim, side * (at.x + 0.03), at.y + 0.04, 0.78);
-    arm.rotation.y = side * 0.1;
-    const shell = new THREE.SphereGeometry(1, 14, 10);
-    shell.scale(0.05, 0.065, 0.11);
-    add(shell, mats.paint, side * (at.x + 0.11), at.y + 0.075, 0.76);
-    const face = new THREE.PlaneGeometry(0.075, 0.1);
-    face.rotateY(Math.PI);
-    add(face, mats.glass, side * (at.x + 0.11), at.y + 0.075, 0.705);
-    [0.3, -0.82].forEach((z) => {
-      const p = skin(z, 5.0);
-      const n = skinNormal(z, 5.0);
-      add(new THREE.BoxGeometry(0.025, 0.028, 0.16), mats.chrome, side * (p.x + n.x * 0.01), p.y, z);
+    const at = skin(0.8, 7.2);
+    const base = add(new THREE.BoxGeometry(0.06, 0.06, 0.1), mats.trim, side * (at.x + 0.02), at.y + 0.01, 0.8);
+    base.rotation.y = side * 0.15;
+    const shell = new THREE.SphereGeometry(1, 16, 10);
+    shell.scale(0.055, 0.075, 0.125);
+    shell.translate(0, 0, 0.02);
+    const mirror = add(shell, mats.paint, side * (at.x + 0.12), at.y + 0.035, 0.79);
+    mirror.rotation.y = side * 0.12;
+    const glassFace = new THREE.CircleGeometry(1, 16);
+    glassFace.scale(0.045, 0.06, 1);
+    glassFace.rotateY(Math.PI);
+    add(glassFace, mats.glass, side * (at.x + 0.12), at.y + 0.035, 0.79 - 0.088);
+    [0.22, -0.88].forEach((z) => {
+      const p = skin(z, 4.62);
+      const n = skinNormal(z, 4.62);
+      add(new THREE.BoxGeometry(0.026, 0.03, 0.17), mats.chrome, side * (p.x + n.x * 0.012), p.y, z);
     });
   });
-  const aerial = new THREE.ConeGeometry(0.025, 0.07, 4);
-  aerial.scale(0.6, 1, 2.4);
-  add(aerial, mats.trim, 0, cabinTop(-0.72) + 0.045, -0.72);
-  [-0.26, 0.24].forEach((x) => {
-    const wiper = add(new THREE.BoxGeometry(0.52, 0.012, 0.02), mats.trim, x, belt(0.99) + 0.045, 0.985);
+  const fin = new THREE.ConeGeometry(0.03, 0.06, 4);
+  fin.scale(0.6, 1, 2.6);
+  add(fin, mats.trim, 0, cabinTop(-0.9) + 0.03, -0.9);
+  [-0.27, 0.23].forEach((x) => {
+    const wiper = add(new THREE.BoxGeometry(0.55, 0.012, 0.02), mats.trim, x, belt(SCREEN_FOOT - 0.03) + 0.045, SCREEN_FOOT - 0.035);
     wiper.rotation.y = 0.12;
-    wiper.rotation.x = -0.55;
+    wiper.rotation.x = -0.5;
   });
 
   // the wheels
