@@ -7,6 +7,7 @@ import { stoneMaterial, boxUV } from './castle-stone.js';
 import { createRugGlint, createStoneGlint } from './rugglint.js';
 import { stoneNormal, doorNormal, giltNormal, ribbonNormal, heartGlass } from './architecture.js';
 import { buildTown } from './town.js';
+import { buildGardenWall } from './garden-wall.js';
 import { advanceHallProgress } from './house-reactivity.js';
 import { outdoorNormal } from './outdoor-textures.js';
 import { roomFrameSlot, hallFrameSlot } from './room-frame-layout.js';
@@ -1296,6 +1297,8 @@ export function buildWorld(scene, camera) {
   });
   // The town beyond the castle, with its skyline, landmarks and drifting lanterns
   const town = buildTown(scene, track);
+  // the concrete-block wall round the garden's three open sides
+  buildGardenWall(scene, track);
   // The flower shop at the end of the paved walk: on the town square, west of the lane, so it stands
   // at the end of the walk without ever standing in it. Built here because here is where the town's
   // ground and its walls are made, and it needs to sit on that square, not float over the grass.

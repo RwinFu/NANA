@@ -5,6 +5,7 @@ import { FOUNTAIN, GARDEN_BENCH } from './decor.js';
 import { inLane, inPlaza, STREET, PLAZA, TOWN_HOUSES, GATE, TOWN_WALL_Z, GATE_HALF_WIDTH, TOWN_WALL_HEIGHT } from './town-night.js';
 import { behindCastleBlocked } from './walk-rules.js';
 import { SHOP, stallCorners } from './flower-shop.js';
+import { gardenWallSolid } from './garden-wall.js';
 
 const PLAYER_RADIUS = 0.3;
 // How quickly the *intended* walk direction follows the stick. The visible turning of the character is eased
@@ -158,6 +159,8 @@ export function isSolid(x, y, z, margin = PLAYER_RADIUS) {
   // the motorbike track's field and the grass between it and the garden: open ground, but not the lane (whose
   // walls and houses below are the lane's own)
   const onTrackGround = !!track && track.walkable(x, z);
+  // The concrete-block wall round the garden's open sides (src/garden-wall.js), its opening onto the track path
+  if (gardenWallSolid(x, y, z, margin)) return true;
   // Garden limits
   if (!onLane && !onTrackGround && Math.abs(x) > LAYOUT.gardenHalfWidth) return true;
   if (!onLane && !onTrackGround && z > LAYOUT.gardenDepth) return true;
