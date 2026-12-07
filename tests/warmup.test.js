@@ -153,6 +153,16 @@ test('a texture goes to the graphics card one a frame, and drawables are listed 
   assert.equal(FRAME.constructor, Symbol);
 });
 
+test('a cube texture (six faces: the sky the car reflects) goes up ahead too, once its faces are drawn', () => {
+  const r = fakeRenderer();
+  const cube = new THREE.CubeTexture(Array.from({ length: 6 }, () => ({ width: 64, height: 64 })));
+  const blank = new THREE.CubeTexture(Array.from({ length: 6 }, () => ({ width: 0, height: 0 })));
+  const warm = createWarmup(r, new THREE.PerspectiveCamera(), { now: () => 0 });
+  warm.add('c', function* () { yield* warm.upload(blank); yield* warm.upload(cube); });
+  for (let i = 0; i < 3; i += 1) warm.tick(() => 'c', 1000);
+  assert.equal(r.calls.init, 1, 'the drawn cube, not the blank one');
+});
+
 test('the trips get every place and the hall ready ahead, and the way in waits for its place instead of freezing', () => {
   const src = readFileSync(new URL('../src/memory-trips.js', import.meta.url), 'utf8');
   assert.match(src, /prep\.tick\(nextJob,/);
