@@ -99,12 +99,13 @@ export const GUEST_LOOK = {
   },
   him: {
     // A suit: jacket and trousers in the same cloth, a white shirt, a plain tie -- not a bow tie.
-    suit: '#6e334f',
-    suitLight: '#a35d79',
-    shirt: '#f7eaf0',
-    tie: '#bd7895',
+    suit: '#101014',
+    suitLight: '#29272e',
+    shirt: '#17161b',
+    tie: '#101015',
     feminine: true,
-    shoe: '#1b1b22',
+    leather: true,
+    shoe: '#111116',
     hair: '#241a17',
   },
 };
