@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite --host 0.0.0.0",
-    "build": "vite build && npm run build:sale && npm run build:nazi && node scripts/build-pages.mjs",
+    "build": "vite build && npm run build:sale && npm run build:nazi && npm run build:nocturnal && node scripts/build-pages.mjs",
     "preview": "vite preview --host 0.0.0.0",
     "test": "node --test tests/*.test.js",
     "dev:sale": "vite --config vite.sale.config.js --host 0.0.0.0",
@@ -14,7 +14,9 @@
     "check:sale": "node scripts/check-sale.mjs",
     "dev:nazi": "vite --config vite.nazi.config.js --host 0.0.0.0",
     "build:nazi": "vite build --config vite.nazi.config.js && node scripts/build-nazi.mjs",
-    "preview:nazi": "vite preview --config vite.nazi.config.js --host 0.0.0.0"
+    "preview:nazi": "vite preview --config vite.nazi.config.js --host 0.0.0.0",
+    "build:nocturnal": "vite build --config vite.nocturnal.config.js && node scripts/build-nocturnal.mjs",
+    "dev:nocturnal": "vite --config vite.nocturnal.config.js --host 0.0.0.0"
   },
   "dependencies": {
     "@fontsource-variable/vazirmatn": "^5.3.0",

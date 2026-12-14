@@ -485,9 +485,19 @@ export function createCouple(dressColor) {
   const boyBody = new THREE.Group();
   boy.add(boyBody);
   const torso = part(new THREE.Mesh(new THREE.CapsuleGeometry(0.27, 0.55, 12, 32), coatMat), boyBody, 0, 1.05, 0);
+  if (HIS_LIKE?.feminine) {
+    const skirtMat = physMat({ color: '#743d59', roughness: 0.56, sheen: 0.32, sheenColor: new THREE.Color('#c17b99'), side: THREE.DoubleSide });
+    const skirt = new THREE.Mesh(new THREE.CylinderGeometry(0.245, 0.39, 0.5, 32, 1, true), skirtMat);
+    part(skirt, boyBody, 0, 0.68, 0);
+  }
   const boyHead = part(new THREE.Mesh(new THREE.SphereGeometry(0.23, 40, 28), skinMat), boyBody, 0, 1.75, 0);
   let boyBlinks;
-  if (HIS_LIKE) {
+  if (HIS_LIKE?.feminine) {
+    // Some guest editions have two female protagonists; use the same illustrated face and long-hair treatment
+    // for the second character while preserving the shared movement rig.
+    addHerHair(boyHead, HIS_LIKE, 0.23);
+    boyBlinks = addHerFace(boyHead, HIS_LIKE, 0.23, skinMat);
+  } else if (HIS_LIKE) {
     // his own hair and face, after the photographs (src/likeness.js)
     addHisHair(boyHead, HIS_LIKE, 0.23, boyHairMat);
     boyBlinks = addHisFace(boyHead, HIS_LIKE, 0.23, skinMat);

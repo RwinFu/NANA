@@ -21,8 +21,8 @@ npx vite --host 0.0.0.0 --port 5173
 
 ## Current edition in the preview
 
-The session is working on the NAZANIN edition (`NAZI.md`), so the preview runs its config:
+The current session is working on the Fatemeh + Mahshid birthday edition, served at `/nocturnal-think/`:
 
 ```
-npx vite --config vite.nazi.config.js --host 0.0.0.0 --port 5173
+npm run dev:nocturnal -- --port 5173
 ```
