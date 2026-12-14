@@ -1895,25 +1895,29 @@ function drawGlitch(ctx, canvas, k) {
 }
 
 // The how-to page shown when the link opens. Start hides it and calls onStart().
-export function showHowTo({ onStart }) {
+export function showHowTo({ onStart, onPersonSelect = () => {} }) {
   const root = document.createElement('section');
-  root.className = 'rescue rescue-howto';
+  root.className = `rescue rescue-howto${edition.id === 'nocturnal-think' ? ' rescue-birthday' : ''}`;
   root.setAttribute('aria-label', 'روش نجات پرنسس');
   const coarse = window.matchMedia('(pointer: coarse)').matches;
   const keys = coarse
     ? 'دکمه‌های پایین صفحه را برای حرکت و جرقه بزن'
     : '← → حرکت · Space پرش و چنگ زدن · F جرقه‌ی جادویی';
+  const guide = edition.id === 'nocturnal-think'
+    ? '<li>با ← و → حرکت کن و با Space بپر.</li><li>نزدیک گیسوی طلایی، Space را نگه دار تا بالا بروی؛ رها کن تا سر بخوری.</li><li>با F جرقه بزن تا اژدها فرار کند.</li><li>گربه‌ها و دوستت را از قلعه نجات بده!</li>'
+    : '<li>با ← و → پسر را حرکت بده و با Space بپر.</li><li>نزدیک گیسوی طلایی، Space را نگه دار تا بالا بروی. رها کن تا سر بخوری.</li><li>با F جرقه بزن تا اژدها فرار کند.</li><li>گربه‌ها را نجات بده؛ پرنسس بالای برج منتظر است.</li>';
+  const characterPicker = edition.id === 'nocturnal-think' ? `
+    <div class="rescue-person-picker" role="group" aria-label="انتخاب شخصیت">
+      <button type="button" class="rescue-person-choice is-selected" data-person="her" aria-pressed="true"><img src="${edition.personImages.her}" alt=""/><span>فاطمه</span></button>
+      <button type="button" class="rescue-person-choice" data-person="him" aria-pressed="false"><img src="${edition.personImages.him}" alt=""/><span>مهشید</span></button>
+    </div>` : '';
   root.innerHTML = `
     <div class="rescue-card" data-card="howto">
       <div class="rescue-card-inner">
         <p class="rescue-kicker">قبل از ورود به خانه</p>
-        <h2>روش نجات پرنسس</h2>
-        <ol class="rescue-steps">
-          <li>با ← و → پسر را حرکت بده و با Space بپر.</li>
-          <li>نزدیک گیسوی طلایی، Space را نگه دار تا بالا بروی. رها کن تا سر بخوری.</li>
-          <li>با F جرقه بزن تا اژدها فرار کند.</li>
-          <li>گربه‌ها را نجات بده؛ پرنسس بالای برج منتظر است.</li>
-        </ol>
+        <h2>${edition.id === 'nocturnal-think' ? 'یک قهرمان انتخاب کن و آماده‌ی ماجراجویی شو' : 'روش نجات پرنسس'}</h2>
+        ${characterPicker}
+        <ol class="rescue-steps">${guide}</ol>
         <p class="rescue-keys">${keys}</p>
         <button type="button" class="rescue-btn" data-action="start">شروع</button>
       </div>
@@ -1921,6 +1925,17 @@ export function showHowTo({ onStart }) {
   `;
   document.body.appendChild(root);
   const btn = root.querySelector('[data-action="start"]');
+  if (edition.id === 'nocturnal-think') {
+    onPersonSelect('her');
+    root.querySelectorAll('[data-person]').forEach((choice) => choice.addEventListener('click', () => {
+      root.querySelectorAll('[data-person]').forEach((item) => {
+        const selected = item === choice;
+        item.classList.toggle('is-selected', selected);
+        item.setAttribute('aria-pressed', String(selected));
+      });
+      onPersonSelect(choice.dataset.person);
+    }));
+  }
   let closing = false;
   btn.addEventListener('click', () => {
     if (closing) return;
