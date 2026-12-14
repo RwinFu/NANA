@@ -37,7 +37,7 @@ import { GLITCH_SECONDS, inSurpriseZone, surpriseReady, createGlitchFx, setEmoji
 import { createBirds } from './birds.js';
 import { composePostcard, canvasToBlob } from './postcard.js';
 import { createRescueGame, showHowTo } from './rescue.js';
-import { createCandlestickGame } from './candle-game.js';
+import { createChartActionGame } from './chart-action-game.js';
 import { house, GUEST_AS, GUEST_AS_DEFAULT, GUEST_AS_LABEL } from './guest.js';
 import { createQuality } from './quality.js';
 import { createCats } from './cats.js';
@@ -2280,10 +2280,10 @@ if (renderer) {
 // The how-to page opens first. Its start button begins the rescue straight away;
 // the intro, then the names form and the enter button come after the rescue.
 if (house.rescue && edition.id === 'nocturnal-think') {
-  // This birthday edition opens with its own candlestick-matching puzzle instead of the rescue platformer.
-  // The selected avatar is carried into the shared 3D house when the chart heart is complete.
+  // This birthday edition opens with a reactive chart run before continuing into the shared 3D house.
+  // The selected avatar is carried into the shared world when the chart run is complete.
   rescueActive = true;
-  rescue = createCandlestickGame({
+  rescue = createChartActionGame({
     onPersonSelect: chooseGuestCharacter,
     onDone: finishRescue,
   });
