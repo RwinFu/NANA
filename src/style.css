@@ -1950,3 +1950,39 @@ dialog.lantern-sheet {
   .candle-tile { min-height: 48px; }
   .candle-footnote { margin-top: 7px; }
 }
+
+/* Birthday edition: reactive crypto-chart runner */
+.chart-action-game { display: block; touch-action: none; }
+.chart-action-game .chart-action-overlay { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
+.chart-action-game .chart-action-panel { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(540px, calc(100vw - 30px)); max-height: min(92svh, 820px); overflow: auto; padding: clamp(20px, 4vw, 34px); text-align: center; border: 1px solid rgba(255,238,210,.2); border-radius: 27px; background: linear-gradient(145deg, rgba(29,23,52,.94), rgba(12,14,33,.94)); box-shadow: 0 22px 80px rgba(0,0,0,.54), inset 0 1px rgba(255,255,255,.07); backdrop-filter: blur(14px); pointer-events: auto; }
+.chart-action-game .chart-action-panel[hidden] { display: none; }
+.chart-action-game .chart-action-panel h1, .chart-action-game .chart-action-panel h2 { margin: 0 0 10px; color: #fff1d8; font-family: 'Lalezar', 'Vazirmatn Variable', sans-serif; font-weight: 400; line-height: 1.2; }
+.chart-action-game .chart-action-panel h1 { font-size: clamp(42px, 8vw, 66px); }
+.chart-action-game .chart-action-panel h2 { font-size: clamp(28px, 5vw, 39px); }
+.chart-action-game .candle-kicker { margin: 0 0 8px; color: #f1ca84; font-size: 13px; }
+.chart-action-game .candle-emblem { margin: 2px 0 4px; color: #ffd989; font-size: 38px; animation: candle-twinkle 2s ease-in-out infinite alternate; }
+.chart-action-game .candle-copy { max-width: 440px; margin: 0 auto 15px; color: #d4cce0; font-size: 14px; line-height: 1.9; }
+.chart-action-game .candle-pick-label { margin: 12px 0 8px; color: #f6dfb5; font-size: 13px; }
+.chart-action-game .candle-players { display: flex; justify-content: center; gap: 12px; margin: 8px 0 17px; }
+.chart-action-game .candle-player { pointer-events: auto; }
+.chart-action-game .candle-primary, .chart-action-game .candle-secondary { pointer-events: auto; }
+.chart-action-game .candle-footnote { margin: 12px 0 0; color: #a8a0ba; font-size: 11px; line-height: 1.7; }
+.chart-action-game .candle-heart { margin: 2px 0 8px; color: #ff8fb8; font-size: 72px; line-height: 1; animation: heart-beat 1s ease-in-out infinite alternate; }
+.chart-action-hud { position: absolute; top: max(18px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); display: flex; align-items: center; justify-content: space-between; gap: 20px; width: min(680px, calc(100vw - 32px)); padding: 10px 16px; border: 1px solid rgba(255,255,255,.15); border-radius: 18px; color: #fff3da; background: rgba(14,15,35,.76); box-shadow: 0 10px 35px rgba(0,0,0,.22); backdrop-filter: blur(12px); font-size: 13px; }
+.chart-action-hud[hidden], .chart-dpad[hidden] { display: none; }
+.chart-action-hud strong { color: #ffe0a0; font-size: 15px; }
+.chart-stats { display: flex; align-items: center; gap: clamp(8px, 3vw, 20px); font-variant-numeric: tabular-nums; }
+.chart-action-hud span { white-space: nowrap; }
+.chart-dpad { position: absolute; right: max(18px, env(safe-area-inset-right)); bottom: max(22px, env(safe-area-inset-bottom)); display: grid; justify-items: center; gap: 5px; pointer-events: auto; }
+.chart-dpad > div { display: flex; gap: 5px; }
+.chart-dpad button { width: 44px; height: 42px; border: 1px solid rgba(255,255,255,.25); border-radius: 13px; color: #fff0ce; background: rgba(30,27,55,.72); font: 700 20px sans-serif; touch-action: none; }
+.chart-dpad button:active { background: rgba(255,217,137,.35); }
+@media (max-width: 520px) {
+  .chart-action-game .chart-action-panel { padding: 18px 17px; }
+  .chart-action-game .candle-copy { font-size: 13px; margin-bottom: 9px; }
+  .chart-action-game .candle-pick-label { margin: 7px 0 5px; }
+  .chart-action-game .candle-player { min-width: 78px; padding: 5px; }
+  .chart-action-game .candle-player img { width: 48px; height: 48px; }
+  .chart-action-hud { gap: 8px; padding: 9px 10px; font-size: 11px; }
+  .chart-stats { gap: 8px; }
+}
