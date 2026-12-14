@@ -35,3 +35,8 @@ await access(join('dist-nazi', 'index.html'));
 await access(join('dist-nazi', 'guest', 'index.html'));
 await cp('dist-nazi', join(dist, 'NAZI'), { recursive: true });
 console.log('NAZI pages written to dist/NAZI/index.html and dist/NAZI/guest/index.html');
+
+// The Fatemeh + Mahshid birthday house uses the same engine with its own isolated content and photos.
+await access(join('dist-nocturnal', 'index.html'));
+await cp('dist-nocturnal', join(dist, 'nocturnal-think'), { recursive: true });
+console.log('Birthday game written to dist/nocturnal-think/index.html');

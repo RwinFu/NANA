@@ -122,7 +122,17 @@ if (house.person) {
     const art = document.createElement('span');
     art.className = 'person-art';
     art.setAttribute('aria-hidden', 'true');
-    art.innerHTML = PERSON_ART[who];
+    const personImage = edition.personImages?.[who];
+    if (personImage) {
+      const portrait = document.createElement('img');
+      portrait.src = personImage;
+      portrait.alt = '';
+      portrait.loading = 'eager';
+      art.appendChild(portrait);
+      art.classList.add('person-photo');
+    } else {
+      art.innerHTML = PERSON_ART[who];
+    }
     const name = document.createElement('span');
     name.className = 'person-name';
     name.textContent = GUEST_AS_LABEL[who];
