@@ -120,11 +120,11 @@ export const GUEST_LOOK = {
  *   present the fairy, the box and the necklace
  */
 export const GUEST_HAS = {
-  rescue: false,
+  rescue: true,
   form: false,
   person: true,
-  letter: false,
-  present: false,
+  letter: true,
+  present: true,
 };
 
 /**

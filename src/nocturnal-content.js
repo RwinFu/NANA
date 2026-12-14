@@ -5,8 +5,13 @@ export const edition = {
   id: 'nocturnal-think', brand: 'شبِ آرزوها', storageKey: 'fatemeh-mahshid-birthday-v1',
   songUrl: null, music: { bpm: 76 }, fairyLines: ['تولدت مبارک فاطمه و مهشید', 'شبِ آرزوها برای شماست'],
   finaleTitle: 'تولدتـون مبارک فاطمه و مهشید!', postcardSubtitle: 'فاطمه و مهشید · تولدتون مبارک', postcardFile: 'birthday-card.png',
-  present: false, stickLeft: true, mouseLook: true,
+  present: true, stickLeft: true, mouseLook: true,
   personImages: { her: assetUrl('memories/fatemeh.jpg'), him: assetUrl('memories/mahshid.jpg') },
+  cats: {
+    ani: { name: 'پشمک', image: 'cats/cat-cream.svg' },
+    pastil: { name: 'شب‌تاب', image: 'cats/cat-moon.svg' },
+  },
+  rescueLook: { tunic: '#9b4d70', cape: '#463050', legs: '#30223a', boyHair: '#241a18', beard: null, herHair: '#30231f', herHairLine: '#92766a' },
   characterPalette: {
     skin: '#e7bba6', skinShade: '#c8917c', skinBlush: '#e9919c', hair: '#38251f', hairSheen: '#614334', hairStreak: '#b79a7c',
     dress: '#aa5575', dressDeep: '#773751', dressLight: '#d58ba6', petticoat: '#f5dce7', lace: '#fff2f5', sash: '#eeb8cb',

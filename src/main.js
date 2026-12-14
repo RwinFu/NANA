@@ -184,6 +184,12 @@ function setSceneSwap(on) {
   hero?.setSwap?.(on);
 }
 
+function chooseGuestCharacter(who) {
+  if (!house.person) return;
+  selectedPerson = GUEST_AS.includes(who) ? who : GUEST_AS_DEFAULT;
+  hero?.setSwap?.(selectedPerson === 'him');
+}
+
 // The start screen asks one thing: her dress colour. The names and the two messages are not asked for any
 // more -- they live in `defaults` in src/memories.js, which is where they were always meant to be edited.
 // They are still patched through unchanged, so a value stored from an older version is not lost.
@@ -2274,6 +2280,9 @@ if (renderer) {
 // the intro, then the names form and the enter button come after the rescue.
 if (house.rescue) {
   showHowTo({
+    onPersonSelect(who) {
+      chooseGuestCharacter(who);
+    },
     onStart() {
       audio.unlock();
       beginRescue();
