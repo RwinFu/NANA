@@ -1986,3 +1986,11 @@ dialog.lantern-sheet {
   .chart-action-hud { gap: 8px; padding: 9px 10px; font-size: 11px; }
   .chart-stats { gap: 8px; }
 }
+
+/* Night support-shift mini-game */
+.support-shift-game .chart-action-panel { width: min(580px, calc(100vw - 28px)); }
+.support-shift-game .candle-emblem { color: #a9a1ff; }
+.support-shift-game .support-controls-hint { margin: 0 0 12px; color: #b8c4dc; font-size: 12px; }
+.support-shift-game .support-toast { position: absolute; top: 34%; left: 50%; transform: translateX(-50%); color: #ffe1a0; font-weight: 700; text-shadow: 0 2px 12px #171327; white-space: nowrap; }
+.support-shift-game .chart-action-hud { direction: rtl; }
+.support-shift-game .chart-dpad { direction: ltr; }
