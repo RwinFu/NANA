@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { surfaceNormal, clothWeave } from './surface.js';
 import { CHAR } from './charpalette.js';
+import { edition } from './memories.js';
 import { physMat, charMats } from './charmats.js';
 import { blinkFactor, addPrincessFace, addBoyFace } from './faces.js';
 import { createSkirt, addBodiceDetail, addHemPearls, dressMaterials } from './dress.js';
@@ -14,6 +15,7 @@ import { perf } from './perf.js';
 // An edition made for two real people describes their faces and hair (edition.likeness, see src/likeness.js).
 const HER_LIKE = LIKENESS.her ?? null;
 const HIS_LIKE = LIKENESS.him ?? null;
+const KEEP_PAIR = edition.keepPair === true;
 
 // The colours themselves live in charpalette.js, as one family; see the note there.
 const SKIN = CHAR.skin;
@@ -45,6 +47,93 @@ function part(mesh, parent, x = 0, y = 0, z = 0) {
   mesh.position.set(x, y, z);
   parent.add(mesh);
   return mesh;
+}
+
+// Fatemeh's fine-line sunburst sternum tattoo, mapped to a curved chest patch so it sits on the body rather
+// than floating like a flat sticker. The texture is generated locally; it adds no external image dependency.
+function addFatemehTattoo(parent) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 384;
+  canvas.height = 640;
+  const ctx = canvas.getContext('2d');
+  ctx.strokeStyle = 'rgba(16, 13, 16, .94)';
+  ctx.fillStyle = 'rgba(16, 13, 16, .94)';
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  const cx = 192;
+  const cy = 334;
+
+  // Central compass sun: a soft dark core, fine spokes, and a few long cardinal points.
+  for (let i = 0; i < 36; i += 1) {
+    const a = (i / 36) * Math.PI * 2;
+    const inner = i % 3 === 0 ? 22 : 28;
+    const outer = i % 3 === 0 ? 103 : 65 + (i % 2) * 10;
+    ctx.lineWidth = i % 3 === 0 ? 1.8 : 0.9;
+    ctx.beginPath();
+    ctx.moveTo(cx + Math.cos(a) * inner, cy + Math.sin(a) * inner);
+    ctx.lineTo(cx + Math.cos(a) * outer, cy + Math.sin(a) * outer);
+    ctx.stroke();
+  }
+  ctx.lineWidth = 1.6;
+  ctx.beginPath(); ctx.arc(cx, cy, 24, 0, Math.PI * 2); ctx.stroke();
+  ctx.beginPath(); ctx.arc(cx, cy, 14, 0, Math.PI * 2); ctx.stroke();
+  ctx.fillStyle = 'rgba(16, 13, 16, .38)';
+  ctx.beginPath(); ctx.arc(cx, cy, 9, 0, Math.PI * 2); ctx.fill();
+
+  // Fine sternum line and ornamental compass stars above and below the sun.
+  ctx.strokeStyle = 'rgba(16, 13, 16, .88)';
+  ctx.lineWidth = 1.35;
+  ctx.beginPath(); ctx.moveTo(cx, 72); ctx.lineTo(cx, cy - 108); ctx.moveTo(cx, cy + 108); ctx.lineTo(cx, 566); ctx.stroke();
+  for (const [y, size] of [[112, 19], [544, 21]]) {
+    ctx.beginPath();
+    ctx.moveTo(cx, y - size); ctx.lineTo(cx + 4, y - 4); ctx.lineTo(cx + size, y);
+    ctx.lineTo(cx + 4, y + 4); ctx.lineTo(cx, y + size); ctx.lineTo(cx - 4, y + 4);
+    ctx.lineTo(cx - size, y); ctx.lineTo(cx - 4, y - 4); ctx.closePath(); ctx.stroke();
+    ctx.beginPath(); ctx.arc(cx, y, 2.2, 0, Math.PI * 2); ctx.fill();
+  }
+  [160, 185, 210, 458, 483, 508].forEach((y, i) => {
+    ctx.beginPath(); ctx.arc(cx, y, i % 2 ? 1.6 : 2.3, 0, Math.PI * 2); ctx.fill();
+  });
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = 4;
+
+  const columns = 28;
+  const rows = 44;
+  const positions = [];
+  const uvs = [];
+  const indices = [];
+  for (let row = 0; row <= rows; row += 1) {
+    const v = row / rows;
+    const y = 1.105 + v * 0.55;
+    const radius = 0.31 + (0.26 - 0.31) * v;
+    for (let col = 0; col <= columns; col += 1) {
+      const u = col / columns;
+      const angle = (u - 0.5) * 1.12;
+      positions.push(Math.sin(angle) * radius, y, Math.cos(angle) * radius * 0.8 + 0.004);
+      uvs.push(u, v);
+    }
+  }
+  for (let row = 0; row < rows; row += 1) {
+    for (let col = 0; col < columns; col += 1) {
+      const a = row * (columns + 1) + col;
+      const b = a + columns + 1;
+      indices.push(a, a + 1, b, a + 1, b + 1, b);
+    }
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
+  const material = new THREE.MeshBasicMaterial({
+    map: texture, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+    polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+  });
+  const tattoo = new THREE.Mesh(geometry, material);
+  tattoo.name = 'fatemeh-sternum-tattoo';
+  parent.add(tattoo);
+  return tattoo;
 }
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
@@ -327,8 +416,13 @@ export function createCouple(dressColor) {
     feet.push(shoe);
   });
 
-  const bodice = part(new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.31, 0.55, 20), dressMat), body, 0, 1.38, 0);
+  const birthdayTattoo = edition.id === 'nocturnal-think';
+  // Fatemeh's neckline is open in her reference photo, so this edition exposes the sternum area above her dark
+  // outfit; the tattoo then follows the curved chest when the character turns or walks.
+  const bodiceMat = birthdayTattoo ? skinMat : dressMat;
+  const bodice = part(new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.31, 0.55, 20), bodiceMat), body, 0, 1.38, 0);
   bodice.scale.z = 0.8;
+  if (birthdayTattoo) addFatemehTattoo(body);
   if (!guest) addBodiceDetail(body, dressDet);
   part(new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.13, 0.12, 12), skinMat), body, 0, 1.72, 0);
   // A gold choker with a pink pendant: hers, not the guest's (the guest's only jewellery is the earrings,
@@ -474,22 +568,18 @@ export function createCouple(dressColor) {
   // read as a silhouette beside her.
   // A guest wears a suit: coat and trousers in one cloth, no tweed, no epaulettes, a plain tie instead of a
   // bow tie. Everything below reads `guest` and leaves the family's boy exactly as he was.
+  const leatherGuest = guest && GUEST_LOOK.him.leather;
   const coatMat = physMat(guest
-    ? { color: GUEST_LOOK.him.suit, roughness: 0.52, sheen: 0.5, sheenColor: new THREE.Color(GUEST_LOOK.him.suitLight), sheenRoughness: 0.4 }
+    ? { color: GUEST_LOOK.him.suit, roughness: leatherGuest ? 0.24 : 0.52, clearcoat: leatherGuest ? 0.92 : 0.5, clearcoatRoughness: leatherGuest ? 0.16 : 0.3, sheen: 0.55, sheenColor: new THREE.Color(GUEST_LOOK.him.suitLight), sheenRoughness: 0.28 }
     : { color: COAT, roughness: 0.54, sheen: 0.85, sheenColor: new THREE.Color(CHAR.coatLight), sheenRoughness: 0.42, map: clothWeave('tweed', 5), normalMap: surfaceNormal('tweed', 4), normalScale: new THREE.Vector2(0.5, 0.5) });
   const pantsMat = physMat(guest
-    ? { color: GUEST_LOOK.him.suit, roughness: 0.58, sheen: 0.4, sheenColor: new THREE.Color(GUEST_LOOK.him.suitLight), sheenRoughness: 0.45 }
+    ? { color: GUEST_LOOK.him.suit, roughness: leatherGuest ? 0.27 : 0.58, clearcoat: leatherGuest ? 0.82 : 0.4, clearcoatRoughness: 0.18, sheen: 0.5, sheenColor: new THREE.Color(GUEST_LOOK.him.suitLight), sheenRoughness: 0.3 }
     : { color: PANTS, roughness: 0.62, sheen: 0.5, sheenColor: new THREE.Color('#55608c'), sheenRoughness: 0.5, map: clothWeave('tweed', 9), normalMap: surfaceNormal('tweed', 8), normalScale: new THREE.Vector2(0.35, 0.35) });
   const boyHairMat = physMat({ color: guest ? GUEST_LOOK.him.hair : CHAR.boyHair, roughness: 0.42, clearcoat: 0.35, clearcoatRoughness: 0.3, sheen: 0.4, sheenColor: new THREE.Color('#8a5a44'), sheenRoughness: 0.5, normalMap: surfaceNormal('curl', 1), normalScale: new THREE.Vector2(0.42, 0.42) });
   const boyHairLightMat = physMat({ color: guest ? '#3a2a22' : CHAR.boyHairLight, roughness: 0.42, clearcoat: 0.35, clearcoatRoughness: 0.3, sheen: 0.45, sheenColor: new THREE.Color('#c08464'), sheenRoughness: 0.5, normalMap: surfaceNormal('curl', 1), normalScale: new THREE.Vector2(0.42, 0.42) });
   const boyBody = new THREE.Group();
   boy.add(boyBody);
   const torso = part(new THREE.Mesh(new THREE.CapsuleGeometry(0.27, 0.55, 12, 32), coatMat), boyBody, 0, 1.05, 0);
-  if (HIS_LIKE?.feminine) {
-    const skirtMat = physMat({ color: '#743d59', roughness: 0.56, sheen: 0.32, sheenColor: new THREE.Color('#c17b99'), side: THREE.DoubleSide });
-    const skirt = new THREE.Mesh(new THREE.CylinderGeometry(0.245, 0.39, 0.5, 32, 1, true), skirtMat);
-    part(skirt, boyBody, 0, 0.68, 0);
-  }
   const boyHead = part(new THREE.Mesh(new THREE.SphereGeometry(0.23, 40, 28), skinMat), boyBody, 0, 1.75, 0);
   let boyBlinks;
   if (HIS_LIKE?.feminine) {
@@ -508,7 +598,7 @@ export function createCouple(dressColor) {
   // Neck, a white collar with a pink bow tie, a dark vest with gold buttons, lapels and a belt
   const boyShirtMat = physMat({ color: guest ? GUEST_LOOK.him.shirt : CHAR.shirt, roughness: 0.48, sheen: 0.4, sheenColor: new THREE.Color('#ffffff'), map: guest ? null : clothWeave('tweed', 8) });
   const vestMat = physMat({ color: guest ? GUEST_LOOK.him.tie : CHAR.vest, roughness: 0.55, sheen: 0.7, sheenColor: new THREE.Color(CHAR.coatLight), sheenRoughness: 0.45, map: guest ? null : clothWeave('tweed', 6), normalMap: guest ? null : surfaceNormal('tweed', 5), normalScale: new THREE.Vector2(0.45, 0.45) });
-  const lapelMat = physMat({ color: '#232a49', roughness: 0.65, sheen: 0.5, sheenColor: new THREE.Color('#5d6b9e'), map: clothWeave('tweed', 10) });
+  const lapelMat = physMat({ color: guest ? GUEST_LOOK.him.suitLight : '#232a49', roughness: leatherGuest ? 0.25 : 0.65, clearcoat: leatherGuest ? 0.9 : 0.2, clearcoatRoughness: 0.17, sheen: 0.5, sheenColor: new THREE.Color(guest ? GUEST_LOOK.him.suitLight : '#5d6b9e'), map: guest ? null : clothWeave('tweed', 10) });
   const goldBtnMat = physMat({ color: CHAR.gold, metalness: 1, roughness: 0.2, clearcoat: 0.4 });
   const beltMat = physMat({ color: CHAR.belt, roughness: 0.45, clearcoat: 0.35, clearcoatRoughness: 0.4, normalMap: surfaceNormal('tweed', 12), normalScale: new THREE.Vector2(0.3, 0.3) });
   const bowTieMat = physMat({ color: CHAR.bowTie, roughness: 0.32, clearcoat: 0.7, clearcoatRoughness: 0.18, map: clothWeave('satin', 6) });
@@ -571,7 +661,7 @@ export function createCouple(dressColor) {
   // no lapel line, no pockets, no cuffs, nothing to tell the eye it is wool. These are all small
   // boxes and tori sitting a few millimetres proud of the same capsule.
   {
-    const coatTrim = physMat({ color: '#232a49', roughness: 0.62, sheen: 0.6, sheenColor: new THREE.Color(CHAR.coatLight), map: clothWeave('tweed', 8) });
+    const coatTrim = physMat({ color: guest ? GUEST_LOOK.him.suitLight : '#232a49', roughness: leatherGuest ? 0.24 : 0.62, clearcoat: leatherGuest ? 0.92 : 0.2, clearcoatRoughness: 0.16, sheen: 0.6, sheenColor: new THREE.Color(guest ? GUEST_LOOK.him.suitLight : CHAR.coatLight), map: guest ? null : clothWeave('tweed', 8) });
     const brass = physMat({ color: CHAR.gold, metalness: 1, roughness: 0.25 });
     // a front seam down the coat's placket, and the two side seams
     part(new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.62, 0.015), coatTrim), boyBody, 0, 1.1, 0.272);
@@ -710,6 +800,7 @@ export function createCouple(dressColor) {
   // A guest walks in alone: the second character is hidden and its place beside her is emptied (setSwap). The
   // family's house has the two of them, so this is false for it and every line below that reads it is a no-op.
   let alone = false;
+  let activeBoy = false; // when Mahshid is selected, she leads and Fatemeh follows beside her
   // Where the second character stands, a step behind and to one side. Written once here and looked at every
   // frame, so a swap made after this line (and after the model is built) is picked up on the next frame.
   const offset = new THREE.Vector3(-FOLLOW_SIDE, 0, -FOLLOW_BACK);
@@ -843,6 +934,21 @@ const TURN_ACCEL = 60; // radians/second squared: the ramp at the start and the 
   function followPrincess(dt, m) {
     root.getWorldPosition(rootPos);
     const yaw = root.rotation.y;
+    if (KEEP_PAIR && activeBoy) {
+      // Mahshid is the controlled leader at the root; Fatemeh keeps pace beside her.
+      body.position.set(FOLLOW_SIDE, 0, -0.08);
+      body.rotation.y = 0;
+      boy.position.set(0, 0, 0);
+      boy.rotation.y = 0;
+      boyWorld.copy(rootPos);
+      boyYaw = yaw;
+      rootReady = true;
+      return;
+    }
+    if (KEEP_PAIR) {
+      body.position.set(0, 0, 0);
+      body.rotation.y = 0;
+    }
     // Holding hands brings him in closer. The step back is no longer a constant: standing still he is beside
     // her and a step behind, and the moment they walk he comes level with her, so his walk -- his own face
     // turned to the way they are going -- is the pair walking side by side instead of one pair of feet
@@ -1043,8 +1149,10 @@ const TURN_ACCEL = 60; // radians/second squared: the ramp at the start and the 
     // (anything the walk itself does not set every frame has to be put back here, or it stays the way the ride
     // left it: his legs splayed round the tank, her body still back on the pillion)
     body.rotation.x = 0;
-    body.position.x = 0;
-    body.position.z = 0;
+    if (!(KEEP_PAIR && activeBoy)) {
+      body.position.x = 0;
+      body.position.z = 0;
+    }
     boyBody.rotation.x = 0;
     boyBody.position.z = 0;
     freeArm.rotation.y = 0;
@@ -1133,16 +1241,24 @@ const TURN_ACCEL = 60; // radians/second squared: the ramp at the start and the 
   // Emptying the second character's place also puts out everything that was aimed at the pair -- the waves, the
   // dances -- rather than leaving her dancing with nobody.
   function setSwap(asHim) {
-    alone = true;
-    // The one left in front: the boy when the guest is him, her otherwise. The other one is not built a second
-    // time -- it is hidden, and its place beside the one who stayed is emptied.
-    boy.visible = asHim;
-    body.visible = !asHim;
-    // Her own body is mirrored down the x axis, which moves the hand he held and the flowers to the other side
-    // in one line: her arms are numbered, not sided -- arms[0] reaches for his hand, arms[1] carries the bouquet
-    // -- and the hand and the bouquet are children of them. Three.js flips the winding for a negative
-    // determinant on its own, so nothing here shows an inside-out sleeve.
-    body.scale.set((asHim ? -1 : 1) * PRINCESS_SCALE, PRINCESS_SCALE, PRINCESS_SCALE);
+    activeBoy = asHim;
+    if (KEEP_PAIR) alone = false;
+    else alone = true;
+    // In the birthday edition both avatars remain visible; the chosen one leads while the other follows.
+    if (KEEP_PAIR) {
+      boy.visible = true;
+      body.visible = true;
+    } else {
+      boy.visible = asHim;
+      body.visible = !asHim;
+    }
+    if (KEEP_PAIR) {
+      body.position.set(asHim ? FOLLOW_SIDE : 0, 0, asHim ? -0.08 : 0);
+      body.scale.set(PRINCESS_SCALE, PRINCESS_SCALE, PRINCESS_SCALE);
+    } else {
+      // The standard guest mode mirrors her free hand when only the second avatar is shown.
+      body.scale.set((asHim ? -1 : 1) * PRINCESS_SCALE, PRINCESS_SCALE, PRINCESS_SCALE);
+    }
     leadName = asHim ? 'boy' : 'princess';
     secondName = asHim ? 'princess' : 'boy';
     // Nothing to hold, nobody to dance with: the pair's own states are cleared, and stay cleared (see the guard
