@@ -12,6 +12,7 @@
 import { edition } from './memories.js';
 import { formatNumber } from './state.js';
 import { sfx } from './sfx.js';
+import { STORY_BRIDGE, drawStoryRoute } from './story-bridge.js';
 
 export const DUEL = Object.freeze({
   seconds: 60, // one short shift: long enough to lose a lead twice
@@ -561,12 +562,13 @@ const pct = (equity) => {
   return `${sign}${formatNumber(Math.abs(Math.round(change)))}٪`;
 };
 
-export function createChartDuel({ onDone = () => {}, onPersonSelect = () => {}, seed = DUEL.seed } = {}) {
+export function createChartDuel({ onDone = () => {}, onDeparture = () => {}, onPersonSelect = () => {}, seed = DUEL.seed } = {}) {
   const root = document.createElement('section');
   root.className = 'candle-game chart-duel';
   root.setAttribute('aria-label', 'چارت شب؛ معامله‌ی دونفره');
   root.innerHTML = `
     <canvas class="candle-sky" aria-label="چارت قیمت؛ کندل‌های سبز و قرمز"></canvas>
+    <canvas class="duel-route" aria-hidden="true"></canvas>
     <div class="duel-ui">
       <header class="duel-top">
         <div class="duel-clock" id="duel-clock">
@@ -581,8 +583,10 @@ export function createChartDuel({ onDone = () => {}, onPersonSelect = () => {}, 
     <div class="duel-toast" id="duel-toast" role="status" aria-live="polite"></div>`;
   document.body.appendChild(root);
 
-  const canvas = root.querySelector('canvas');
+  const canvas = root.querySelector('.candle-sky');
   const ctx = canvas.getContext('2d');
+  const routeCanvas = root.querySelector('.duel-route');
+  const routeCtx = routeCanvas.getContext('2d');
   const panel = root.querySelector('#duel-panel');
   const cardsEl = root.querySelector('#duel-cards');
   const decksEl = root.querySelector('#duel-decks');
@@ -591,7 +595,7 @@ export function createChartDuel({ onDone = () => {}, onPersonSelect = () => {}, 
   const toastEl = root.querySelector('#duel-toast');
 
   const seats = DUEL_PLAYERS;
-  let phase = 'title'; // title → count → live → over
+  let phase = 'title'; // title → count → live → over → departure
   let seconds = DUEL.seconds;
   let countdown = DUEL.countdown;
   let sessionMarket = createChartMarket({ seed });
@@ -604,6 +608,11 @@ export function createChartDuel({ onDone = () => {}, onPersonSelect = () => {}, 
   let lastFrame = 0;
   let uiAt = 0;
   let toastUntil = 0;
+  let lastPricePoint = null;
+  let departureStartedAt = null;
+  let departureOrigin = null;
+  let departureTimer = 0;
+  let departureLocked = false;
   let stopped = false;
 
   const traderOf = (id) => traders.find((t) => t.id === id);
@@ -669,16 +678,17 @@ export function createChartDuel({ onDone = () => {}, onPersonSelect = () => {}, 
     clockEl.hidden = true;
     panel.hidden = false;
     panel.innerHTML = `
-      <p class="candle-kicker">بازیِ شب</p>
+      <p class="candle-kicker">آزمونِ ورودی</p>
       <div class="candle-emblem" aria-hidden="true">📈</div>
       <h1>چارتِ شب</h1>
-      <p class="candle-copy">شصت ثانیه، هر کس هزار دلار. با لوریج بالا سود بزرگ‌تر است و لیکویید نزدیک‌تر؛ هر معامله هم فقط دوازده ثانیه عمر می‌کند.</p>
+      <p class="candle-copy">راهِ خانه‌ی خاطره‌ها پشتِ یک سیگنالِ گمشده پنهان شده؛ مسیرش را در شصت ثانیه پیدا کنید. هر نفر با هزار دلار شروع می‌کند؛ لوریج تا ×۲۰ سود و خطر را بیشتر می‌کند.</p>
       <div class="duel-keys">
         ${seats.map((s) => `<div style="--seat:${s.colour}">${faceMarkup(s.id, s.name)}<strong>${s.name}</strong><span>${s.hint}</span></div>`).join('')}
       </div>
       <ul class="duel-rules">
+        <li>حداکثر لوریج ×۲۰</li>
         <li>۱۲ ثانیه عمر هر معامله</li>
-        <li>مارجین کال: ۲۰۰ دلار واریز</li>
+        <li>پس از لیکویید: ۲۰۰ دلار واریز</li>
         <li>برنده: سرمایه‌ی بیشتر</li>
       </ul>
       <p class="duel-hint">روی گوشی هر کس دکمه‌های سمت خودش را می‌زند؛ هر دو هم‌زمان بازی می‌کنید.</p>
@@ -695,6 +705,12 @@ export function createChartDuel({ onDone = () => {}, onPersonSelect = () => {}, 
     seconds = DUEL.seconds;
     countdown = DUEL.countdown;
     winner = null;
+    lastPricePoint = null;
+    departureStartedAt = null;
+    departureOrigin = null;
+    departureLocked = false;
+    window.clearTimeout(departureTimer);
+    departureTimer = 0;
     phase = 'count';
     panel.hidden = true;
     clockEl.hidden = false;
@@ -706,6 +722,26 @@ export function createChartDuel({ onDone = () => {}, onPersonSelect = () => {}, 
     syncCards();
   }
 
+  function beginDeparture() {
+    if (departureLocked || phase !== 'over') return;
+    departureLocked = true;
+    phase = 'departure';
+    departureStartedAt = performance.now();
+    departureOrigin = lastPricePoint
+      ? { x: lastPricePoint.x / Math.max(1, innerWidth), y: lastPricePoint.y / Math.max(1, innerHeight) }
+      : { x: 0.82, y: 0.45 };
+    root.classList.add('is-departing');
+    panel.querySelectorAll('button').forEach((button) => { button.disabled = true; });
+    sfx.play('chime');
+    onDeparture();
+
+    departureTimer = window.setTimeout(() => {
+      departureTimer = 0;
+      if (stopped) return;
+      onDone(false, { origin: departureOrigin, progress: STORY_BRIDGE.handoffProgress });
+    }, STORY_BRIDGE.preludeMs);
+  }
+
   function end() {
     phase = 'over';
     decksEl.hidden = true;
@@ -714,38 +750,38 @@ export function createChartDuel({ onDone = () => {}, onPersonSelect = () => {}, 
     winner = winnerOf(traders[0], traders[1], p);
     const values = traders.map((t) => equityOf(t, p));
     const lead = winner ? traderOf(winner) : null;
-    // the pair's lead for the rest of the visit: the winner of the shift, or her when it is a tie
+    const companion = lead ? traders.find((t) => t.id !== lead.id) : null;
+    // The winner is tonight's wayfinder; both friends still enter the house together.
     onPersonSelect(winner || seats[0].id);
     panel.hidden = false;
     const both = traders.every((t) => t.liquidated);
     const wiped = traders.filter((t) => t.wipes > 0).map((t) => `${t.name} ${fa(t.wipes)} بار`).join(' و ');
+    const wipeNote = wiped ? ` (${wiped} لیکویید شدند.)` : '';
     const line = both
-      ? 'هر دو مارجین کال شدید؛ امشب بازار با هیچ‌کس شوخی نداشت. مهم نیست — با هم می‌رویم خانه.'
+      ? `هر دو مارجین کال شدید، اما هیچ‌کس از مسیر جا نمی‌ماند؛ با هم راهیِ خانه‌ی خاطره‌ها می‌شوید.${wipeNote}`
       : winner
-        ? `${lead.name} با ${fa(values[traders.indexOf(lead)])} دلار برد و امشب جلو می‌افتد.${wiped ? ` (${wiped} لیکویید شد.)` : ''}`
-        : `مساوی! هیچ‌کس نبرد، پس هر دو با هم جلو می‌رویم.${wiped ? ` (${wiped} لیکویید شد.)` : ''}`;
+        ? `${lead.name} نشانه‌ی راه را پیدا کرد؛ ${companion.name} هم کنارش می‌ماند. هر دو با هم راهیِ خانه‌ی خاطره‌ها می‌شوید.${wipeNote}`
+        : `امتیازها برابر شد؛ ${traders[0].name} و ${traders[1].name} دو نشانه‌ی یک مسیر را با هم پیدا کردند.${wipeNote}`;
     const record = saveRecord(traders, p);
     const heroIndex = lead ? traders.indexOf(lead) : -1;
     const heroSeat = heroIndex >= 0 ? seats[heroIndex] : null;
-    const crown = both
-      ? `<div class="candle-emblem" aria-hidden="true">💀</div>`
-      : heroSeat
-        ? `<div class="duel-victory" style="--seat:${heroSeat.colour}">
-             <span class="duel-victory-frame">${faceMarkup(lead.id, lead.name)}<i class="duel-victory-crown" aria-hidden="true">♛</i></span>
-             <div class="duel-victory-text">
-               <small>برنده‌ی این شیفت</small>
-               <strong>${lead.name}</strong>
-               <span dir="ltr">${fa(values[heroIndex])} $</span>
-             </div>
-           </div>`
-        : `<div class="duel-victory is-pair">
-             ${traders.map((t, i) => `<span class="duel-victory-frame" style="--seat:${seats[i].colour}">${faceMarkup(t.id, t.name)}</span>`).join('')}
-             <div class="duel-victory-text"><small>دو نفره</small><strong>مساوی</strong><span dir="ltr">${fa(values[0])} $</span></div>
-           </div>`;
+    const crown = heroSeat
+      ? `<div class="duel-victory" style="--seat:${heroSeat.colour}">
+           <span class="duel-victory-frame">${faceMarkup(lead.id, lead.name)}<i class="duel-victory-crown" aria-hidden="true">♛</i></span>
+           <div class="duel-victory-text">
+             <small>مسیریابِ امشب</small>
+             <strong>${lead.name}</strong>
+             <span dir="ltr">${fa(values[heroIndex])} $</span>
+           </div>
+         </div>`
+      : `<div class="duel-victory is-pair">
+           ${traders.map((t, i) => `<span class="duel-victory-frame" style="--seat:${seats[i].colour}">${faceMarkup(t.id, t.name)}</span>`).join('')}
+           <div class="duel-victory-text"><small>با هم راه می‌افتید</small><strong>${both ? 'هیچ‌کس جا نمی‌ماند' : 'دو نشانه، یک راه'}</strong><span dir="ltr">${fa(values[0])} $</span></div>
+         </div>`;
     panel.innerHTML = `
-      <p class="candle-kicker">پایان شیفت</p>
+      <p class="candle-kicker">نشانه‌ی راه پیدا شد</p>
       ${crown}
-      <h2>${both ? 'مارجین کال!' : winner ? `${lead.name} برد!` : 'مساوی!'}</h2>
+      <h2>${both ? 'با هم به خانه می‌روید' : winner ? `${lead.name}، مسیریابِ امشب` : 'دو نشانه، یک راه'}</h2>
       <div class="duel-result">
         ${traders.map((t, i) => `
           <div class="duel-result-row${winner === t.id ? ' is-winner' : ''}" style="--seat:${seats[i].colour}">
@@ -757,9 +793,9 @@ export function createChartDuel({ onDone = () => {}, onPersonSelect = () => {}, 
       </div>
       <p class="candle-copy">${line}</p>
       ${record ? `<p class="duel-record">رکورد امشب: ${record}</p>` : ''}
-      <button type="button" class="candle-primary" data-act="continue">بریم خانه ✧</button>
+      <button type="button" class="candle-primary" data-act="continue">ردِ نور را دنبال کنیم ✦</button>
       <button type="button" class="candle-secondary" data-act="again">یه بار دیگه</button>`;
-    panel.querySelector('[data-act="continue"]').addEventListener('click', () => onDone(false));
+    panel.querySelector('[data-act="continue"]').addEventListener('click', beginDeparture);
     panel.querySelector('[data-act="again"]').addEventListener('click', () => {
       round += 1;
       start();
@@ -906,6 +942,7 @@ export function createChartDuel({ onDone = () => {}, onPersonSelect = () => {}, 
   function draw(t) {
     const w = innerWidth;
     const h = innerHeight;
+    routeCtx.clearRect(0, 0, w, h);
 
     // Keep the night outside the market; the chart renderer paints its own quiet exchange surface.
     ctx.fillStyle = '#080a18';
@@ -939,13 +976,14 @@ export function createChartDuel({ onDone = () => {}, onPersonSelect = () => {}, 
       leverage: tr.position.leverage,
       liquidation: liquidationPrice(tr.position),
     }] : []);
-    drawCryptoChart(ctx, {
+    const chartLayout = drawCryptoChart(ctx, {
       frame: a,
       candles: view.candles,
       currentPrice: view.price,
       positions,
       dim: phase === 'title',
     });
+    if (chartLayout) lastPricePoint = { x: chartLayout.plotRight, y: chartLayout.currentY };
 
     // Four very light corner cuts carry the midnight/gold identity without turning the plot into a poster.
     ctx.save();
@@ -987,6 +1025,18 @@ export function createChartDuel({ onDone = () => {}, onPersonSelect = () => {}, 
       ctx.fillStyle = '#cfc6e2';
       ctx.font = '600 13px Vazirmatn, sans-serif';
       ctx.fillText('آماده…', w / 2, h * 0.42 + Math.min(96, w * 0.16));
+    }
+
+    if (departureStartedAt !== null && departureOrigin) {
+      const elapsed = Math.max(0, Math.min(1, (t - departureStartedAt) / STORY_BRIDGE.preludeMs));
+      const eased = 1 - Math.pow(1 - elapsed, 3);
+      drawStoryRoute(routeCtx, {
+        origin: departureOrigin,
+        width: w,
+        height: h,
+        progress: STORY_BRIDGE.handoffProgress * eased,
+        time: t,
+      });
     }
   }
 
@@ -1039,13 +1089,20 @@ export function createChartDuel({ onDone = () => {}, onPersonSelect = () => {}, 
 
   function resize() {
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    canvas.width = Math.max(1, Math.floor(innerWidth * dpr));
-    canvas.height = Math.max(1, Math.floor(innerHeight * dpr));
+    const width = Math.max(1, Math.floor(innerWidth * dpr));
+    const height = Math.max(1, Math.floor(innerHeight * dpr));
+    canvas.width = width;
+    canvas.height = height;
+    routeCanvas.width = width;
+    routeCanvas.height = height;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    routeCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
   }
 
   function reveal(quick = false) {
     phase = 'done';
+    window.clearTimeout(departureTimer);
+    departureTimer = 0;
     root.classList.add('is-leaving');
     window.setTimeout(() => {
       stopped = true;
