@@ -1,6 +1,23 @@
 import { edition } from './memories.js';
+import { sfx } from './sfx.js';
 
-export const CHART_GAME_RULES = Object.freeze({ ticketsToClear: 10, lives: 3, seconds: 50 });
+// The night shift: the little game the birthday page opens on, before the 3-D house.
+//
+// The rule that matters most is that it cannot be *lost*. A missed ticket or a run-in with a robot costs
+// one of the three «فرصت»s and slows the run for a moment, and the chances come back on their own; when
+// the clock runs out the card is a birthday card rather than a game over, with the way on as the front
+// button and «یه دور دیگه» as the quiet one. A gift should never hand somebody a screen that says they
+// failed.
+//
+// The friend beside her is not decoration: every `assistEvery` seconds she clears one ticket the player is
+// not standing on, so the shift ends with the two of them finishing it together.
+export const CHART_GAME_RULES = Object.freeze({
+  ticketsToClear: 10, // the queue for one short shift
+  lives: 3, // «فرصت»s, not lives: they come back
+  livesBackAfter: 6, // seconds until a lost chance returns
+  seconds: 30, // short enough to reach the house, long enough to feel like a shift
+  assistEvery: 4, // the friend's own catch
+});
 const PLAYERS = [{ id: 'her', name: 'فاطمه' }, { id: 'him', name: 'مهشید' }];
 
 export function createChartActionGame({ onPersonSelect = () => {}, onDone = () => {} } = {}) {
@@ -35,11 +52,13 @@ export function createChartActionGame({ onPersonSelect = () => {}, onDone = () =
   let selected = 'her', stage = 'title', frame = 0, lastFrame = 0, stopped = false;
   let seconds = CHART_GAME_RULES.seconds, tickets = CHART_GAME_RULES.ticketsToClear, lives = CHART_GAME_RULES.lives;
   let x = 0, lane = 1, speedBoost = 0, spawnTimer = .5, world = 0, items = [], toastUntil = 0;
+  let assistTimer = CHART_GAME_RULES.assistEvery, recoverTimer = 0, assistFlash = null;
   let seed = 0x739a44;
   const keys = { left: false, right: false };
   const rand = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
   const fa = (n) => String(n).replace(/[0-9]/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[d]);
   const name = () => selected === 'her' ? 'فاطمه' : 'مهشید';
+  const otherName = () => selected === 'her' ? 'مهشید' : 'فاطمه';
 
   function resize() {
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -91,6 +110,15 @@ export function createChartActionGame({ onPersonSelect = () => {}, onDone = () =
       const pairCenter = laneX(lane);
       drawRunner(pairCenter - 18, playerY, selected === 'her' ? '#f393bd' : '#8d79d6', selected === 'her' ? 'فاطمه' : 'مهشید');
       drawRunner(pairCenter + 18, playerY + 5, selected === 'her' ? '#8d79d6' : '#f393bd', selected === 'her' ? 'مهشید' : 'فاطمه', true);
+      // the friend's catch, where it happened: a gold ring closing over the lane she took
+      if (assistFlash && performance.now() < assistFlash.until) {
+        const k = 1 - (assistFlash.until - performance.now()) / 600;
+        ctx.save();
+        ctx.globalAlpha = 1 - k;
+        ctx.strokeStyle = '#ffe6a6'; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(laneX(assistFlash.lane), assistFlash.y, 18 + 26 * k, 0, Math.PI * 2); ctx.stroke();
+        ctx.restore();
+      }
       if (performance.now() < toastUntil) {
         ctx.fillStyle = '#ffe1a0'; ctx.font = 'bold 18px Vazirmatn, sans-serif'; ctx.textAlign = 'center';
         ctx.fillText(toast.textContent, w / 2, h * .39);
@@ -104,7 +132,7 @@ export function createChartActionGame({ onPersonSelect = () => {}, onDone = () =
   }
   function showTitle() {
     stage = 'title'; hud.hidden = true; dpad.hidden = true; panel.hidden = false;
-    panel.innerHTML = `<p class="candle-kicker">ماموریتِ نیمه‌شب</p><div class="candle-emblem" aria-hidden="true">☾</div><h1>شیفتِ شب</h1><p class="candle-copy">حباب‌های تیکت رو جمع کن تا صف خالی بشه. پاسخ‌های آماده‌ی طلایی و ستاره‌های انرژی سرعتتون رو زیاد می‌کنن؛ از لینک‌های مشکوک و رباتِ تیکت‌بارون جاخالی بدین!</p><p class="candle-pick-label">تو کدوم‌یکی رو کنترل می‌کنی؟ دوستش هم کنارش می‌دوه.</p><div class="candle-players">${cards()}</div><p class="support-controls-hint">با ← و → یا دکمه‌های روی صفحه بین مسیرها جابه‌جا شو</p><button class="candle-primary" data-action="start">شروع شیفت ✦</button>`;
+    panel.innerHTML = `<p class="candle-kicker">ماموریتِ نیمه‌شب</p><div class="candle-emblem" aria-hidden="true">☾</div><h1>شیفتِ شب</h1><p class="candle-copy">حباب‌های تیکت رو جمع کن تا صف خالی بشه. پاسخ طلایی سرعت می‌دهد و از لینک مشکوک و رباتِ تیکت‌بارون جاخالی بده. دلواپس نباش: چیزی خراب نمی‌شود، فرصت‌ها برمی‌گردند و هم‌تیمی‌ات هم یکی‌یکی جواب می‌دهد.</p><p class="candle-pick-label">تو کدوم‌یکی رو کنترل می‌کنی؟ دوستش هم کنارت می‌دوه و کمک می‌کند.</p><div class="candle-players">${cards()}</div><p class="support-controls-hint">با ← و →، دکمه‌های روی صفحه، یا لمسِ هر مسیر جابه‌جا شو</p><button class="candle-primary" data-action="start">شروع شیفت ✦</button>`;
     panel.querySelectorAll('[data-player]').forEach((button) => button.addEventListener('click', () => {
       selected = button.dataset.player; onPersonSelect(selected);
       panel.querySelectorAll('[data-player]').forEach((card) => { const active = card === button; card.classList.toggle('is-selected', active); card.setAttribute('aria-pressed', String(active)); });
@@ -112,21 +140,29 @@ export function createChartActionGame({ onPersonSelect = () => {}, onDone = () =
     panel.querySelector('[data-action="start"]').addEventListener('click', start);
   }
   function updateHud() {
-    scoreLabel.textContent = `صف: ${fa(tickets)} تیکت`;
-    livesLabel.textContent = `${'♥ '.repeat(lives).trim()}${'♡ '.repeat(CHART_GAME_RULES.lives - lives).trim()}`;
-    timeLabel.textContent = `${fa(Math.ceil(seconds))}ث`;
+    scoreLabel.textContent = `صف: ${fa(Math.max(0, tickets))} تیکت`;
+    // hearts only, so the bar still fits a phone: the word «فرصت» is the element's label, not its text
+    livesLabel.textContent = `${'♥'.repeat(Math.max(0, lives))}${'♡'.repeat(Math.max(0, CHART_GAME_RULES.lives - lives))}`;
+    livesLabel.setAttribute('aria-label', `فرصت: ${lives} از ${CHART_GAME_RULES.lives}`);
+    timeLabel.textContent = `${fa(Math.max(0, Math.ceil(seconds)))}ث`;
   }
-  function end(won) {
-    stage = won ? 'won' : 'lost'; hud.hidden = true; dpad.hidden = true; panel.hidden = false;
+  // Two endings, and neither of them is a loss. `won` is the queue emptied inside the shift; `timeup` is
+  // the clock running out, which is a birthday card too: the front button goes on to the house.
+  function end(kind) {
+    const won = kind === 'won';
+    stage = won ? 'won' : 'timeup';
+    hud.hidden = true; dpad.hidden = true; panel.hidden = false;
     panel.innerHTML = won
-      ? `<p class="candle-kicker">ماموریت کامل شد!</p><div class="candle-heart" aria-hidden="true">🎉</div><h2>صف صفر شد!</h2><p class="candle-copy">شیفت تمومه—تولدت مبارک! فاطمه و مهشید بالاخره می‌تونن جشن بگیرن.</p><button class="candle-primary" data-action="continue">بریم جشن تولد ✧</button>`
-      : `<p class="candle-kicker">ربات‌ها خیلی تند بودن!</p><div class="candle-emblem" aria-hidden="true">↻</div><h2>یه دور دیگه؟</h2><p class="candle-copy">${fa(tickets)} تیکت هنوز توی صفه. هم‌تیمی‌ات کمکت می‌کنه!</p><button class="candle-primary" data-action="retry">تلاش دوباره</button><button class="candle-secondary" data-action="continue">ادامه به جشن</button>`;
+      ? `<p class="candle-kicker">ماموریت کامل شد!</p><div class="candle-heart" aria-hidden="true">🎉</div><h2>صف صفر شد!</h2><p class="candle-copy">شیفت تمومه—تولدت مبارک! حالا بریم خونه؛ جشن منتظرتونه.</p><button class="candle-primary" data-action="continue">بریم جشن تولد ✧</button>`
+      : `<p class="candle-kicker">شیفت تموم شد</p><div class="candle-emblem" aria-hidden="true">☾</div><h2>بریم جشن تولد؟</h2><p class="candle-copy">${fa(Math.max(0, tickets))} تیکت توی صف مونده؛ اشکالی نداره، صف فردا هم هست. امشب مهم‌تر از صف است.</p><button class="candle-primary" data-action="continue">بریم جشن تولد ✧</button><button class="candle-secondary" data-action="retry">یه دور دیگه</button>`;
+    sfx.play(won ? 'chime' : 'jump2');
     panel.querySelector('[data-action="continue"]').addEventListener('click', () => onDone(!won));
     panel.querySelector('[data-action="retry"]')?.addEventListener('click', start);
   }
   function start() {
     stage = 'playing'; seconds = CHART_GAME_RULES.seconds; tickets = CHART_GAME_RULES.ticketsToClear; lives = CHART_GAME_RULES.lives;
     lane = 1; items = []; spawnTimer = .4; speedBoost = 0; world = 0; lastFrame = 0;
+    assistTimer = CHART_GAME_RULES.assistEvery; recoverTimer = 0; assistFlash = null;
     panel.hidden = true; hud.hidden = false; dpad.hidden = false; playerName.textContent = `· ${name()}`; updateHud();
   }
   function spawn() {
@@ -136,26 +172,67 @@ export function createChartActionGame({ onPersonSelect = () => {}, onDone = () =
     if (itemLane === lane && rand() < .58) itemLane = (lane + 1 + Math.floor(rand() * 2)) % 3;
     items.push({ kind, lane: itemLane, y: -45, hit: false });
   }
+  // The friend's own catch: she takes a ticket the player is not standing on, and it counts. On a timer
+  // rather than behind a key, so nobody is ever left alone with the queue.
+  function tryAssist() {
+    const hitY = innerHeight * .72;
+    const candidate = items.find((item) => item.kind === 'ticket' && !item.hit && item.lane !== lane && item.y > 0 && item.y < hitY);
+    if (!candidate) return;
+    candidate.hit = true;
+    tickets -= 1;
+    assistFlash = { lane: candidate.lane, y: candidate.y, until: performance.now() + 600 };
+    toast.textContent = `${otherName()} یکی رو جواب داد ✓`;
+    toastUntil = performance.now() + 1300;
+    sfx.play('jump2');
+  }
   function update(dt) {
-    seconds -= dt; world += dt * (speedBoost > 0 ? 550 : 340); speedBoost = Math.max(0, speedBoost - dt);
+    // Out of chances the run slows down instead of ending: a tired shift, not a failed one.
+    const pace = lives === 0 ? 220 : 340;
+    seconds -= dt; world += dt * (speedBoost > 0 ? 550 : pace); speedBoost = Math.max(0, speedBoost - dt);
     spawnTimer -= dt; if (spawnTimer <= 0) { spawn(); spawnTimer = speedBoost > 0 ? .48 : .68 + rand() * .22; }
+    assistTimer -= dt;
+    if (assistTimer <= 0) { assistTimer = CHART_GAME_RULES.assistEvery; tryAssist(); }
+    if (lives < CHART_GAME_RULES.lives) {
+      recoverTimer -= dt;
+      if (recoverTimer <= 0) {
+        lives += 1;
+        recoverTimer = lives < CHART_GAME_RULES.lives ? CHART_GAME_RULES.livesBackAfter : 0;
+        toast.textContent = 'یه فرصت برگشت ♥';
+        toastUntil = performance.now() + 1100;
+        updateHud();
+      }
+    }
     if (keys.left) { lane = Math.max(0, lane - 1); keys.left = false; }
     if (keys.right) { lane = Math.min(2, lane + 1); keys.right = false; }
     const hitY = innerHeight * .72;
     for (const item of items) {
-      item.y += (speedBoost > 0 ? 550 : 340) * dt;
+      item.y += (speedBoost > 0 ? 550 : pace) * dt;
       if (!item.hit && item.y > hitY - 24 && item.y < hitY + 28 && item.lane === lane) {
         item.hit = true;
-        if (item.kind === 'ticket') { tickets -= 1; toast.textContent = ['تیکت جواب داده شد! ✓', 'یکی دیگه از صف کم شد!', 'دمت گرم، پاسخ درست!'][Math.floor(rand() * 3)]; }
-        else if (item.kind === 'macro' || item.kind === 'energy') { speedBoost = 4.5; toast.textContent = item.kind === 'macro' ? 'پاسخ طلایی! سرعت بیشتر ✨' : 'انرژی گرفتی! بدو! ⭐'; }
-        else { lives -= 1; toast.textContent = item.kind === 'link' ? 'لینک مشکوک بود! جاخالی بده!' : 'رباتِ تیکت‌بارون! مواظب باش!'; }
-        toastUntil = performance.now() + 1150;
-        if (tickets <= 0) { updateHud(); end(true); return; }
-        if (lives <= 0) { updateHud(); end(false); return; }
+        if (item.kind === 'ticket') {
+          tickets -= 1;
+          sfx.play('spark');
+          toast.textContent = ['تیکت جواب داده شد! ✓', 'یکی دیگه از صف کم شد!', 'دمت گرم، پاسخ درست!'][Math.floor(rand() * 3)];
+        } else if (item.kind === 'macro' || item.kind === 'energy') {
+          speedBoost = 4.5;
+          sfx.play('clank');
+          toast.textContent = item.kind === 'macro' ? 'پاسخ طلایی! سرعت بیشتر ✨' : 'انرژی گرفتی! بدو! ⭐';
+        } else {
+          lives = Math.max(0, lives - 1);
+          speedBoost = 0;
+          recoverTimer = CHART_GAME_RULES.livesBackAfter;
+          sfx.play('hit');
+          toast.textContent = lives > 0
+            ? (item.kind === 'link' ? 'لینک مشکوک بود! یه فرصت رفت، جاخالی بده!' : 'رباتِ تیکت‌بارون! یه فرصت رفت، مواظب باش!')
+            : 'فرصت‌ها ته کشید… چند لحظه نفس بگیر، خودشان برمی‌گردند.';
+        }
+        toastUntil = performance.now() + 1300;
+        if (tickets <= 0) { updateHud(); end('won'); return; }
       }
     }
     items = items.filter((item) => item.y < innerHeight + 50 && !item.hit);
-    updateHud(); if (seconds <= 0) end(false);
+    updateHud();
+    if (seconds <= 0) end('timeup');
   }
   function loop(now) {
     if (stopped) return;

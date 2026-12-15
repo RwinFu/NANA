@@ -1993,4 +1993,11 @@ dialog.lantern-sheet {
 .support-shift-game .support-controls-hint { margin: 0 0 12px; color: #b8c4dc; font-size: 12px; }
 .support-shift-game .support-toast { position: absolute; top: 34%; left: 50%; transform: translateX(-50%); color: #ffe1a0; font-weight: 700; text-shadow: 0 2px 12px #171327; white-space: nowrap; }
 .support-shift-game .chart-action-hud { direction: rtl; }
+/* the chances are a row of hearts, not a word: it has to fit beside the queue and the clock on a phone */
+.support-shift-game #chart-lives { letter-spacing: .16em; color: #ff9fbd; }
+.support-shift-game #chart-lives::before { content: 'فرصت '; color: #cfc6e2; font-size: .85em; letter-spacing: 0; }
+@media (max-width: 520px) {
+  /* on a phone the hearts are the whole label: «فرصت» is what the aria-label says */
+  .support-shift-game #chart-lives::before { content: ''; }
+}
 .support-shift-game .chart-dpad { direction: ltr; }
