@@ -37,7 +37,7 @@ import { GLITCH_SECONDS, inSurpriseZone, surpriseReady, createGlitchFx, setEmoji
 import { createBirds } from './birds.js';
 import { composePostcard, canvasToBlob } from './postcard.js';
 import { createRescueGame, showHowTo } from './rescue.js';
-import { createChartActionGame } from './chart-action-game.js';
+import { createChartDuel } from './chart-duel.js';
 import { house, GUEST_AS, GUEST_AS_DEFAULT, GUEST_AS_LABEL } from './guest.js';
 import { createQuality } from './quality.js';
 import { createCats } from './cats.js';
@@ -189,6 +189,11 @@ function chooseGuestCharacter(who) {
   if (!house.person) return;
   selectedPerson = GUEST_AS.includes(who) ? who : GUEST_AS_DEFAULT;
   hero?.setSwap?.(selectedPerson === 'him');
+  // The two cards on the start screen show who is in front, whoever chose: the opening game picks the
+  // winner of the duel, and the choice is still hers to change once the flight has settled.
+  dom.personRow?.querySelectorAll('.person').forEach((el) => {
+    el.setAttribute('aria-pressed', String(el.dataset.who === selectedPerson));
+  });
 }
 
 // The start screen asks one thing: her dress colour. The names and the two messages are not asked for any
@@ -937,6 +942,10 @@ function openFinale() {
   const s = store.get();
   $('#finale-message').textContent = s.anniversaryMsg;
   $('#finale-title').textContent = edition.finaleTitle;
+  // The frame count in the stats is the number of frames this house really has, not a number kept in the page:
+  // the birthday edition has six, and the page must not say otherwise.
+  const frames = $('#finale-frames');
+  if (frames) frames.textContent = formatNumber(allMemories.length);
   openDialog(dom.finale);
   audio.fanfare();
   fx.show(7, 0.45);
@@ -2280,12 +2289,21 @@ if (renderer) {
 // The how-to page opens first. Its start button begins the rescue straight away;
 // the intro, then the names form and the enter button come after the rescue.
 if (house.rescue && edition.id === 'nocturnal-think') {
-  // This birthday edition opens with a reactive chart run before continuing into the shared 3D house.
-  // The selected avatar is carried into the shared world when the chart run is complete.
+  // This birthday edition opens with «چارتِ شب» (src/chart-duel.js): the two of them trade one chart for a
+  // minute, and whoever walks out with more money is the one the house walks in behind. The winner is
+  // handed to the start screen as the chosen person (see chooseGuestCharacter), so the pair's lead comes
+  // out of the game rather than out of a question.
   rescueActive = true;
-  rescue = createChartActionGame({
+  rescue = createChartDuel({
     onPersonSelect: chooseGuestCharacter,
-    onDone: finishRescue,
+    // The duel's «بریم خانه» is the first gesture after the game, so the house's music can start with it:
+    // the birthday edition has no song file, and this is the loop the 2-D gate used to start for it.
+    onDone(quick) {
+      audio.unlock();
+      audio.startSong();
+      setMusicUi();
+      finishRescue(quick);
+    },
   });
   if (import.meta.env.DEV) window.__rescue = rescue;
 } else if (house.rescue) {

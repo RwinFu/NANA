@@ -1951,46 +1951,132 @@ dialog.lantern-sheet {
   .candle-footnote { margin-top: 7px; }
 }
 
-/* Birthday edition: reactive crypto-chart runner */
-.chart-action-game { display: block; touch-action: none; }
-.chart-action-game .chart-action-overlay { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
-.chart-action-game .chart-action-panel { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(540px, calc(100vw - 30px)); max-height: min(92svh, 820px); overflow: auto; padding: clamp(20px, 4vw, 34px); text-align: center; border: 1px solid rgba(255,238,210,.2); border-radius: 27px; background: linear-gradient(145deg, rgba(29,23,52,.94), rgba(12,14,33,.94)); box-shadow: 0 22px 80px rgba(0,0,0,.54), inset 0 1px rgba(255,255,255,.07); backdrop-filter: blur(14px); pointer-events: auto; }
-.chart-action-game .chart-action-panel[hidden] { display: none; }
-.chart-action-game .chart-action-panel h1, .chart-action-game .chart-action-panel h2 { margin: 0 0 10px; color: #fff1d8; font-family: 'Lalezar', 'Vazirmatn Variable', sans-serif; font-weight: 400; line-height: 1.2; }
-.chart-action-game .chart-action-panel h1 { font-size: clamp(42px, 8vw, 66px); }
-.chart-action-game .chart-action-panel h2 { font-size: clamp(28px, 5vw, 39px); }
-.chart-action-game .candle-kicker { margin: 0 0 8px; color: #f1ca84; font-size: 13px; }
-.chart-action-game .candle-emblem { margin: 2px 0 4px; color: #ffd989; font-size: 38px; animation: candle-twinkle 2s ease-in-out infinite alternate; }
-.chart-action-game .candle-copy { max-width: 440px; margin: 0 auto 15px; color: #d4cce0; font-size: 14px; line-height: 1.9; }
-.chart-action-game .candle-pick-label { margin: 12px 0 8px; color: #f6dfb5; font-size: 13px; }
-.chart-action-game .candle-players { display: flex; justify-content: center; gap: 12px; margin: 8px 0 17px; }
-.chart-action-game .candle-player { pointer-events: auto; }
-.chart-action-game .candle-primary, .chart-action-game .candle-secondary { pointer-events: auto; }
-.chart-action-game .candle-footnote { margin: 12px 0 0; color: #a8a0ba; font-size: 11px; line-height: 1.7; }
-.chart-action-game .candle-heart { margin: 2px 0 8px; color: #ff8fb8; font-size: 72px; line-height: 1; animation: heart-beat 1s ease-in-out infinite alternate; }
-.chart-action-hud { position: absolute; top: max(18px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); display: flex; align-items: center; justify-content: space-between; gap: 20px; width: min(680px, calc(100vw - 32px)); padding: 10px 16px; border: 1px solid rgba(255,255,255,.15); border-radius: 18px; color: #fff3da; background: rgba(14,15,35,.76); box-shadow: 0 10px 35px rgba(0,0,0,.22); backdrop-filter: blur(12px); font-size: 13px; }
-.chart-action-hud[hidden], .chart-dpad[hidden] { display: none; }
-.chart-action-hud strong { color: #ffe0a0; font-size: 15px; }
-.chart-stats { display: flex; align-items: center; gap: clamp(8px, 3vw, 20px); font-variant-numeric: tabular-nums; }
-.chart-action-hud span { white-space: nowrap; }
-.chart-dpad { position: absolute; right: max(18px, env(safe-area-inset-right)); bottom: max(22px, env(safe-area-inset-bottom)); display: grid; justify-items: center; gap: 5px; pointer-events: auto; }
-.chart-dpad > div { display: flex; gap: 5px; }
-.chart-dpad button { width: 44px; height: 42px; border: 1px solid rgba(255,255,255,.25); border-radius: 13px; color: #fff0ce; background: rgba(30,27,55,.72); font: 700 20px sans-serif; touch-action: none; }
-.chart-dpad button:active { background: rgba(255,217,137,.35); }
-@media (max-width: 520px) {
-  .chart-action-game .chart-action-panel { padding: 18px 17px; }
-  .chart-action-game .candle-copy { font-size: 13px; margin-bottom: 9px; }
-  .chart-action-game .candle-pick-label { margin: 7px 0 5px; }
-  .chart-action-game .candle-player { min-width: 78px; padding: 5px; }
-  .chart-action-game .candle-player img { width: 48px; height: 48px; }
-  .chart-action-hud { gap: 8px; padding: 9px 10px; font-size: 11px; }
-  .chart-stats { gap: 8px; }
+/* ---------- the opening duel: «چارتِ شب» (src/chart-duel.js) ----------
+   Two players, one chart. The chart is the canvas; everything here is the frame around it: the clock, the two
+   score cards, and the two decks at the bottom, one for each pair of hands. */
+.chart-duel { touch-action: none; }
+.chart-duel .duel-ui { position: absolute; inset: 0; z-index: 2; display: grid; grid-template-rows: auto 1fr auto; pointer-events: none; }
+.chart-duel .duel-top {
+  display: flex; align-items: flex-start; justify-content: space-between; gap: 8px;
+  padding: max(10px, env(safe-area-inset-top)) clamp(8px, 2vw, 18px) 0;
 }
+.chart-duel .duel-clock {
+  display: grid; place-items: center; align-content: center; flex: none;
+  width: 64px; height: 64px; border-radius: 50%;
+  border: 1px solid rgba(255, 217, 137, .42); background: rgba(16, 17, 40, .8);
+  color: #ffe3a6; backdrop-filter: blur(10px);
+}
+.chart-duel .duel-clock strong { font-size: 22px; line-height: 1; font-variant-numeric: tabular-nums; }
+.chart-duel .duel-clock span { margin-top: 2px; font-size: 9px; color: #c9c0da; }
+.chart-duel .duel-clock.is-low { border-color: #f2678b; color: #ffc0ce; animation: duel-pulse .85s ease-in-out infinite alternate; }
+@keyframes duel-pulse { to { box-shadow: 0 0 0 7px rgba(242, 103, 139, .14); transform: scale(1.04); } }
 
-/* Night support-shift mini-game */
-.support-shift-game .chart-action-panel { width: min(580px, calc(100vw - 28px)); }
-.support-shift-game .candle-emblem { color: #a9a1ff; }
-.support-shift-game .support-controls-hint { margin: 0 0 12px; color: #b8c4dc; font-size: 12px; }
-.support-shift-game .support-toast { position: absolute; top: 34%; left: 50%; transform: translateX(-50%); color: #ffe1a0; font-weight: 700; text-shadow: 0 2px 12px #171327; white-space: nowrap; }
-.support-shift-game .chart-action-hud { direction: rtl; }
-.support-shift-game .chart-dpad { direction: ltr; }
+.chart-duel .duel-cards { display: flex; gap: 7px; flex: 1; min-width: 0; }
+.chart-duel .duel-card {
+  flex: 1 1 0; min-width: 0; padding: 7px 10px 8px; border-radius: 15px;
+  border: 1px solid rgba(255, 255, 255, .14); border-top: 2px solid var(--seat);
+  background: rgba(13, 15, 34, .78); backdrop-filter: blur(10px);
+  transition: opacity .25s ease;
+}
+.chart-duel .duel-card.is-out { opacity: .5; }
+.chart-duel .duel-card-head { display: flex; align-items: center; gap: 5px; font-size: 12px; color: #efe7fa; }
+.chart-duel .duel-card-head strong { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chart-duel .duel-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--seat); box-shadow: 0 0 8px var(--seat); flex: none; }
+.chart-duel .duel-lev { margin-inline-start: auto; padding: 1px 6px; border-radius: 99px; background: rgba(255, 255, 255, .09); font-size: 10px; color: #d8cfeb; }
+.chart-duel .duel-money { display: flex; align-items: baseline; gap: 4px; margin-top: 1px; font-size: clamp(16px, 4.4vw, 21px); font-weight: 800; color: #fff4dd; font-variant-numeric: tabular-nums; }
+.chart-duel .duel-money small { font-size: 9px; font-weight: 500; color: #a9a1bd; }
+.chart-duel .duel-card-foot { display: flex; align-items: center; justify-content: space-between; gap: 4px; font-size: 10px; color: #a9a1bd; }
+.chart-duel .duel-card-foot [data-pct] { font-variant-numeric: tabular-nums; }
+.chart-duel .duel-card-foot .is-up { color: #6fe0b4; }
+.chart-duel .duel-card-foot .is-down { color: #ff8fa6; }
+.chart-duel .duel-card-foot [data-pos] { padding: 0 6px; border-radius: 99px; background: rgba(255, 255, 255, .07); }
+.chart-duel .duel-card-foot [data-pos].is-long { color: #7ff0c4; background: rgba(87, 214, 165, .16); }
+.chart-duel .duel-card-foot [data-pos].is-short { color: #ff9db1; background: rgba(242, 103, 139, .16); }
+
+.chart-duel .duel-decks[hidden],
+.chart-duel .duel-clock[hidden],
+.chart-duel .duel-panel[hidden] { display: none; }
+.chart-duel .duel-stage { display: grid; place-items: center; min-height: 0; padding: 6px 12px; overflow: auto; }
+.chart-duel .duel-panel { pointer-events: auto; width: min(560px, calc(100vw - 22px)); }
+.chart-duel .duel-keys { display: grid; gap: 6px; margin: 2px 0 11px; text-align: right; }
+.chart-duel .duel-keys > div {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 10px;
+  padding: 6px 11px; border-radius: 11px; background: rgba(255, 255, 255, .05);
+  border-inline-start: 3px solid var(--seat); font-size: 12px; color: #d9d0e8;
+}
+.chart-duel .duel-keys strong { color: #fff3dd; }
+.chart-duel .duel-hint { margin: 0 0 14px; font-size: 11px; line-height: 1.8; color: #a9a1bd; }
+.chart-duel .duel-record { margin: -4px 0 12px; font-size: 11px; color: #ffe3a6; }
+.chart-duel .duel-result { display: grid; gap: 6px; margin: 4px 0 13px; }
+.chart-duel .duel-result-row {
+  display: flex; align-items: center; gap: 8px; padding: 8px 11px; border-radius: 12px;
+  background: rgba(255, 255, 255, .05); font-size: 13px; color: #e4dbef; font-variant-numeric: tabular-nums;
+}
+.chart-duel .duel-result-row strong { color: #fff3dd; }
+.chart-duel .duel-result-row span:last-of-type { margin-inline-start: auto; }
+.chart-duel .duel-result-row small { color: #a9a1bd; font-size: 11px; }
+.chart-duel .duel-result-row.is-winner { background: rgba(255, 217, 137, .12); box-shadow: inset 0 0 0 1px rgba(255, 217, 137, .4); }
+
+.chart-duel .duel-decks {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
+  padding: 0 clamp(8px, 2vw, 16px) max(10px, env(safe-area-inset-bottom));
+}
+.chart-duel .duel-deck {
+  pointer-events: auto; padding: 6px 9px 8px; border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, .12); border-top: 2px solid var(--seat);
+  background: rgba(11, 13, 30, .84); backdrop-filter: blur(10px);
+}
+.chart-duel .duel-deck-head { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; }
+.chart-duel .duel-deck-head strong { font-size: 12px; color: #fdf1dd; }
+.chart-duel .duel-deck-head span { font-size: 9px; color: #918aa4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chart-duel .duel-buttons { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; margin-top: 5px; }
+.chart-duel .duel-btn {
+  min-height: 44px; padding: 0 4px; border-radius: 11px; cursor: pointer;
+  border: 1px solid rgba(255, 255, 255, .16); background: rgba(255, 255, 255, .06);
+  color: #f4ecdd; font: 700 13px 'Vazirmatn Variable', Vazirmatn, sans-serif;
+  touch-action: manipulation; transition: transform .12s ease, background .12s ease;
+}
+.chart-duel .duel-btn:active { transform: scale(.96); }
+.chart-duel .duel-btn.buy { background: rgba(87, 214, 165, .16); border-color: rgba(87, 214, 165, .48); color: #c9ffe8; }
+.chart-duel .duel-btn.sell { background: rgba(242, 103, 139, .16); border-color: rgba(242, 103, 139, .46); color: #ffd9e3; }
+.chart-duel .duel-btn.lev { display: grid; place-items: center; gap: 1px; background: rgba(255, 217, 137, .1); border-color: rgba(255, 217, 137, .3); color: #ffe3a6; }
+.chart-duel .duel-btn.lev span { font-size: 8px; font-weight: 500; color: #b9b0c7; }
+.chart-duel .duel-btn.lev strong { font-size: 12px; }
+.chart-duel .duel-btn.flat { background: rgba(255, 255, 255, .04); color: #cfc6e2; }
+.chart-duel .duel-btn.flat.is-live { border-color: #ffd989; color: #fff4dd; box-shadow: 0 0 0 1px #ffd989, 0 0 16px rgba(255, 217, 137, .18); }
+.chart-duel .duel-btn:disabled { opacity: .34; cursor: not-allowed; }
+
+.chart-duel .duel-toast {
+  position: absolute; left: 50%; top: 30%; z-index: 3; transform: translate(-50%, 6px);
+  padding: 7px 14px; border-radius: 99px; background: rgba(9, 11, 26, .86);
+  border: 1px solid rgba(255, 255, 255, .14); color: #ffe3a6;
+  font: 700 13px 'Vazirmatn Variable', Vazirmatn, sans-serif; white-space: nowrap;
+  opacity: 0; pointer-events: none; transition: opacity .18s ease, transform .18s ease;
+}
+.chart-duel .duel-toast.is-on { opacity: 1; transform: translate(-50%, 0); }
+
+@media (max-width: 520px) {
+  .chart-duel .duel-clock { width: 54px; height: 54px; }
+  .chart-duel .duel-clock strong { font-size: 18px; }
+  .chart-duel .duel-card { padding: 5px 7px 6px; }
+  .chart-duel .duel-card-head { font-size: 11px; }
+  .chart-duel .duel-card-foot { font-size: 9px; }
+  .chart-duel .duel-deck-head span { display: none; }
+  /* two rows of two: «بستن ۱۲» needs the width, and a thumb needs the height */
+  .chart-duel .duel-buttons { grid-template-columns: repeat(2, 1fr); }
+  .chart-duel .duel-btn { min-height: 46px; font-size: 12px; }
+  .chart-duel .duel-btn.lev span { display: none; }
+  .chart-duel .duel-panel { padding: 17px 15px; }
+  .chart-duel .duel-panel h1 { font-size: clamp(34px, 11vw, 48px); }
+  .chart-duel .duel-keys > div { font-size: 11px; }
+  .chart-duel .duel-hint { font-size: 10px; }
+}
+/* a phone on its side has the decks where a thumb rests and very little height for the chart */
+@media (max-height: 430px) {
+  .chart-duel .duel-clock { width: 46px; height: 46px; }
+  .chart-duel .duel-clock strong { font-size: 16px; }
+  .chart-duel .duel-card { padding: 4px 7px; }
+  .chart-duel .duel-money { font-size: 14px; }
+  .chart-duel .duel-btn { min-height: 38px; }
+  .chart-duel .duel-deck { padding: 4px 7px 6px; }
+}
