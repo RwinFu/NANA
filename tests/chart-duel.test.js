@@ -234,10 +234,12 @@ test('the round has a winner, and a tie has none', () => {
   assert.equal(winnerOf(a, b, 100), 'him');
 });
 
-test('the winner is who the house walks in behind', () => {
-  // The duel does not ask a question at the end: it hands the pair's lead to the start screen.
-  assert.match(source, /onPersonSelect\(winner \|\| seats\[0\]\.id\)/, 'the duel decides nothing for the house');
-  assert.match(source, /بریم خانه ✧/, 'the result card has no way on');
+test('the winner guides both friends home along the final chart signal', () => {
+  assert.match(source, /onPersonSelect\(winner \|\| seats\[0\]\.id\)/, 'the winner (or tie fallback) still selects the lead');
+  assert.match(source, /مسیریابِ امشب/, 'the winner is not named as tonight\'s wayfinder');
+  assert.match(source, /هم کنارش می‌ماند/, 'the other friend is not kept in the story');
+  assert.match(source, /ردِ نور را دنبال کنیم/, 'the result card has no story-bridge action');
+  assert.match(source, /STORY_BRIDGE\.handoffProgress/, 'the route does not hand off to the castle flight');
   assert.match(source, /یه بار دیگه/, 'the result card cannot be played again');
   assert.match(source, /ARIA|aria-label/, 'the game has no label');
   assert.match(source, /localStorage/, 'the night has no record');

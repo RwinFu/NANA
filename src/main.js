@@ -38,6 +38,7 @@ import { createBirds } from './birds.js';
 import { composePostcard, canvasToBlob } from './postcard.js';
 import { createRescueGame, showHowTo } from './rescue.js';
 import { createChartDuel } from './chart-duel.js';
+import { createStoryBridge } from './story-bridge.js';
 import { house, GUEST_AS, GUEST_AS_DEFAULT, GUEST_AS_LABEL } from './guest.js';
 import { createQuality } from './quality.js';
 import { createCats } from './cats.js';
@@ -326,6 +327,7 @@ let rescueActive = false;
 let introPlaying = false; // the flight plays only after the rescue
 let introSettled = false;
 let rescue = null;
+let introStoryBridge = null;
 let introT0 = 0;
 let starting = false; // the curtain is falling before the tour starts
 const introLook = new THREE.Vector3(); // where the intro camera looks, for the hand-off
@@ -375,6 +377,8 @@ function beginRescue() {
 // so this is where a guest's visit begins.
 function openIntro() {
   rescueActive = false;
+  introStoryBridge?.dispose();
+  introStoryBridge = null;
   introPlaying = true;
   introFired = false;
   introReady = false;
@@ -384,8 +388,10 @@ function openIntro() {
   dom.intro.hidden = false;
 }
 
-function finishRescue(quick) {
+function finishRescue(quick, handoff = null) {
   rescueActive = false;
+  introStoryBridge?.dispose();
+  introStoryBridge = handoff?.origin ? createStoryBridge(handoff) : null;
   introPlaying = true;
   introFired = false;
   introReady = false;
@@ -2010,6 +2016,10 @@ function updateSparkles(t, dt, p) {
 function updateIntro(t, dt) {
   const p = introCamera(t);
   updateSparkles(t, dt, p);
+  if (introStoryBridge) {
+    introStoryBridge.update(p, performance.now());
+    if (p >= 1) introStoryBridge = null;
+  }
   world.castle.setLit(p);
 
   if (!introFired && t > 2.6) {
@@ -2289,20 +2299,21 @@ if (renderer) {
 // The how-to page opens first. Its start button begins the rescue straight away;
 // the intro, then the names form and the enter button come after the rescue.
 if (house.rescue && edition.id === 'nocturnal-think') {
-  // This birthday edition opens with «چارتِ شب» (src/chart-duel.js): the two of them trade one chart for a
-  // minute, and whoever walks out with more money is the one the house walks in behind. The winner is
-  // handed to the start screen as the chosen person (see chooseGuestCharacter), so the pair's lead comes
-  // out of the game rather than out of a question.
+  // This birthday edition opens with «چارتِ شب» (src/chart-duel.js): a sixty-second signal-finding test
+  // before the house. The winner becomes tonight's wayfinder, but both friends follow the glowing route
+  // into the castle together; the start screen still lets either of them take the lead.
   rescueActive = true;
   rescue = createChartDuel({
     onPersonSelect: chooseGuestCharacter,
-    // The duel's «بریم خانه» is the first gesture after the game, so the house's music can start with it:
-    // the birthday edition has no song file, and this is the loop the 2-D gate used to start for it.
-    onDone(quick) {
+    // Unlock on the actual button gesture so browser autoplay rules still allow the house music to start.
+    // The same tap lights the route; the flight begins after its short chart-side prelude.
+    onDeparture() {
       audio.unlock();
       audio.startSong();
       setMusicUi();
-      finishRescue(quick);
+    },
+    onDone(quick, handoff) {
+      finishRescue(quick, handoff);
     },
   });
   if (import.meta.env.DEV) window.__rescue = rescue;
