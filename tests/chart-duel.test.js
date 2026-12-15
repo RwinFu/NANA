@@ -2,17 +2,25 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import {
-  DUEL, DUEL_PLAYERS, createMarket, createTrader, openPosition, closePosition,
-  checkLiquidation, pnlOf, equityOf, liquidationPrice, winnerOf, notionalOf, createRng, tradeExpired,
+  DUEL, DUEL_PLAYERS, PHISHING_EVENT, phishingIncidentStage, phishingVisibleMessageCount, phishingTypingVisible,
+  phishingTerminalVisibleCount,
+  duelTurnState, createMarket, createTrader, openPosition, closePosition,
+  checkLiquidation, pnlOf, equityOf, liquidationPrice, notionalOf, createRng, tradeExpired,
   reenter, tickLock, CHART, chartSlotCount, layoutChartCandles, chartPriceDomain, createChartMarket,
   drawCryptoChart,
 } from '../src/chart-duel.js';
 
-// «چارتِ شب» is the birthday page's opening game: two friends trade one seeded chart. The screen is canvas
-// and DOM, but everything that decides the duel is pure, and these tests replay it under node -- the walk
-// from its seed, a position's profit, and the price a wick has to reach to take somebody out.
+// «چارتِ شب» is a short opening scene, not a contest: the shared seeded market is interrupted by the in-game
+// Teams message and the two story actions carry both friends to the castle. Pure market mechanics stay covered
+// here too, while source assertions guard the no-winner hand-off and the fully in-game safety flow.
 
 const source = await readFile(new URL('../src/chart-duel.js', import.meta.url), 'utf8');
+const mainSource = await readFile(new URL('../src/main.js', import.meta.url), 'utf8');
+const nocturnalContentSource = await readFile(new URL('../src/nocturnal-content.js', import.meta.url), 'utf8');
+const nocturnalBuildSource = await readFile(new URL('../scripts/build-nocturnal.mjs', import.meta.url), 'utf8');
+const styles = await readFile(new URL('../src/style.css', import.meta.url), 'utf8');
+const rezaImage = await readFile(new URL('../nocturnal-public/memories/reza.png', import.meta.url));
+const exchangeLogo = await readFile(new URL('../nocturnal-public/memories/tabdeal-logo.png', import.meta.url));
 
 function recordingContext() {
   const strokeWidths = [];
@@ -32,17 +40,229 @@ function recordingContext() {
   return { ctx, strokeWidths };
 }
 
-test('the rules are one short shift, and leverage only ever goes up', () => {
-  assert.equal(DUEL.seconds, 60);
+test('the opening chart is a short, unscored introduction with the trade mechanics intact', () => {
+  assert.equal(DUEL.seconds, 60, 'the market clock no longer has enough room for its intro');
   assert.equal(DUEL.startEquity, 1000);
   assert.deepEqual([...DUEL.leverages], [1, 2, 5, 10, 20]);
   for (let i = 1; i < DUEL.leverages.length; i += 1) {
     assert.ok(DUEL.leverages[i] > DUEL.leverages[i - 1], 'the leverage ladder is not ascending');
   }
-  assert.equal(DUEL_PLAYERS.length, 2, 'the duel is not between the two of them');
+  assert.equal(DUEL_PLAYERS.length, 2, 'the story is not for both friends');
+  assert.equal(PHISHING_EVENT.atSeconds, 22);
+  assert.ok(PHISHING_EVENT.atSeconds < DUEL.seconds, 'the story waits for a full chart round');
+  assert.match(source, /چارت فقط مقدمه‌ی کوتاهِ قصه است، نه مسابقه/);
+  assert.match(source, /پیام رضا وسط چارت می‌رسد/);
+  assert.match(source, /دیگر به چارت برنمی‌گردید/);
+  assert.match(source, /شروع مقدمه‌ی چارت/);
+  assert.match(source, /۱٬۰۰۰ دلار خیالی/, 'the starting balance is not explained');
+  assert.match(source, /«خرید» یعنی پیش‌بینیِ بالا رفتن/);
+  assert.match(source, /«فروش» یعنی پایین‌آمدن/);
+  assert.match(source, /لوریج تا ×۲۰؛ سود و زیان را بزرگ‌تر می‌کند/);
+  assert.match(source, /countdown: 3/, 'the three-second countdown was removed');
+  assert.match(source, /ورود دوباره با ۲۰۰ دلار/, 'the re-entry rule is missing');
+  assert.match(source, /پس از ۱۲ ثانیه خودکار بسته می‌شود/, 'the independent trade timer is not explained');
+  assert.doesNotMatch(source, /winnerOf|saveRecord|duel-result|duel-victory|data-act="again"|localStorage/,
+    'a chart result, winner, replay, or record is still implemented');
 });
 
-test('both friends play at the same time, on their own keys and their own deck', () => {
+test('the exchange-inspired screen stays fictional, responsive, and uses the supplied logo crop locally', () => {
+  assert.match(source, /duel-exchange-nav/);
+  assert.match(source, /duel-market-pair/);
+  assert.match(source, /BTC \/ USDT/);
+  assert.match(source, /id="duel-market-price"/);
+  assert.match(source, /duel-chart-toolbar/);
+  assert.match(source, /id="duel-orderbook-asks"/);
+  assert.match(source, /id="duel-orderbook-bids"/);
+  assert.match(source, /دفتر سفارش کاملاً ساختگی است · بدون اتصال بیرونی/);
+  assert.match(source, /function syncMarketUi\(\)/);
+  assert.match(source, /const levels = 5/);
+  assert.match(styles, /grid-template-areas: 'pair current clock' 'change volume volume' 'cards cards cards'/);
+  assert.match(styles, /@media \(max-width: 1024px\)/);
+  assert.match(styles, /\.duel-orderbook[\s\S]*?grid-column: 2; grid-row: 3/);
+  assert.match(nocturnalContentSource, /exchangeLogo: assetUrl\('memories\/tabdeal-logo\.png'\)/);
+  assert.match(nocturnalBuildSource, /memories\/tabdeal-logo\.png/);
+  assert.equal(exchangeLogo.subarray(0, 8).toString('hex'), '89504e470d0a1a0a', 'the cropped exchange mark is not a PNG');
+  assert.equal(exchangeLogo.readUInt32BE(16), 112, 'the source screenshot logo crop width changed');
+  assert.equal(exchangeLogo.readUInt32BE(20), 46, 'the source screenshot logo crop height changed');
+  assert.doesNotMatch(source, /href=|window\.open|location\.href|fetch\(|XMLHttpRequest|https?:\/\//,
+    'the market UI makes a real exchange link or request');
+});
+
+test('the in-game Teams lure uses Reza’s photo, staggered messages, and an ordered co-op portal', () => {
+  assert.equal(PHISHING_EVENT.atSeconds, 22);
+  assert.deepEqual([...PHISHING_EVENT.chartAnomalyAtSeconds], [17.7, 20.2]);
+  assert.equal(PHISHING_EVENT.chartAnomalyDurationSeconds, 0.38);
+  assert.ok(PHISHING_EVENT.chartAnomalyAtSeconds[1] + PHISHING_EVENT.chartAnomalyDurationSeconds < PHISHING_EVENT.atSeconds);
+  assert.equal(PHISHING_EVENT.offerNudgeSeconds, 7);
+  assert.equal(PHISHING_EVENT.chartGlitchSeconds, 0.26);
+  assert.equal(PHISHING_EVENT.glitchIntroSeconds, 0.86);
+  assert.equal(phishingIncidentStage(-1), 'chart-glitch');
+  assert.equal(phishingIncidentStage(PHISHING_EVENT.chartGlitchSeconds), 'fullscreen-glitch');
+  assert.equal(phishingIncidentStage(PHISHING_EVENT.chartGlitchSeconds + PHISHING_EVENT.glitchIntroSeconds), 'static');
+  assert.equal(PHISHING_EVENT.terminalSceneSeconds, 10);
+  assert.deepEqual([...PHISHING_EVENT.messageRevealSeconds], [0, 0.8, 2.55, 4.8]);
+  const messageGaps = PHISHING_EVENT.messageRevealSeconds.slice(1).map((time, i) => time - PHISHING_EVENT.messageRevealSeconds[i]);
+  assert.ok(new Set(messageGaps).size > 1, 'Reza’s messages arrive like a metronome');
+  assert.equal(phishingVisibleMessageCount(-0.1), 0);
+  assert.equal(phishingVisibleMessageCount(0), 1);
+  assert.equal(phishingVisibleMessageCount(0.79), 1);
+  assert.equal(phishingVisibleMessageCount(0.8), 2);
+  assert.equal(phishingVisibleMessageCount(4.8), 4);
+  assert.equal(phishingTypingVisible(0.5), true);
+  assert.equal(phishingTypingVisible(0.72), false);
+  assert.equal(phishingTypingVisible(2.12), true);
+  assert.equal(phishingTypingVisible(2.38), false);
+  assert.deepEqual([...PHISHING_EVENT.terminalRevealSeconds], [0, 0.4, 1.2, 2.4, 3.5, 4.6, 5.7, 6.8, 8, 9.2]);
+  assert.equal(phishingTerminalVisibleCount(-0.1), 0);
+  assert.equal(phishingTerminalVisibleCount(0), 1);
+  assert.equal(phishingTerminalVisibleCount(0.39), 1);
+  assert.equal(phishingTerminalVisibleCount(0.4), 2);
+  assert.equal(phishingTerminalVisibleCount(9.19), 9);
+  assert.equal(phishingTerminalVisibleCount(9.2), 10);
+  assert.equal(PHISHING_EVENT.puzzlePromptSeconds, 15.5);
+  assert.ok(PHISHING_EVENT.puzzlePromptSeconds > PHISHING_EVENT.terminalSceneSeconds + PHISHING_EVENT.messageRevealSeconds.at(-1));
+  assert.match(nocturnalContentSource, /rezaImage:\s*assetUrl\('memories\/reza\.png'\)/);
+  assert.match(source, /src="\$\{edition\.rezaImage\}"/);
+  assert.equal(rezaImage.subarray(0, 8).toString('hex'), '89504e470d0a1a0a', 'Reza’s profile photo is missing or not a PNG');
+  assert.equal(rezaImage.readUInt32BE(16), 640, 'the supplied 640px portrait was unexpectedly altered');
+  assert.equal('autoRecoverySeconds' in PHISHING_EVENT, false, 'a timer can bypass the two safe actions');
+  assert.match(source, /Microsoft Teams/);
+  assert.match(source, /Reza Pirghomi\s*<small>posted a new message<\/small>/);
+  const toastStart = source.indexOf('<section class="duel-phish-toast"');
+  const toastEnd = source.indexOf('</section>', toastStart) + '</section>'.length;
+  const toastMarkup = source.slice(toastStart, toastEnd);
+  assert.ok(toastStart >= 0 && toastEnd > toastStart, 'the fake Teams prompt is missing');
+  assert.match(toastMarkup, /aria-modal="true"/);
+  assert.match(toastMarkup, /data-phish-action="claim"/, 'there is no required in-game lure button');
+  assert.doesNotMatch(toastMarkup, /data-phish-action="(?:report|dismiss)"/, 'the lure can be skipped before the glitch');
+
+  const incidentStart = source.indexOf('<section class="duel-incident"');
+  const incidentEnd = source.indexOf('</section>', incidentStart) + '</section>'.length;
+  const incidentMarkup = source.slice(incidentStart, incidentEnd);
+  assert.match(incidentMarkup, /aria-modal="true"/);
+  assert.match(incidentMarkup, /<div class="duel-incident-card" hidden>/, 'all story UI must remain hidden during the code-only prelude');
+  const terminalStart = incidentMarkup.indexOf('<div class="duel-incident-terminal"');
+  const terminalEnd = incidentMarkup.indexOf('</div>\n      <div class="duel-incident-static"', terminalStart) + '</div>'.length;
+  const terminalMarkup = incidentMarkup.slice(terminalStart, terminalEnd);
+  assert.match(terminalMarkup, /aria-hidden="true"/);
+  assert.doesNotMatch(terminalMarkup, /FEED LOST|STORY SIMULATION|Microsoft Teams|رضا|گزارش|پیام|ثانیه|درگاه/);
+  assert.match(incidentMarkup, /data-phish-action="report"/);
+  assert.match(incidentMarkup, /data-phish-action="disconnect"/);
+  assert.match(incidentMarkup, /data-phish-action="enter-castle"/);
+  assert.doesNotMatch(incidentMarkup, /duel-incident-cut|continue/);
+  assert.match(source, /incidentEl\.classList\.add\('is-glitching'\)/);
+  assert.match(source, /phishingIncidentStage\(phishingElapsed\)/);
+  assert.match(source, /syncPhishingChat\(messageElapsed\)/);
+  assert.match(source, /is-chart-glitch/);
+  assert.match(source, /appendIncidentLog/);
+  assert.match(incidentMarkup, /duel-incident-typing/);
+  assert.match(incidentMarkup, /duel-incident-timeline/);
+  assert.match(incidentMarkup, /فقط شبیه‌سازی محلی · بدون ارسال داده/);
+  assert.match(incidentMarkup, /duel-incident-terminal/);
+  assert.match(incidentMarkup, /duel-terminal-code-main/);
+  assert.match(incidentMarkup, /duel-terminal-code-side/);
+  assert.match(incidentMarkup, /duel-terminal-code-lower/);
+  assert.match(incidentMarkup, /7A/);
+  assert.match(incidentMarkup, /1C/);
+  assert.match(incidentMarkup, /data-puzzle-answer="E4"/);
+  assert.match(incidentMarkup, /duel-incident-puzzle/);
+  assert.doesNotMatch(incidentMarkup, /LOCAL SCENE · REMOTE: NONE · DATA OUT: 0/);
+  assert.doesNotMatch(incidentMarkup, /NO OS ACCESS/);
+  assert.doesNotMatch(incidentMarkup, /id="duel-incident-countdown"/);
+  assert.doesNotMatch(incidentMarkup, /aria-valuemax="10"/);
+  assert.match(source, /syncTerminalFeed\(\)/);
+  const phishingAdvanceStart = source.indexOf('function advancePhishing(dt)');
+  const phishingAdvanceEnd = source.indexOf('function onPhishingAction', phishingAdvanceStart);
+  const phishingAdvanceSource = source.slice(phishingAdvanceStart, phishingAdvanceEnd);
+  assert.match(source, /incidentEl\.setAttribute\('aria-hidden', 'true'\)/);
+  assert.match(phishingAdvanceSource, /if \(phishingElapsed >= PHISHING_EVENT\.terminalSceneSeconds && incidentCard\.hidden\) \{[\s\S]*incidentEl\.removeAttribute\('aria-hidden'\);\s*incidentCard\.hidden = false/);
+  assert.match(phishingAdvanceSource, /if \(!incidentCard\.hidden\) \{[\s\S]*syncPhishingChat\(messageElapsed\)/);
+  assert.match(phishingAdvanceSource, /messageElapsed = Math\.max\(0, phishingElapsed - PHISHING_EVENT\.terminalSceneSeconds\)/);
+  assert.match(source, /phishingElapsed >= PHISHING_EVENT\.puzzlePromptSeconds/);
+  assert.match(source, /function completeIncidentPuzzle\(button\)/);
+  assert.match(source, /button\?\.dataset\.puzzleAnswer !== '1C'/);
+  assert.match(source, /phishingPuzzleStep === 1/);
+  assert.match(source, /incidentTerminalPattern\.classList\.toggle\('is-visible', visibleStages >= 8\)/);
+  assert.match(source, /phishingSafeSteps === 0/);
+  assert.match(source, /phishingSafeSteps === 1/);
+  assert.match(source, /phishingState !== 'opened' \|\| phishingSafeSteps !== 2/);
+  assert.match(source, /فاطمه پیام را گزارش کرد و مهشید اتصال ساختگی را قطع کرد/);
+  assert.match(source, /این ماجرا برنده و بازنده ندارد؛ مسیر با همکاری خودتان باز شد/);
+  assert.match(source, /یک لمس مشترک مستقیم وارد قلعه شوید/);
+  assert.match(source, /این صحنه فقط در بازی شبیه‌سازی می‌شود/);
+  assert.match(source, /هیچ داده‌ای ارسال نشد/);
+  assert.match(source, /هیچ حساب یا دستگاه واقعی درگیر نبود/);
+  assert.match(source, /if \(phishingPaused\) \{\s*advancePhishing\(dt\);/, 'the story does not advance while its scene is paused');
+  assert.match(source, /if \(phishingPaused \|\|/, 'trading inputs are not blocked during the incident');
+
+  const incidentCssStart = styles.indexOf('.chart-duel .duel-incident {');
+  const incidentCssEnd = styles.indexOf('@media (max-width: 520px)', incidentCssStart);
+  const incidentCss = styles.slice(incidentCssStart, incidentCssEnd);
+  const terminalCssStart = styles.indexOf('/* Ten seconds of code-only');
+  const terminalCss = styles.slice(terminalCssStart);
+  assert.match(styles, /\.duel-signal-monitor/);
+  assert.match(styles, /\.is-signal-anomaly/);
+  assert.match(styles, /\.is-chart-glitch/);
+  assert.match(styles, /duel-chart-tear/);
+  assert.match(styles, /\.duel-terminal-code-pane/);
+  assert.match(styles, /\.duel-terminal-code-pattern\.is-visible/);
+  assert.match(styles, /\.duel-incident-puzzle/);
+  assert.match(styles, /\.duel-puzzle-actions button\.is-wrong/);
+  assert.match(incidentCss, /\.duel-incident-timeline/);
+  assert.match(incidentCss, /\.duel-incident-typing/);
+  assert.match(incidentCss, /\.duel-incident-terminal/);
+  assert.match(terminalCss, /\.duel-incident-terminal \{[\s\S]*grid-template-columns: minmax\(0, 1\.55fr\) minmax\(0, 1fr\)/);
+  assert.match(terminalCss, /\.duel-terminal-code-main \{ grid-column: 1; grid-row: 1 \/ span 2/);
+  assert.match(terminalCss, /\.duel-terminal-code \{[\s\S]*white-space: pre/);
+  assert.match(incidentCss, /position: fixed; inset: 0; z-index: 20/, 'the glitch does not cover the full game screen');
+  assert.match(incidentCss, /\.duel-incident\.is-glitching/);
+  assert.match(incidentCss, /linear-gradient\(135deg, #b31871/);
+  assert.match(incidentCss, /\.duel-incident\.is-beacon/);
+  assert.match(incidentCss, /grid-template-columns: repeat\(12, minmax\(0, 1fr\)\)/, 'messages are still a rigid column');
+  assert.match(incidentCss, /duel-incident-message:nth-child\(2\) \{ grid-column: 3 \/ span 10/);
+  assert.match(styles, /\.chart-duel \.duel-reza-avatar \{[\s\S]*?object-fit: cover/);
+  assert.doesNotMatch(incidentCss, /is-blackout|duel-incident-cut|background:\s*#000/,
+    'the story still uses the rejected black-screen effect');
+  assert.match(styles, /prefers-reduced-motion: reduce/, 'the glitch has no reduced-motion fallback');
+  assert.match(source, /STORY_BRIDGE\.handoffProgress/, 'the portal no longer hands off to the castle flight');
+  assert.doesNotMatch(source, /autoRecoverySeconds|phishingAutoRecovery|finishPhishingIncident|data-phish-action="continue"/,
+    'an automatic path returns to the chart or bypasses co-op');
+  assert.doesNotMatch(source, /href=|window\.open|location\.href|fetch\(|XMLHttpRequest|https?:\/\//,
+    'the simulated prompt opens a real link or sends data');
+});
+
+test('the chart clock alternates six ten-second turns, three per player', () => {
+  assert.equal(DUEL.turnSeconds, 10);
+  const expected = [
+    ['her', 1], ['him', 1], ['her', 2], ['him', 2], ['her', 3], ['him', 3],
+  ];
+
+  expected.forEach(([playerId, turnNumber], index) => {
+    const start = duelTurnState(index * DUEL.turnSeconds);
+    assert.equal(start.index, index);
+    assert.equal(start.playerId, playerId);
+    assert.equal(start.turnNumber, turnNumber);
+    assert.equal(start.turnsPerPlayer, 3);
+    assert.equal(start.secondsRemaining, 10);
+    assert.equal(start.progress, 0);
+
+    const justBeforeEnd = duelTurnState((index + 1) * DUEL.turnSeconds - 0.001);
+    assert.equal(justBeforeEnd.index, index, 'a turn switched before its ten seconds ended');
+    assert.equal(justBeforeEnd.secondsRemaining, 1);
+  });
+
+  assert.deepEqual(duelTurnState(10), {
+    index: 1, playerId: 'him', playerName: 'مهشید', playerIndex: 1,
+    turnNumber: 1, turnsPerPlayer: 3, secondsRemaining: 10, progress: 0,
+  });
+  assert.equal(duelTurnState(DUEL.seconds).index, 5);
+  assert.equal(duelTurnState(DUEL.seconds).playerId, 'him');
+  assert.equal(duelTurnState(DUEL.seconds).secondsRemaining, 0);
+  assert.equal(duelTurnState(-5).index, 0, 'negative elapsed time escaped the start');
+  assert.equal(duelTurnState(DUEL.seconds + 10).index, 5, 'elapsed time escaped the last turn');
+});
+
+test('each player keeps distinct keyboard controls for the active turn', () => {
   const keys = DUEL_PLAYERS.map((p) => p.keys);
   const all = keys.flatMap((k) => Object.values(k));
   assert.equal(new Set(all).size, all.length, 'the two players share a key');
@@ -51,6 +271,26 @@ test('both friends play at the same time, on their own keys and their own deck',
       assert.ok(k[action], `a player has no key for ${action}`);
     }
   }
+  assert.match(source, /id !== currentTurn\(\)\.playerId/, 'the game logic accepts off-turn input');
+  assert.match(source, /btn\.disabled = t\.liquidated \|\|/, 'off-turn controls are not disabled');
+  assert.match(source, /turnName\.textContent = turn\.playerName/, 'the active player is not announced');
+});
+
+test('a trade deadline remains independent when the active turn changes', () => {
+  const openedAt = DUEL.turnSeconds - 0.5;
+  const duringNextTurn = duelTurnState(openedAt + 1);
+  const beforeTradeCloses = duelTurnState(openedAt + DUEL.tradeSeconds - 0.001);
+  const whenTradeCloses = duelTurnState(openedAt + DUEL.tradeSeconds);
+  const position = { age: DUEL.tradeSeconds };
+
+  assert.equal(duelTurnState(openedAt).playerId, 'her');
+  assert.equal(duringNextTurn.playerId, 'him', 'the turn did not change while the trade was open');
+  assert.equal(beforeTradeCloses.playerId, 'her', 'the position did not outlive the next player\'s turn');
+  assert.equal(whenTradeCloses.playerId, 'her');
+  assert.equal(tradeExpired(position), true, 'the position waited for its owner\'s next turn');
+  assert.equal(DUEL.tradeSeconds, 12);
+  assert.match(source, /t\.position\.age \+= dt/, 'the trade clock is not advanced for inactive traders');
+  assert.match(source, /if \(!tradeExpired\(t\.position\)\) return/, 'expired positions are not processed on the game clock');
 });
 
 test('the seeded walk is the same market on every machine', () => {
@@ -224,26 +464,26 @@ test('a wipe-out is a deposit, not the end of the round', () => {
   assert.equal(trader.margin, DUEL.reentry);
 });
 
-test('the round has a winner, and a tie has none', () => {
-  const a = createTrader('her');
-  const b = createTrader('him');
-  assert.equal(winnerOf(a, b, 100), null, 'a tie picked a winner');
-  a.equity = 1200;
-  assert.equal(winnerOf(a, b, 100), 'her');
-  b.equity = 1400;
-  assert.equal(winnerOf(a, b, 100), 'him');
-});
-
-test('the winner guides both friends home along the final chart signal', () => {
-  assert.match(source, /onPersonSelect\(winner \|\| seats\[0\]\.id\)/, 'the winner (or tie fallback) still selects the lead');
-  assert.match(source, /مسیریابِ امشب/, 'the winner is not named as tonight\'s wayfinder');
-  assert.match(source, /هم کنارش می‌ماند/, 'the other friend is not kept in the story');
-  assert.match(source, /ردِ نور را دنبال کنیم/, 'the result card has no story-bridge action');
-  assert.match(source, /STORY_BRIDGE\.handoffProgress/, 'the route does not hand off to the castle flight');
-  assert.match(source, /یه بار دیگه/, 'the result card cannot be played again');
-  assert.match(source, /ARIA|aria-label/, 'the game has no label');
-  assert.match(source, /localStorage/, 'the night has no record');
-  assert.doesNotMatch(source, /fetch\(|XMLHttpRequest|https?:\/\//, 'the chart reaches the network');
+test('one shared portal tap takes both players straight to the existing castle flight', () => {
+  assert.match(source, /data-phish-action="enter-castle"/);
+  assert.match(source, /else if \(action === 'enter-castle'\) beginCastleEntry\(\)/);
+  const entryStart = source.indexOf('function beginCastleEntry');
+  const entryEnd = source.indexOf('// ---------- the active player\'s turn ----------', entryStart);
+  const entry = source.slice(entryStart, entryEnd);
+  assert.match(entry, /phishingState !== 'recovered'/, 'the castle opens before both safe actions finish');
+  assert.match(entry, /phishingState = 'departing'/);
+  assert.match(entry, /phase = 'departure'/);
+  assert.match(entry, /incidentStar\.getBoundingClientRect\(\)/, 'the portal is not the route origin');
+  assert.match(entry, /onDeparture\(\)/);
+  assert.match(entry, /onDone\(false, \{ origin: departureOrigin, progress: STORY_BRIDGE\.handoffProgress \}\)/);
+  assert.match(mainSource, /onDone\(quick, handoff\)\s*\{\s*finishRescue\(quick, handoff\)/);
+  assert.match(mainSource, /introStoryBridge = handoff\?\.origin \? createStoryBridge\(handoff\) : null/);
+  assert.match(mainSource, /rescue\.reveal\(quick\)/, 'the castle flight does not replace the chart');
+  assert.match(source, /setAttribute\('aria-label', 'چارت شب/);
+  assert.doesNotMatch(source, /winnerOf|saveRecord|phase\s*=\s*'over'|function end\(|data-act="again"|onPersonSelect/,
+    'a winner screen, chart replay, or winner-selected lead remains');
+  assert.doesNotMatch(source, /href=|window\.open|location\.href|fetch\(|XMLHttpRequest|https?:\/\//,
+    'the chart reaches outside the story');
 });
 
 test('the random generator is seeded, not `Math.random`', () => {

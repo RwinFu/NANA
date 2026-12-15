@@ -1,4 +1,4 @@
-// The final BTC price becomes a star and its chart trail becomes the route into the castle.
+// The in-game signal becomes a star and its light becomes the route into the castle.
 // Coordinates are normalized to the viewport so the same curve survives a resize at hand-off.
 export const STORY_BRIDGE = Object.freeze({
   preludeMs: 950,
@@ -104,7 +104,7 @@ export function drawStoryRoute(ctx, { origin, width, height, progress, opacity =
   ctx.restore();
 }
 
-// The chart draws the first third of the curve itself. This transparent canvas takes over at the
+// The glitch scene draws the first third of the curve itself. This transparent canvas takes over at the
 // exact same normalized point, then the camera's flight carries the star the rest of the way to the castle.
 export function createStoryBridge({ origin, progress = STORY_BRIDGE.handoffProgress } = {}) {
   if (!origin || typeof document === 'undefined') return null;

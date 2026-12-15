@@ -1,36 +1,90 @@
 // «چارتِ شب»: the birthday page's opening game.
 //
-// Two friends, one candlestick chart, sixty seconds. Each starts with a thousand dollars, picks a side and a
-// leverage, and trades the same market at the same time -- the one who walks out with more money walks in
-// front of the house (main.js passes the winner on as the pair's lead character). The chart is drawn from a
-// seeded walk rather than a live price: the page has to work offline, and both players must see exactly the
-// same market for the duel to be fair.
+// Two friends, one seeded candlestick chart, and a short opening scene. They take turns reading the same
+// market, then a fake Teams message interrupts the chart and sends them together toward the castle. The chart
+// is not a contest: no score winner is declared, and the chart does not return after the story interruption.
 //
-// The arithmetic is kept pure and exported, so tests replay a whole round under node: the walk is
-// deterministic from its seed, a position's profit is a function of the price, and a liquidation is a price,
-// not an event in the render loop. `createChartDuel` is the screen, and only runs in a browser.
+// The arithmetic is kept pure and exported so the chart and its trade clocks can be tested under node. The
+// market is synthetic rather than live: the page works offline and both players see the same signal.
+// `createChartDuel` is the screen, and only runs in a browser.
 import { edition } from './memories.js';
 import { formatNumber } from './state.js';
 import { sfx } from './sfx.js';
 import { STORY_BRIDGE, drawStoryRoute } from './story-bridge.js';
 
 export const DUEL = Object.freeze({
-  seconds: 60, // one short shift: long enough to lose a lead twice
-  countdown: 3, // «۳ ۲ ۱» before the clock starts, so both pairs of hands are ready
+  seconds: 60, // the message interrupts this clock at 22 seconds; it is never scored to the end
+  countdown: 3, // «۳ ۲ ۱» before the short chart introduction begins
+  turnSeconds: 10, // the chart changes active player every ten seconds before the story takes over
   startEquity: 1000, // dollars, each
   leverages: [1, 2, 5, 10, 20], // a step up in leverage is a step down in the distance to liquidation
   candleSeconds: 2, // one candle per two seconds: 30 candles in a round
-  tradeSeconds: 12, // a position closes itself at market after this long: four decisions a round, not one hold
-  // A wiped-out trader is not out of the round: they come back with a fifth of the money after a short lock.
-  // Sitting out fifty seconds of a birthday would be worse than losing.
+  tradeSeconds: 12, // an open position closes itself at market after this long
+  // A wipeout should not remove either friend from the short shared-market introduction.
   reentry: 200,
   reentryAfter: 2.5,
 
-  seed: 0x2f6e2b1, // the first round's walk; later rounds step the seed, so a rematch is a new market
+  seed: 0x2f6e2b1, // the deterministic market seed, also used to keep tests reproducible
 });
 
-// The two players. Each has its own half of the screen and its own keys, because both play at once: nothing
-// here is turn-based.
+export const PHISHING_EVENT = Object.freeze({
+  atSeconds: 22, // the story interrupts just into Fatemeh's second ten-second turn
+  chartAnomalyAtSeconds: Object.freeze([17.7, 20.2]), // two tiny cues before the message arrives
+  chartAnomalyDurationSeconds: 0.38,
+  offerNudgeSeconds: 7, // the lure stays on screen until they choose it; no skip route
+  chartGlitchSeconds: 0.26, // a brief chart-only tear comes before the full-screen colour shift
+  glitchIntroSeconds: 0.86,
+  terminalSceneSeconds: 10, // code-only visual reel; story text stays hidden until it ends
+  messageRevealSeconds: Object.freeze([0, 0.8, 2.55, 4.8]), // irregular pauses start after the code reel
+  typingWindows: Object.freeze([
+    Object.freeze([0.5, 0.72]),
+    Object.freeze([2.12, 2.38]),
+  ]),
+  terminalRevealSeconds: Object.freeze([0, 0.4, 1.2, 2.4, 3.5, 4.6, 5.7, 6.8, 8, 9.2]),
+  puzzlePromptSeconds: 15.5, // after the final message, the code-pattern puzzle joins the chat
+});
+
+const PHISHING_MESSAGES = Object.freeze([
+  'بچه‌ها، این واریزی از طرف من نبود! 😳',
+  'چارت چرا این‌طوری شد؟ وایسا... منم داشتم روی دکمه می‌زدم 😵‍💫',
+  'هیچ رمز یا اطلاعاتی وارد نکنید؛ فاطمه گزارشش کن، مهشید اتصال ساختگی رو قطع کن.',
+  'خب، منم زنده‌ام 😅 کسی مقصر نیست؛ با هم از این نویز رد می‌شیم.',
+]);
+
+export function phishingIncidentStage(elapsedSeconds) {
+  const value = Number(elapsedSeconds);
+  const elapsed = Number.isFinite(value) ? Math.max(0, value) : 0;
+  if (elapsed < PHISHING_EVENT.chartGlitchSeconds) return 'chart-glitch';
+  if (elapsed < PHISHING_EVENT.chartGlitchSeconds + PHISHING_EVENT.glitchIntroSeconds) return 'fullscreen-glitch';
+  return 'static';
+}
+
+export function phishingVisibleMessageCount(messageElapsedSeconds) {
+  const value = Number(messageElapsedSeconds);
+  if (!Number.isFinite(value)) return 0;
+  return PHISHING_EVENT.messageRevealSeconds.reduce(
+    (count, revealAt) => count + (value >= revealAt ? 1 : 0),
+    0,
+  );
+}
+
+export function phishingTypingVisible(messageElapsedSeconds, visibleCount = phishingVisibleMessageCount(messageElapsedSeconds)) {
+  const value = Number(messageElapsedSeconds);
+  return Number.isFinite(value)
+    && visibleCount < PHISHING_MESSAGES.length
+    && PHISHING_EVENT.typingWindows.some(([start, end]) => value >= start && value < end);
+}
+
+export function phishingTerminalVisibleCount(elapsedSeconds) {
+  const value = Number(elapsedSeconds);
+  if (!Number.isFinite(value)) return 0;
+  return PHISHING_EVENT.terminalRevealSeconds.reduce(
+    (count, revealAt) => count + (value >= revealAt ? 1 : 0),
+    0,
+  );
+}
+
+// The two players. Each keeps her own half of the screen and key set; only the active player's deck can act.
 export const DUEL_PLAYERS = Object.freeze([
   {
     id: 'her',
@@ -50,6 +104,27 @@ export const DUEL_PLAYERS = Object.freeze([
   },
 ]);
 
+export function duelTurnState(elapsedSeconds) {
+  const elapsed = Math.max(0, Math.min(DUEL.seconds, Number(elapsedSeconds) || 0));
+  const totalTurns = Math.max(1, Math.ceil(DUEL.seconds / DUEL.turnSeconds));
+  const index = Math.min(totalTurns - 1, Math.floor(elapsed / DUEL.turnSeconds));
+  const start = index * DUEL.turnSeconds;
+  const duration = Math.min(DUEL.turnSeconds, Math.max(0, DUEL.seconds - start));
+  const withinTurn = Math.max(0, Math.min(duration, elapsed - start));
+  const playerIndex = index % DUEL_PLAYERS.length;
+  const seat = DUEL_PLAYERS[playerIndex];
+  return {
+    index,
+    playerId: seat.id,
+    playerName: seat.name,
+    playerIndex,
+    turnNumber: Math.floor(index / DUEL_PLAYERS.length) + 1,
+    turnsPerPlayer: Math.ceil(totalTurns / DUEL_PLAYERS.length),
+    secondsRemaining: Math.max(0, Math.ceil(duration - withinTurn)),
+    progress: duration ? withinTurn / duration : 1,
+  };
+}
+
 // ---------- the market -------------------------------------------------------
 // A seeded LCG, so the same seed draws the same candles on every machine and in every test.
 export function createRng(seed) {
@@ -62,8 +137,7 @@ export function createRng(seed) {
 
 /**
  * The price walk. Stepped in fixed 1/30 s slices whatever the frame rate, so a slow phone and a fast laptop
- * see the same market, and volatility grows towards the end of the shift: the last ten seconds are the ones
- * that decide the duel.
+ * see the same market. Volatility builds with the clock, giving the short opening interaction some movement.
  */
 export function createMarket({ seed = DUEL.seed, start = 100, candleSeconds = DUEL.candleSeconds, seconds = DUEL.seconds } = {}) {
   const rng = createRng(seed);
@@ -149,7 +223,7 @@ export function createTrader(id, equity = DUEL.startEquity) {
   };
 }
 
-/** All the money goes in, at `leverage`, in one direction. One position at a time: this is a duel, not a desk. */
+/** All the money goes in, at `leverage`, in one direction. One open position per player. */
 export function openPosition(trader, side, price, leverage = trader.leverage) {
   if (!trader || trader.position || trader.liquidated) return false;
   if (!(trader.equity > 0) || !(price > 0)) return false;
@@ -195,7 +269,7 @@ export function tradeExpired(position) {
   return !!position && position.age >= DUEL.tradeSeconds;
 }
 
-/** A wick that reaches the liquidation price ends the trader's round. Returns true when it happened. */
+/** A wick that reaches liquidation closes the position. Returns true when it happened. */
 export function checkLiquidation(trader, price) {
   if (!trader || !trader.position) return false;
   if (equityOf(trader, price) > 0) {
@@ -207,14 +281,6 @@ export function checkLiquidation(trader, price) {
   trader.position = null;
   trader.liquidated = true;
   return true;
-}
-
-/** More money is better; a tie is a tie (both get to walk in together). */
-export function winnerOf(a, b, price) {
-  const left = equityOf(a, price);
-  const right = equityOf(b, price);
-  if (Math.abs(left - right) < 0.5) return null;
-  return left > right ? a.id : b.id;
 }
 
 // ---------- chart geometry --------------------------------------------------
@@ -562,7 +628,13 @@ const pct = (equity) => {
   return `${sign}${formatNumber(Math.abs(Math.round(change)))}٪`;
 };
 
-export function createChartDuel({ onDone = () => {}, onDeparture = () => {}, onPersonSelect = () => {}, seed = DUEL.seed } = {}) {
+export function createChartDuel({ onDone = () => {}, onDeparture = () => {}, seed = DUEL.seed } = {}) {
+  const rezaAvatarMarkup = () => edition.rezaImage
+    ? `<img class="duel-reza-avatar" src="${edition.rezaImage}" alt="" aria-hidden="true" decoding="async">`
+    : '<span class="duel-reza-avatar" aria-hidden="true">ر</span>';
+  const exchangeLogoMarkup = edition.exchangeLogo
+    ? `<img class="duel-reference-logo" src="${edition.exchangeLogo}" alt="تبدیل" decoding="async">`
+    : '<span class="duel-brand-mark" aria-hidden="true"><i></i><b></b><em></em></span>';
   const root = document.createElement('section');
   root.className = 'candle-game chart-duel';
   root.setAttribute('aria-label', 'چارت شب؛ معامله‌ی دونفره');
@@ -571,16 +643,130 @@ export function createChartDuel({ onDone = () => {}, onDeparture = () => {}, onP
     <canvas class="duel-route" aria-hidden="true"></canvas>
     <div class="duel-ui">
       <header class="duel-top">
-        <div class="duel-clock" id="duel-clock">
-          <strong id="duel-clock-value">۶۰</strong><span>ثانیه</span>
-          <i class="duel-clock-bar" id="duel-clock-bar" aria-hidden="true"></i>
+        <div class="duel-exchange-nav">
+          <div class="duel-exchange-brand" aria-label="بازار شبیه‌سازی‌شده‌ی بازی">
+            ${exchangeLogoMarkup}
+            <span class="duel-brand-copy"><strong>شب‌چارت</strong><small>GAME MARKET</small></span>
+          </div>
+          <nav class="duel-exchange-links" aria-hidden="true"><span class="is-selected">بازار</span><span>ابزارها</span><span>آموزش</span></nav>
+          <span class="duel-simulation-badge"><i aria-hidden="true"></i> شبیه‌سازی داخل بازی · آفلاین</span>
         </div>
-        <div class="duel-cards" id="duel-cards"></div>
+        <div class="duel-market-strip">
+          <div class="duel-market-pair"><span class="duel-pair-coin" aria-hidden="true">₿</span><span><strong>BTC / USDT</strong><small>جفت‌ارزِ خیالی</small></span></div>
+          <div class="duel-market-quote duel-market-current"><small>قیمت نمایشی</small><strong><span id="duel-market-price">—</span><small>USDT</small></strong></div>
+          <div class="duel-market-quote duel-market-change"><small>تغییر از شروع</small><strong id="duel-market-change">۰٫۰۰٪</strong></div>
+          <div class="duel-market-quote duel-market-volume"><small>حجم ساختگی</small><strong id="duel-market-volume">۰ BTC</strong></div>
+          <div class="duel-clock" id="duel-clock">
+            <strong id="duel-clock-value">۶۰</strong><span>ثانیه</span>
+            <i class="duel-clock-bar" id="duel-clock-bar" aria-hidden="true"></i>
+          </div>
+          <div class="duel-cards" id="duel-cards"></div>
+        </div>
       </header>
-      <div class="duel-stage"><main class="candle-panel duel-panel" id="duel-panel"></main></div>
+      <div class="duel-turn" id="duel-turn" hidden>
+        <span>نوبت</span>
+        <strong id="duel-turn-name" aria-live="polite"></strong>
+        <small id="duel-turn-count" aria-hidden="true"></small>
+        <i class="duel-turn-track" aria-hidden="true"><b id="duel-turn-fill"></b></i>
+      </div>
+      <div class="duel-stage">
+        <div class="duel-chart-toolbar" aria-hidden="true">
+          <div><strong>BTC / USDT</strong><small>نمودار شبیه‌سازی‌شده</small></div>
+          <div class="duel-chart-controls"><span>۱س</span><span>کندل</span><span>ƒx نشانگرها</span><span>···</span></div>
+        </div>
+        <main class="candle-panel duel-panel" id="duel-panel"></main>
+      </div>
+      <aside class="duel-orderbook" id="duel-orderbook" aria-label="دفتر سفارش ساختگی؛ فقط داده‌های بازی">
+        <div class="duel-orderbook-head"><strong>دفتر سفارش</strong><small>SIMULATED</small></div>
+        <div class="duel-book-columns"><span>قیمت (USDT)</span><span>مقدار (BTC)</span><span>جمع (USDT)</span></div>
+        <ol class="duel-book-asks" id="duel-orderbook-asks" aria-hidden="true"></ol>
+        <div class="duel-book-mid"><strong id="duel-book-current">—</strong><span>قیمت نمایشی</span><small>فاصله <b id="duel-book-spread">—</b></small></div>
+        <ol class="duel-book-bids" id="duel-orderbook-bids" aria-hidden="true"></ol>
+        <small class="duel-orderbook-note">دفتر سفارش کاملاً ساختگی است · بدون اتصال بیرونی</small>
+      </aside>
       <footer class="duel-decks" id="duel-decks" hidden></footer>
     </div>
-    <div class="duel-toast" id="duel-toast" role="status" aria-live="polite"></div>`;
+    <div class="duel-signal-monitor" id="duel-signal-monitor" hidden aria-hidden="true">
+      <i></i><span id="duel-signal-label">جریان زنده</span>
+    </div>
+    <div class="duel-toast" id="duel-toast" role="status" aria-live="polite"></div>
+    <div class="duel-phish-shade" id="duel-phish-shade" hidden aria-hidden="true"></div>
+    <section class="duel-phish-toast" id="duel-phish-toast" hidden role="dialog" aria-modal="true" aria-labelledby="duel-phish-sender">
+      <header class="duel-teams-bar">
+        <span class="duel-teams-mark" aria-hidden="true"><i></i><b></b></span>
+        <strong>Microsoft Teams</strong>
+        <span class="duel-teams-more" aria-hidden="true">···</span>
+      </header>
+      <div class="duel-phish-body">
+        ${rezaAvatarMarkup()}
+        <div class="duel-phish-copy">
+          <strong id="duel-phish-sender">Reza Pirghomi <small>posted a new message</small></strong>
+          <p>واریزیِ اضافه‌ی ۲۰۰ دلاری برات آماده‌ست؛ برای دیدن جزئیات، دریافتش کن.</p>
+          <div class="duel-phish-actions">
+            <button type="button" data-phish-action="claim"><span>دریافت ۲۰۰ دلار</span><small>مشاهده‌ی واریزی</small></button>
+          </div>
+          <small class="duel-phish-footnote" id="duel-phish-hint" aria-live="polite">برای ادامه، روی دریافت واریزی بزن.</small>
+        </div>
+      </div>
+    </section>
+    <section class="duel-incident" id="duel-incident" hidden role="dialog" aria-modal="true" aria-labelledby="duel-incident-title" aria-describedby="duel-incident-copy">
+      <div class="duel-incident-terminal" aria-hidden="true">
+        <div class="duel-terminal-code-pane duel-terminal-code-main"><pre class="duel-terminal-code"></pre></div>
+        <div class="duel-terminal-code-pane duel-terminal-code-side"><pre class="duel-terminal-code"></pre></div>
+        <div class="duel-terminal-code-pane duel-terminal-code-lower"><pre class="duel-terminal-code"></pre></div>
+        <div class="duel-terminal-code-pattern" id="duel-terminal-code-pattern"><span>7A</span><span>1C</span><span>7A</span><b>??</b></div>
+        <i class="duel-terminal-cursor" aria-hidden="true"></i>
+      </div>
+      <div class="duel-incident-static" aria-hidden="true"></div>
+      <div class="duel-incident-scanlines" aria-hidden="true"></div>
+      <div class="duel-incident-card" hidden>
+        <header class="duel-incident-head">
+          <span class="duel-incident-live"><i aria-hidden="true"></i> FEED LOST</span>
+          <small>STORY SIMULATION</small>
+        </header>
+        <div class="duel-incident-signal" aria-hidden="true"><span>!</span></div>
+        <p class="candle-kicker" id="duel-incident-kicker">سیگنال قطع شد</p>
+        <h2 id="duel-incident-title" tabindex="-1">چارت از دسترس خارج شد</h2>
+        <p class="duel-incident-copy" id="duel-incident-copy"></p>
+        <div class="duel-incident-messages" id="duel-incident-messages" aria-live="polite">
+          <div class="duel-incident-typing" id="duel-incident-typing" hidden role="status" aria-label="رضا در حال نوشتن">
+            ${rezaAvatarMarkup()}
+            <div class="duel-incident-typing-copy"><strong>Reza Pirghomi</strong><span class="duel-typing-dots" aria-hidden="true"><i></i><i></i><i></i></span></div>
+          </div>
+        </div>
+        <div class="duel-incident-timeline" aria-label="گزارش نمایشی رخداد؛ فقط در بازی">
+          <div class="duel-incident-timeline-head"><strong>ردّ رخداد</strong><small>فقط شبیه‌سازی محلی · بدون ارسال داده</small></div>
+          <ol id="duel-incident-log"></ol>
+        </div>
+        <div class="duel-incident-puzzle" id="duel-incident-puzzle" hidden>
+          <p class="candle-kicker">پازل کوتاه · همکاری دو نفره</p>
+          <p class="duel-puzzle-copy">کدها یکی‌درمیان تکرار می‌شوند. دنباله‌ی نمایشیِ «7A، 1C، 7A، ؟» را کامل کنید؛ فاطمه انتخاب کند و مهشید تأیید کند.</p>
+          <div class="duel-puzzle-sequence" aria-hidden="true"><span>7A</span><i>·</i><span>1C</span><i>·</i><span>7A</span><i>·</i><b>؟</b></div>
+          <p class="duel-puzzle-prompt" id="duel-puzzle-prompt">فاطمه، کد بعدی را انتخاب کن.</p>
+          <div class="duel-puzzle-actions">
+            <button type="button" data-phish-action="puzzle-answer" data-puzzle-answer="1C">1C</button>
+            <button type="button" data-phish-action="puzzle-answer" data-puzzle-answer="E4">E4</button>
+          </div>
+          <p class="duel-puzzle-status" id="duel-puzzle-status" aria-live="polite">یک انتخاب ساده؛ فقط داده‌های نمایشیِ بازی.</p>
+        </div>
+        <div class="duel-incident-resolution" id="duel-incident-resolution" hidden>
+          <p>برای باز شدنِ درگاه نور، دو کار امنِ داستانی انجام بدید؛ نه رمز لازم داریم، نه چیزی بیرون از بازی.</p>
+          <div class="duel-incident-actions">
+            <button type="button" data-phish-action="report"><span>۱ · فاطمه: گزارش پیام</span><small>پیام جعلی را داخل بازی علامت بزن</small></button>
+            <button type="button" data-phish-action="disconnect" disabled><span>۲ · مهشید: قطع اتصال ساختگی</span><small>نوبت دوم بعد از گزارش باز می‌شود</small></button>
+          </div>
+          <p class="duel-incident-status" id="duel-incident-status" aria-live="polite">فاطمه، تو شروع کن.</p>
+        </div>
+        <div class="duel-incident-route" id="duel-incident-route" hidden>
+          <div class="duel-incident-star" aria-hidden="true">✦</div>
+          <p class="candle-kicker">ردِ نور پیدا شد</p>
+          <h3 id="duel-incident-route-title">این نور راهِ قلعه را نشان می‌دهد</h3>
+          <p id="duel-incident-route-copy">این ماجرا برنده و بازنده نداره؛ مسیر با همکاری خودتون باز شد. یک لمس مشترک کنید تا مستقیم وارد قلعه بشید.</p>
+          <button type="button" data-phish-action="enter-castle">با هم وارد قلعه شویم ✦</button>
+        </div>
+        <small class="duel-incident-note" id="duel-incident-note">این صحنه فقط در بازی شبیه‌سازی می‌شود؛ هیچ داده‌ای ارسال نمی‌شود و هیچ حساب یا دستگاه واقعی درگیر نیست.</small>
+      </div>
+    </section>`;
   document.body.appendChild(root);
 
   const canvas = root.querySelector('.candle-sky');
@@ -590,25 +776,80 @@ export function createChartDuel({ onDone = () => {}, onDeparture = () => {}, onP
   const panel = root.querySelector('#duel-panel');
   const cardsEl = root.querySelector('#duel-cards');
   const decksEl = root.querySelector('#duel-decks');
+  const chartStage = root.querySelector('.duel-stage');
+  const chartToolbar = root.querySelector('.duel-chart-toolbar');
+  const marketPriceValue = root.querySelector('#duel-market-price');
+  const marketChangeValue = root.querySelector('#duel-market-change');
+  const marketVolumeValue = root.querySelector('#duel-market-volume');
+  const orderBookAsks = root.querySelector('#duel-orderbook-asks');
+  const orderBookBids = root.querySelector('#duel-orderbook-bids');
+  const orderBookCurrent = root.querySelector('#duel-book-current');
+  const orderBookSpread = root.querySelector('#duel-book-spread');
   const clockEl = root.querySelector('#duel-clock');
   const clockValue = root.querySelector('#duel-clock-value');
+  const turnEl = root.querySelector('#duel-turn');
+  const turnName = root.querySelector('#duel-turn-name');
+  const turnCount = root.querySelector('#duel-turn-count');
+  const turnFill = root.querySelector('#duel-turn-fill');
   const toastEl = root.querySelector('#duel-toast');
+  const signalMonitor = root.querySelector('#duel-signal-monitor');
+  const signalLabel = root.querySelector('#duel-signal-label');
+  const phishingShadeEl = root.querySelector('#duel-phish-shade');
+  const phishingToastEl = root.querySelector('#duel-phish-toast');
+  const phishingHint = root.querySelector('#duel-phish-hint');
+  const incidentEl = root.querySelector('#duel-incident');
+  const incidentCard = root.querySelector('.duel-incident-card');
+  const incidentTitle = root.querySelector('#duel-incident-title');
+  const incidentCopy = root.querySelector('#duel-incident-copy');
+  const incidentTerminalCodePanes = [...root.querySelectorAll('.duel-terminal-code')];
+  const incidentTerminalPattern = root.querySelector('#duel-terminal-code-pattern');
+  const incidentMessages = root.querySelector('#duel-incident-messages');
+  const incidentTyping = root.querySelector('#duel-incident-typing');
+  const incidentLog = root.querySelector('#duel-incident-log');
+  const incidentNote = root.querySelector('#duel-incident-note');
+  const incidentPuzzle = root.querySelector('#duel-incident-puzzle');
+  const incidentPuzzlePrompt = root.querySelector('#duel-puzzle-prompt');
+  const incidentPuzzleStatus = root.querySelector('#duel-puzzle-status');
+  const incidentResolution = root.querySelector('#duel-incident-resolution');
+  const incidentStatus = root.querySelector('#duel-incident-status');
+  const incidentReportButton = incidentResolution.querySelector('[data-phish-action="report"]');
+  const incidentDisconnectButton = incidentResolution.querySelector('[data-phish-action="disconnect"]');
+  const incidentRoute = root.querySelector('#duel-incident-route');
+  const incidentRouteCopy = root.querySelector('#duel-incident-route-copy');
+  const incidentStar = root.querySelector('.duel-incident-star');
+  const incidentCastleButton = incidentRoute.querySelector('[data-phish-action="enter-castle"]');
 
   const seats = DUEL_PLAYERS;
-  let phase = 'title'; // title → count → live → over → departure
+  const terminalRng = createRng((Number(seed) || 1) ^ 0x6c8e9cf5);
+  const terminalBytesPerLine = [12, 8, 10];
+  const terminalCodeStreams = incidentTerminalCodePanes.map((_, paneIndex) => (
+    Array.from({ length: PHISHING_EVENT.terminalRevealSeconds.length * 3 }, () => (
+      Array.from({ length: terminalBytesPerLine[paneIndex] }, () => Math.floor(terminalRng() * 256)
+        .toString(16).padStart(2, '0').toUpperCase()).join(' ')
+    ))
+  ));
+  let phase = 'title'; // title → count → live → departure
   let seconds = DUEL.seconds;
   let countdown = DUEL.countdown;
   let sessionMarket = createChartMarket({ seed });
   let market = sessionMarket.market;
   let chartHistory = sessionMarket.history;
   let traders = seats.map((s) => createTrader(s.id));
-  let round = 1;
-  let winner = null;
+  let activeTurnIndex = 0;
+  let phishingState = 'waiting';
+  let phishingPaused = false;
+  let phishingElapsed = 0;
+  let phishingMessageCount = -1;
+  let phishingOfferNudged = false;
+  let phishingSafeSteps = 0;
+  let phishingPuzzleStep = 0;
+  let signalAnomalyActive = false;
+  let incidentTerminalTenths = -1;
+  let incidentTerminalRevealedRows = -1;
   let frame = 0;
   let lastFrame = 0;
   let uiAt = 0;
   let toastUntil = 0;
-  let lastPricePoint = null;
   let departureStartedAt = null;
   let departureOrigin = null;
   let departureTimer = 0;
@@ -618,7 +859,7 @@ export function createChartDuel({ onDone = () => {}, onDeparture = () => {}, onP
   const traderOf = (id) => traders.find((t) => t.id === id);
   const price = () => market.price;
 
-  // A still sky, seeded with the round so it does not become a new constellation on every frame.
+  // A still sky, seeded once so it does not become a new constellation on every frame.
   const starRng = createRng(seed ^ 0x9e3779b9);
   const STARS = Array.from({ length: 64 }, () => ({
     x: starRng(), y: starRng() * 0.86, r: 0.5 + starRng() * 1.1, tw: starRng() * Math.PI * 2,
@@ -631,9 +872,8 @@ export function createChartDuel({ onDone = () => {}, onDeparture = () => {}, onP
     price: previewSession.market.price,
   };
 
-  // ---------- the two score cards and the two decks ----------
-  // Their own photographs are in the house everywhere else; a score board with two dots on it would be the
-  // one screen where the two of them are missing. The card is a small framed portrait, the name, the money.
+  // ---------- the two player cards and the two decks ----------
+  // Their own photographs are in the house everywhere else; these cards pair each face with her live balance.
   const faceOf = (id) => edition.personImages?.[id] || '';
   function faceMarkup(id, name) {
     const face = faceOf(id);
@@ -648,7 +888,6 @@ export function createChartDuel({ onDone = () => {}, onDeparture = () => {}, onP
         <div class="duel-card-body">
           <div class="duel-card-head">
             <strong>${s.name}</strong>
-            <span class="duel-crown" aria-hidden="true">♛</span>
             <span class="duel-lev" data-lev="${s.id}">×۱</span>
           </div>
           <div class="duel-money"><span data-equity="${s.id}">۱٬۰۰۰</span><small>دلار</small></div>
@@ -678,34 +917,356 @@ export function createChartDuel({ onDone = () => {}, onDeparture = () => {}, onP
     clockEl.hidden = true;
     panel.hidden = false;
     panel.innerHTML = `
-      <p class="candle-kicker">آزمونِ ورودی</p>
+      <p class="candle-kicker">پیدا کردن سیگنال</p>
       <div class="candle-emblem" aria-hidden="true">📈</div>
       <h1>چارتِ شب</h1>
-      <p class="candle-copy">راهِ خانه‌ی خاطره‌ها پشتِ یک سیگنالِ گمشده پنهان شده؛ مسیرش را در شصت ثانیه پیدا کنید. هر نفر با هزار دلار شروع می‌کند؛ لوریج تا ×۲۰ سود و خطر را بیشتر می‌کند.</p>
+      <p class="candle-copy">چارت فقط مقدمه‌ی کوتاهِ قصه است، نه مسابقه؛ این بخش برنده و بازنده ندارد. با هم قیمت را دنبال کنید: «خرید» یعنی پیش‌بینیِ بالا رفتن و «فروش» یعنی پایین‌آمدن. پیام رضا وسط چارت می‌رسد و بعد از آن دیگر به چارت برنمی‌گردید.</p>
       <div class="duel-keys">
         ${seats.map((s) => `<div style="--seat:${s.colour}">${faceMarkup(s.id, s.name)}<strong>${s.name}</strong><span>${s.hint}</span></div>`).join('')}
       </div>
       <ul class="duel-rules">
-        <li>حداکثر لوریج ×۲۰</li>
-        <li>۱۲ ثانیه عمر هر معامله</li>
-        <li>پس از لیکویید: ۲۰۰ دلار واریز</li>
-        <li>برنده: سرمایه‌ی بیشتر</li>
+        <li>هر نفر با ۱٬۰۰۰ دلار خیالی شروع می‌کند</li>
+        <li>لوریج تا ×۲۰؛ سود و زیان را بزرگ‌تر می‌کند</li>
+        <li>هر موقعیت پس از ۱۲ ثانیه خودکار بسته می‌شود</li>
+        <li>پس از لیکویید، ورود دوباره با ۲۰۰ دلار</li>
       </ul>
-      <p class="duel-hint">روی گوشی هر کس دکمه‌های سمت خودش را می‌زند؛ هر دو هم‌زمان بازی می‌کنید.</p>
-      <button type="button" class="candle-primary" data-act="start">شروع معامله ✦</button>`;
+      <p class="duel-hint">بعد از شمارشِ ۳ثانیه‌ای، هر ۱۰ ثانیه نوبت عوض می‌شود؛ فقط بازیکن فعال معامله می‌کند. پیام رضا وسط همین مقدمه می‌رسد و ادامه‌ی مسیر را با هم می‌روید.</p>
+      <button type="button" class="candle-primary" data-act="start">شروع مقدمه‌ی چارت ✦</button>`;
     panel.querySelector('[data-act="start"]').addEventListener('click', start);
     syncCards();
   }
 
+  function currentTurn() {
+    return duelTurnState(DUEL.seconds - seconds);
+  }
+
+  function syncTurnUi() {
+    const turn = currentTurn();
+    turnName.textContent = turn.playerName;
+    turnCount.textContent = `${fa(turn.turnNumber)} از ${fa(turn.turnsPerPlayer)} · ${fa(turn.secondsRemaining)}ث`;
+    turnFill.style.setProperty('--turn-p', (1 - turn.progress).toFixed(3));
+    turnEl.hidden = phase !== 'live';
+    return turn;
+  }
+
+  function resetPhishing() {
+    phishingState = 'waiting';
+    phishingPaused = false;
+    phishingElapsed = 0;
+    phishingMessageCount = -1;
+    phishingOfferNudged = false;
+    phishingSafeSteps = 0;
+    phishingPuzzleStep = 0;
+    signalAnomalyActive = false;
+    incidentTerminalTenths = -1;
+    incidentTerminalRevealedRows = -1;
+    incidentTerminalCodePanes.forEach((pane) => { pane.textContent = ''; });
+    incidentTerminalPattern.classList.remove('is-visible');
+    signalMonitor.hidden = true;
+    signalMonitor.classList.remove('is-anomaly');
+    signalLabel.textContent = 'جریان زنده';
+    phishingShadeEl.hidden = true;
+    phishingToastEl.hidden = true;
+    phishingToastEl.classList.remove('is-nudge');
+    phishingHint.textContent = 'برای ادامه، روی دریافت واریزی بزن.';
+    incidentEl.hidden = true;
+    incidentEl.removeAttribute('aria-hidden');
+    incidentCard.hidden = true;
+    incidentPuzzle.hidden = true;
+    incidentPuzzlePrompt.textContent = 'فاطمه، کد بعدی را انتخاب کن.';
+    incidentPuzzleStatus.textContent = 'یک انتخاب ساده؛ فقط داده‌های نمایشیِ بازی.';
+    incidentResolution.hidden = true;
+    incidentRoute.hidden = true;
+    incidentMessages.hidden = false;
+    incidentMessages.replaceChildren(incidentTyping);
+    incidentTyping.hidden = true;
+    incidentLog.replaceChildren();
+    incidentNote.textContent = 'این صحنه فقط در بازی شبیه‌سازی می‌شود؛ هیچ داده‌ای ارسال نمی‌شود و هیچ حساب یا دستگاه واقعی درگیر نیست.';
+    incidentReportButton.disabled = false;
+    incidentDisconnectButton.disabled = true;
+    incidentReportButton.classList.remove('is-complete');
+    incidentDisconnectButton.classList.remove('is-complete');
+    incidentStatus.textContent = 'فاطمه، تو شروع کن. · ۰ از ۲';
+    incidentEl.classList.remove('is-glitching', 'is-static', 'is-beacon');
+    root.classList.remove('is-signal-anomaly', 'is-chart-glitch', 'is-phishing-offer', 'is-phishing-glitch', 'is-incident-paused');
+  }
+
+  function syncSignalMonitor(elapsedSeconds) {
+    const visible = phase === 'live' && !phishingPaused;
+    signalMonitor.hidden = !visible;
+    if (!visible) {
+      signalAnomalyActive = false;
+      signalMonitor.classList.remove('is-anomaly');
+      root.classList.remove('is-signal-anomaly');
+      signalLabel.textContent = 'جریان زنده';
+      return;
+    }
+    const anomaly = PHISHING_EVENT.chartAnomalyAtSeconds.some((at) => (
+      elapsedSeconds >= at && elapsedSeconds < at + PHISHING_EVENT.chartAnomalyDurationSeconds
+    ));
+    if (anomaly === signalAnomalyActive) return;
+    signalAnomalyActive = anomaly;
+    signalMonitor.classList.toggle('is-anomaly', anomaly);
+    root.classList.toggle('is-signal-anomaly', anomaly);
+    signalLabel.textContent = anomaly ? 'بازبینی سیگنال…' : 'جریان زنده';
+  }
+
+  function showPhishingOffer() {
+    if (phishingState !== 'waiting') return;
+    phishingState = 'offer';
+    phishingPaused = true;
+    phishingElapsed = 0;
+    phishingOfferNudged = false;
+    signalMonitor.hidden = true;
+    signalAnomalyActive = false;
+    signalMonitor.classList.remove('is-anomaly');
+    root.classList.remove('is-signal-anomaly');
+    phishingShadeEl.hidden = false;
+    phishingToastEl.hidden = false;
+    incidentEl.hidden = true;
+    root.classList.add('is-phishing-offer', 'is-incident-paused');
+    syncCards();
+    phishingToastEl.querySelector('[data-phish-action="claim"]').focus({ preventScroll: true });
+  }
+
+  function appendPhishingMessage(index) {
+    const message = PHISHING_MESSAGES[index];
+    if (!message) return;
+    const article = document.createElement('article');
+    article.className = 'duel-incident-message';
+    article.innerHTML = `
+      ${rezaAvatarMarkup()}
+      <div><strong>Reza Pirghomi <small>${['همین الان', 'کمی بعد', 'بعد از مکث', 'هنوز اینجام'][index]}</small></strong><p></p></div>`;
+    article.querySelector('p').textContent = message;
+    incidentMessages.insertBefore(article, incidentTyping);
+    incidentMessages.scrollTop = incidentMessages.scrollHeight;
+  }
+
+  function syncPhishingChat(messageElapsed) {
+    const visibleCount = phishingVisibleMessageCount(messageElapsed);
+    while (phishingMessageCount + 1 < visibleCount) {
+      phishingMessageCount += 1;
+      appendPhishingMessage(phishingMessageCount);
+    }
+    const typing = phishingTypingVisible(messageElapsed, visibleCount);
+    if (typing && incidentMessages.lastElementChild !== incidentTyping) incidentMessages.append(incidentTyping);
+    incidentTyping.hidden = !typing;
+    if (typing) incidentMessages.scrollTop = incidentMessages.scrollHeight;
+  }
+
+  function appendIncidentLog(message, elapsedSeconds = phishingElapsed) {
+    const item = document.createElement('li');
+    const time = document.createElement('time');
+    const copy = document.createElement('span');
+    time.textContent = `+${formatNumber(Number(Math.max(0, elapsedSeconds).toFixed(1)))}ث`;
+    copy.textContent = message;
+    item.append(time, copy);
+    incidentLog.append(item);
+    incidentLog.scrollTop = incidentLog.scrollHeight;
+  }
+
+  function syncTerminalFeed() {
+    const elapsed = Math.min(PHISHING_EVENT.terminalSceneSeconds, phishingElapsed);
+    const visibleStages = phishingTerminalVisibleCount(elapsed);
+    if (visibleStages === incidentTerminalRevealedRows) return;
+    incidentTerminalRevealedRows = visibleStages;
+    const visibleLines = visibleStages * 3;
+    incidentTerminalCodePanes.forEach((pane, index) => {
+      const stream = terminalCodeStreams[index];
+      const firstVisible = Math.max(0, visibleLines - 26);
+      pane.textContent = stream.slice(firstVisible, visibleLines).join('\n');
+    });
+    incidentTerminalPattern.classList.toggle('is-visible', visibleStages >= 8);
+  }
+
+  function beginPhishingIncident() {
+    if (phishingState !== 'offer') return;
+    phishingState = 'opened';
+    phishingElapsed = 0;
+    phishingMessageCount = -1;
+    phishingSafeSteps = 0;
+    phishingPuzzleStep = 0;
+    incidentTerminalTenths = -1;
+    incidentTerminalRevealedRows = -1;
+    incidentTerminalCodePanes.forEach((pane) => { pane.textContent = ''; });
+    incidentTerminalPattern.classList.remove('is-visible');
+    incidentPuzzlePrompt.textContent = 'فاطمه، کد بعدی را انتخاب کن.';
+    incidentPuzzleStatus.textContent = 'یک انتخاب ساده؛ فقط داده‌های نمایشیِ بازی.';
+    signalMonitor.hidden = true;
+    signalAnomalyActive = false;
+    phishingShadeEl.hidden = true;
+    phishingToastEl.hidden = true;
+    incidentEl.setAttribute('aria-hidden', 'true');
+    incidentEl.hidden = false;
+    incidentCard.hidden = true;
+    incidentPuzzle.hidden = true;
+    incidentResolution.hidden = true;
+    incidentRoute.hidden = true;
+    incidentMessages.hidden = false;
+    incidentMessages.replaceChildren(incidentTyping);
+    incidentTyping.hidden = true;
+    incidentLog.replaceChildren();
+    incidentReportButton.disabled = false;
+    incidentDisconnectButton.disabled = true;
+    incidentReportButton.classList.remove('is-complete');
+    incidentDisconnectButton.classList.remove('is-complete');
+    incidentStatus.textContent = 'فاطمه، تو شروع کن. · ۰ از ۲';
+    incidentTitle.textContent = 'چارت از دسترس خارج شد';
+    incidentCopy.textContent = 'برای یک لحظه، فقط خودِ چارت به‌هم می‌ریزد…';
+    incidentNote.textContent = 'این صحنه فقط در بازی شبیه‌سازی می‌شود؛ هیچ داده‌ای ارسال نمی‌شود و هیچ حساب یا دستگاه واقعی درگیر نیست.';
+    incidentEl.classList.remove('is-glitching', 'is-static', 'is-beacon');
+    incidentEl.classList.add('is-glitching');
+    root.classList.remove('is-phishing-offer', 'is-signal-anomaly');
+    root.classList.add('is-incident-paused', 'is-phishing-glitch', 'is-chart-glitch');
+    syncTerminalFeed();
+    syncCards();
+    sfx.play('hit');
+  }
+
+  function showIncidentBeacon() {
+    if (phishingState !== 'opened' || phishingSafeSteps !== 2) return;
+    const recoveredAt = phishingElapsed;
+    phishingState = 'recovered';
+    phishingElapsed = 0;
+    incidentPuzzle.hidden = true;
+    incidentResolution.hidden = true;
+    incidentMessages.hidden = true;
+    incidentRoute.hidden = false;
+    incidentEl.classList.remove('is-glitching', 'is-static');
+    incidentEl.classList.add('is-beacon');
+    root.classList.remove('is-phishing-glitch');
+    incidentTitle.textContent = 'از دلِ نویز، درگاهِ قلعه پیدا شد';
+    incidentCopy.textContent = 'فاطمه پیام را گزارش کرد و مهشید اتصال ساختگی را قطع کرد؛ با هم از این مرحله گذشتید.';
+    incidentRouteCopy.textContent = 'این ماجرا برنده و بازنده ندارد؛ مسیر با همکاری خودتان باز شد. با یک لمس مشترک مستقیم وارد قلعه شوید.';
+    incidentNote.textContent = 'گزارش بالا فقط رویدادهای داستانی را نشان می‌دهد؛ هیچ داده‌ای ارسال نشد و هیچ حساب یا دستگاه واقعی درگیر نبود.';
+    appendIncidentLog('درگاه داستانی برای هر دو آماده شد', recoveredAt);
+    incidentCastleButton.focus({ preventScroll: true });
+  }
+
+  function completeIncidentPuzzle(button) {
+    if (phishingState !== 'opened' || incidentPuzzle.hidden || phishingElapsed < PHISHING_EVENT.puzzlePromptSeconds) return;
+    if (button?.dataset.puzzleAnswer !== '1C') {
+      incidentPuzzleStatus.textContent = phishingPuzzleStep === 0
+        ? 'این کد الگو را کامل نمی‌کند؛ با هم دوباره نگاه کنید.'
+        : 'تأیید نشد؛ مهشید می‌تواند دوباره انتخاب کند.';
+      button?.classList.add('is-wrong');
+      window.setTimeout(() => button?.classList.remove('is-wrong'), 280);
+      return;
+    }
+    if (phishingPuzzleStep === 0) {
+      phishingPuzzleStep = 1;
+      incidentPuzzlePrompt.textContent = 'مهشید، حالا همان الگو را تو تأیید کن.';
+      incidentPuzzleStatus.textContent = 'انتخاب فاطمه ثبت شد؛ نوبت مهشید است.';
+      button.focus({ preventScroll: true });
+      appendIncidentLog('فاطمه الگوی کدهای نمایشی را پیدا کرد');
+      return;
+    }
+    if (phishingPuzzleStep === 1) {
+      phishingPuzzleStep = 2;
+      incidentPuzzle.hidden = true;
+      incidentResolution.hidden = false;
+      incidentCopy.textContent = 'الگو با همکاری هر دو پیدا شد؛ حالا دو کار امنِ داستانی را انجام دهید. هیچ اطلاعات واقعی لازم نیست.';
+      appendIncidentLog('مهشید الگو را تأیید کرد؛ کارهای امن باز شدند');
+      incidentReportButton.focus({ preventScroll: true });
+    }
+  }
+
+  function completeIncidentStep(action) {
+    if (phishingState !== 'opened' || incidentResolution.hidden) return;
+    if (action === 'report' && phishingSafeSteps === 0) {
+      phishingSafeSteps = 1;
+      incidentReportButton.disabled = true;
+      incidentReportButton.classList.add('is-complete');
+      incidentDisconnectButton.disabled = false;
+      incidentStatus.textContent = 'گزارش داخل بازی ثبت شد؛ مهشید، نوبت توئه. · ۱ از ۲';
+      appendIncidentLog('فاطمه گزارش را داخل بازی ثبت کرد');
+      incidentDisconnectButton.focus({ preventScroll: true });
+      return;
+    }
+    if (action === 'disconnect' && phishingSafeSteps === 1) {
+      phishingSafeSteps = 2;
+      incidentDisconnectButton.disabled = true;
+      incidentDisconnectButton.classList.add('is-complete');
+      incidentStatus.textContent = 'اتصال ساختگی قطع شد؛ ردِ نور هنوز پیداست. · ۲ از ۲';
+      appendIncidentLog('مهشید اتصال ساختگی را قطع کرد');
+      showIncidentBeacon();
+    }
+  }
+
+  function advancePhishing(dt) {
+    if (phishingState === 'offer') {
+      phishingElapsed += dt;
+      if (!phishingOfferNudged && phishingElapsed >= PHISHING_EVENT.offerNudgeSeconds) {
+        phishingOfferNudged = true;
+        phishingToastEl.classList.add('is-nudge');
+        phishingHint.textContent = 'برای ادامه باید روی «دریافت ۲۰۰ دلار» بزنید.';
+      }
+      return;
+    }
+    if (phishingState !== 'opened') return;
+
+    phishingElapsed += dt;
+    const terminalTenths = Math.floor(Math.min(PHISHING_EVENT.terminalSceneSeconds, phishingElapsed) * 10);
+    if (terminalTenths !== incidentTerminalTenths) {
+      incidentTerminalTenths = terminalTenths;
+      syncTerminalFeed();
+    }
+
+    const stage = phishingIncidentStage(phishingElapsed);
+    if (stage === 'fullscreen-glitch') root.classList.remove('is-chart-glitch');
+    if (stage === 'static' && incidentEl.classList.contains('is-glitching')) {
+      incidentEl.classList.remove('is-glitching');
+      incidentEl.classList.add('is-static');
+    }
+
+    if (phishingElapsed >= PHISHING_EVENT.terminalSceneSeconds && incidentCard.hidden) {
+      incidentTitle.textContent = 'چارت از نویز بیرون آمد';
+      incidentCopy.textContent = 'ده ثانیه گذشت؛ پیام رضا رسید. چند لحظه به گفت‌وگوی او توجه کنید.';
+      appendIncidentLog('صحنه‌ی کدهای نمایشی تمام شد؛ پیام رضا رسید', phishingElapsed);
+      incidentEl.removeAttribute('aria-hidden');
+      incidentCard.hidden = false;
+      incidentTitle.focus({ preventScroll: true });
+    }
+
+    if (!incidentCard.hidden) {
+      const messageElapsed = Math.max(0, phishingElapsed - PHISHING_EVENT.terminalSceneSeconds);
+      syncPhishingChat(messageElapsed);
+      if (
+        incidentPuzzle.hidden
+        && phishingMessageCount === PHISHING_MESSAGES.length - 1
+        && phishingElapsed >= PHISHING_EVENT.puzzlePromptSeconds
+      ) {
+        incidentPuzzle.hidden = false;
+        incidentCopy.textContent = 'ردی از نور در کدهای نمایشی مانده؛ فاطمه و مهشید با هم الگو را کامل کنند.';
+        incidentPuzzlePrompt.textContent = 'فاطمه، کد بعدی را انتخاب کن.';
+        incidentPuzzleStatus.textContent = 'یک انتخاب ساده؛ فقط داده‌های نمایشیِ بازی.';
+        appendIncidentLog('پازل الگوی محلی آماده شد', phishingElapsed);
+        incidentPuzzle.querySelector('[data-puzzle-answer="1C"]').focus({ preventScroll: true });
+      }
+    }
+  }
+
+  function onPhishingAction(event) {
+    const action = event.target.closest('[data-phish-action]')?.dataset.phishAction;
+    if (!action) return;
+    event.preventDefault();
+    if (action === 'claim') beginPhishingIncident();
+    else if (action === 'puzzle-answer') completeIncidentPuzzle(event.target.closest('[data-puzzle-answer]'));
+    else if (action === 'report' || action === 'disconnect') completeIncidentStep(action);
+    else if (action === 'enter-castle') beginCastleEntry();
+  }
+
   function start() {
+    resetPhishing();
     traders = seats.map((s) => createTrader(s.id));
-    sessionMarket = createChartMarket({ seed: seed + (round - 1) * 7919 });
+    sessionMarket = createChartMarket({ seed });
     market = sessionMarket.market;
     chartHistory = sessionMarket.history;
     seconds = DUEL.seconds;
     countdown = DUEL.countdown;
-    winner = null;
-    lastPricePoint = null;
+    activeTurnIndex = 0;
+    turnEl.hidden = true;
+    root.classList.remove('is-turn-live');
     departureStartedAt = null;
     departureOrigin = null;
     departureLocked = false;
@@ -722,16 +1283,19 @@ export function createChartDuel({ onDone = () => {}, onDeparture = () => {}, onP
     syncCards();
   }
 
-  function beginDeparture() {
-    if (departureLocked || phase !== 'over') return;
+  function beginCastleEntry() {
+    if (departureLocked || phishingState !== 'recovered') return;
     departureLocked = true;
+    phishingState = 'departing';
     phase = 'departure';
     departureStartedAt = performance.now();
-    departureOrigin = lastPricePoint
-      ? { x: lastPricePoint.x / Math.max(1, innerWidth), y: lastPricePoint.y / Math.max(1, innerHeight) }
-      : { x: 0.82, y: 0.45 };
-    root.classList.add('is-departing');
-    panel.querySelectorAll('button').forEach((button) => { button.disabled = true; });
+    const beaconRect = incidentStar.getBoundingClientRect();
+    departureOrigin = beaconRect.width && beaconRect.height
+      ? { x: (beaconRect.left + beaconRect.width / 2) / Math.max(1, innerWidth), y: (beaconRect.top + beaconRect.height / 2) / Math.max(1, innerHeight) }
+      : { x: 0.5, y: 0.5 };
+    root.classList.add('is-departing', 'is-castle-entering');
+    incidentCastleButton.disabled = true;
+    incidentRoute.classList.add('is-entering');
     sfx.play('chime');
     onDeparture();
 
@@ -742,91 +1306,17 @@ export function createChartDuel({ onDone = () => {}, onDeparture = () => {}, onP
     }, STORY_BRIDGE.preludeMs);
   }
 
-  function end() {
-    phase = 'over';
-    decksEl.hidden = true;
-    clockEl.hidden = true;
-    const p = price();
-    winner = winnerOf(traders[0], traders[1], p);
-    const values = traders.map((t) => equityOf(t, p));
-    const lead = winner ? traderOf(winner) : null;
-    const companion = lead ? traders.find((t) => t.id !== lead.id) : null;
-    // The winner is tonight's wayfinder; both friends still enter the house together.
-    onPersonSelect(winner || seats[0].id);
-    panel.hidden = false;
-    const both = traders.every((t) => t.liquidated);
-    const wiped = traders.filter((t) => t.wipes > 0).map((t) => `${t.name} ${fa(t.wipes)} بار`).join(' و ');
-    const wipeNote = wiped ? ` (${wiped} لیکویید شدند.)` : '';
-    const line = both
-      ? `هر دو مارجین کال شدید، اما هیچ‌کس از مسیر جا نمی‌ماند؛ با هم راهیِ خانه‌ی خاطره‌ها می‌شوید.${wipeNote}`
-      : winner
-        ? `${lead.name} نشانه‌ی راه را پیدا کرد؛ ${companion.name} هم کنارش می‌ماند. هر دو با هم راهیِ خانه‌ی خاطره‌ها می‌شوید.${wipeNote}`
-        : `امتیازها برابر شد؛ ${traders[0].name} و ${traders[1].name} دو نشانه‌ی یک مسیر را با هم پیدا کردند.${wipeNote}`;
-    const record = saveRecord(traders, p);
-    const heroIndex = lead ? traders.indexOf(lead) : -1;
-    const heroSeat = heroIndex >= 0 ? seats[heroIndex] : null;
-    const crown = heroSeat
-      ? `<div class="duel-victory" style="--seat:${heroSeat.colour}">
-           <span class="duel-victory-frame">${faceMarkup(lead.id, lead.name)}<i class="duel-victory-crown" aria-hidden="true">♛</i></span>
-           <div class="duel-victory-text">
-             <small>مسیریابِ امشب</small>
-             <strong>${lead.name}</strong>
-             <span dir="ltr">${fa(values[heroIndex])} $</span>
-           </div>
-         </div>`
-      : `<div class="duel-victory is-pair">
-           ${traders.map((t, i) => `<span class="duel-victory-frame" style="--seat:${seats[i].colour}">${faceMarkup(t.id, t.name)}</span>`).join('')}
-           <div class="duel-victory-text"><small>با هم راه می‌افتید</small><strong>${both ? 'هیچ‌کس جا نمی‌ماند' : 'دو نشانه، یک راه'}</strong><span dir="ltr">${fa(values[0])} $</span></div>
-         </div>`;
-    panel.innerHTML = `
-      <p class="candle-kicker">نشانه‌ی راه پیدا شد</p>
-      ${crown}
-      <h2>${both ? 'با هم به خانه می‌روید' : winner ? `${lead.name}، مسیریابِ امشب` : 'دو نشانه، یک راه'}</h2>
-      <div class="duel-result">
-        ${traders.map((t, i) => `
-          <div class="duel-result-row${winner === t.id ? ' is-winner' : ''}" style="--seat:${seats[i].colour}">
-            ${faceMarkup(t.id, t.name)}
-            <strong>${t.name}</strong>
-            <span dir="ltr">${fa(values[i])} $</span>
-            <small>${pct(values[i])}${t.wipes ? ` · ${fa(t.wipes)} لیکویید` : ''}</small>
-          </div>`).join('')}
-      </div>
-      <p class="candle-copy">${line}</p>
-      ${record ? `<p class="duel-record">رکورد امشب: ${record}</p>` : ''}
-      <button type="button" class="candle-primary" data-act="continue">ردِ نور را دنبال کنیم ✦</button>
-      <button type="button" class="candle-secondary" data-act="again">یه بار دیگه</button>`;
-    panel.querySelector('[data-act="continue"]').addEventListener('click', beginDeparture);
-    panel.querySelector('[data-act="again"]').addEventListener('click', () => {
-      round += 1;
-      start();
-    });
-    sfx.play(both ? 'roar' : 'chime');
-  }
-
-  // A tiny best-of-night per friend, kept on the phone like every other thing in this house.
-  function saveRecord(list, p) {
-    try {
-      const key = `${edition.storageKey}:chart-record`;
-      const saved = JSON.parse(window.localStorage.getItem(key) || '{}');
-      let improved = false;
-      list.forEach((t) => {
-        const value = Math.round(equityOf(t, p));
-        if (!(saved[t.id] >= value)) { saved[t.id] = value; improved = true; }
-      });
-      window.localStorage.setItem(key, JSON.stringify(saved));
-      if (!improved) return '';
-      return list.map((t) => `${t.name} ${fa(saved[t.id])}`).join(' · ');
-    } catch {
-      return '';
-    }
-  }
-
-  // ---------- one turn of a player ----------
+  // ---------- the active player's turn ----------
   function act(id, what) {
-    // leverage can be set while the countdown is still on: that is the moment hands are already on the keys
-    if (phase !== 'live' && !(phase === 'count' && what === 'leverage')) return;
+    // Both can set leverage during the countdown; while live, only the highlighted player can act.
+    if (phishingPaused || (phase !== 'live' && !(phase === 'count' && what === 'leverage'))) return;
     const t = traderOf(id);
-    if (!t || t.liquidated) return;
+    if (!t) return;
+    if (phase === 'live' && id !== currentTurn().playerId) {
+      say(`نوبت ${currentTurn().playerName} است`, 900);
+      return;
+    }
+    if (t.liquidated) return;
     if (what === 'leverage') {
       const i = DUEL.leverages.indexOf(t.leverage);
       t.leverage = DUEL.leverages[(i + 1) % DUEL.leverages.length];
@@ -838,12 +1328,14 @@ export function createChartDuel({ onDone = () => {}, onDeparture = () => {}, onP
       if (!openPosition(t, what === 'buy' ? 1 : -1, price())) return;
       sfx.play('spark');
       say(`${t.name}: ${what === 'buy' ? 'خرید' : 'فروش'} با لوریج ×${fa(t.leverage)}`);
+      syncCards();
     } else if (what === 'close') {
       if (!t.position) { say(`${t.name} موقعیتی ندارد`); return; }
       const done = closePosition(t, price());
       if (!done) return;
       sfx.play(done.pnl >= 0 ? 'chime' : 'hit');
       say(`${t.name}: ${done.pnl >= 0 ? '+' : '−'}${fa(Math.abs(done.pnl))} دلار`);
+      syncCards();
     }
   }
 
@@ -874,22 +1366,66 @@ export function createChartDuel({ onDone = () => {}, onDeparture = () => {}, onP
     }
   }
 
-  // ---------- the two score cards and close rings ----------
+  // ---------- the two balance cards and close rings ----------
+  function syncMarketUi() {
+    const current = price();
+    const candles = chartHistory.concat(market.candles);
+    const first = candles[0]?.o || current;
+    const change = first ? ((current - first) / first) * 100 : 0;
+    const volume = candles.slice(-24).reduce((sum, candle) => sum + (Number(candle.v) || 0), 0);
+    const format = (value, digits = 2) => new Intl.NumberFormat('fa-IR', {
+      minimumFractionDigits: digits,
+      maximumFractionDigits: digits,
+    }).format(value);
+    const priceLabel = format(current, 2);
+    const changeLabel = `${change > 0 ? '+' : ''}${format(change, 2)}٪`;
+    marketPriceValue.textContent = priceLabel;
+    marketChangeValue.textContent = changeLabel;
+    marketChangeValue.classList.toggle('is-up', change >= 0);
+    marketChangeValue.classList.toggle('is-down', change < 0);
+    marketVolumeValue.textContent = `${format(volume, 3)} BTC`;
+    orderBookCurrent.textContent = priceLabel;
+
+    const tick = Math.max(0.01, Math.round(current * 0.00001 * 100) / 100);
+    const levels = 5;
+    const asks = Array.from({ length: levels }, (_, index) => ({
+      price: current + tick * (levels - index),
+      amount: 0.015 + ((index * 7 + Math.round(current)) % 11) * 0.003,
+    }));
+    const bids = Array.from({ length: levels }, (_, index) => ({
+      price: current - tick * (index + 1),
+      amount: 0.018 + ((index * 5 + Math.round(current / 3)) % 13) * 0.002,
+    }));
+    const renderLevels = (rows, side) => {
+      let cumulative = 0;
+      return rows.map((row) => {
+        cumulative += row.amount;
+        const total = cumulative;
+        return `<li class="duel-book-row ${side}" style="--depth:${Math.min(1, total / 0.12).toFixed(3)}"><span>${format(row.price, 2)}</span><span>${format(row.amount, 3)}</span><span>${format(total * row.price, 1)}</span></li>`;
+      }).join('');
+    };
+    orderBookAsks.innerHTML = renderLevels(asks, 'ask');
+    orderBookBids.innerHTML = renderLevels(bids, 'bid');
+    orderBookSpread.textContent = format(tick * (levels * 2 + 1), 2);
+  }
+
   function syncCards() {
     const p = price();
-    const values = traders.map((t) => equityOf(t, p));
-    let leadIndex = -1;
-    if (traders.length === 2 && Math.abs(values[0] - values[1]) >= 0.5) {
-      leadIndex = values[0] > values[1] ? 0 : 1;
-    }
-    traders.forEach((t, i) => {
-      const eq = values[i];
+    syncMarketUi();
+    traders.forEach((t) => {
+      const eq = equityOf(t, p);
+      const isActiveTurn = phase === 'live' && !phishingPaused && t.id === seats[activeTurnIndex % seats.length].id;
       const card = cardsEl.querySelector(`[data-card="${t.id}"]`);
       if (card) {
-        card.classList.toggle('is-leading', i === leadIndex && !t.liquidated);
+        card.classList.toggle('is-active-turn', isActiveTurn);
         card.classList.toggle('is-out', t.liquidated);
         card.classList.toggle('is-up', eq > DUEL.startEquity);
         card.classList.toggle('is-down', eq < DUEL.startEquity);
+      }
+      const deck = decksEl.querySelector(`[data-player="${t.id}"]`);
+      if (deck) {
+        deck.classList.toggle('is-active-turn', isActiveTurn);
+        deck.setAttribute('aria-current', String(isActiveTurn));
       }
       const money = cardsEl.querySelector(`[data-equity="${t.id}"]`);
       if (money) money.textContent = fa(eq);
@@ -924,19 +1460,25 @@ export function createChartDuel({ onDone = () => {}, onDeparture = () => {}, onP
         : 'بستن';
       decksEl.querySelectorAll(`[data-who="${t.id}"]`).forEach((btn) => {
         btn.classList.toggle('is-live', !!t.position && btn.dataset.act === 'close');
-        const lock = btn.dataset.act === 'buy' || btn.dataset.act === 'sell' || btn.dataset.act === 'close';
-        btn.disabled = t.liquidated || (lock && (t.position ? btn.dataset.act !== 'close' : btn.dataset.act === 'close'));
+        const action = btn.dataset.act;
+        const lock = action === 'buy' || action === 'sell' || action === 'close';
+        const canUseLeverage = phase === 'count' || isActiveTurn;
+        btn.disabled = t.liquidated || (action === 'leverage'
+          ? !canUseLeverage
+          : !isActiveTurn || (lock && (t.position ? action !== 'close' : action === 'close')));
       });
     });
   }
 
   // ---------- the screen, once per frame ----------
   function area() {
-    const w = innerWidth;
-    const h = innerHeight;
-    const top = Math.max(84, h * 0.155);
-    const bottom = Math.max(top + 150, h - Math.max(178, h * 0.27));
-    return { left: 10, right: Math.max(90, w - 10), top, bottom };
+    const stage = chartStage.getBoundingClientRect();
+    const toolbar = chartToolbar.getBoundingClientRect();
+    const left = Math.max(8, stage.left + 10);
+    const right = Math.max(left + 90, stage.right - 10);
+    const top = Math.max(toolbar.bottom + 2, stage.top + 38);
+    const bottom = Math.max(top + 120, stage.bottom - 7);
+    return { left, right, top, bottom };
   }
 
   function draw(t) {
@@ -976,14 +1518,13 @@ export function createChartDuel({ onDone = () => {}, onDeparture = () => {}, onP
       leverage: tr.position.leverage,
       liquidation: liquidationPrice(tr.position),
     }] : []);
-    const chartLayout = drawCryptoChart(ctx, {
+    drawCryptoChart(ctx, {
       frame: a,
       candles: view.candles,
       currentPrice: view.price,
       positions,
       dim: phase === 'title',
     });
-    if (chartLayout) lastPricePoint = { x: chartLayout.plotRight, y: chartLayout.currentY };
 
     // Four very light corner cuts carry the midnight/gold identity without turning the plot into a poster.
     ctx.save();
@@ -1027,7 +1568,7 @@ export function createChartDuel({ onDone = () => {}, onDeparture = () => {}, onP
       ctx.fillText('آماده…', w / 2, h * 0.42 + Math.min(96, w * 0.16));
     }
 
-    if (departureStartedAt !== null && departureOrigin) {
+    if (phase === 'departure' && departureStartedAt !== null && departureOrigin) {
       const elapsed = Math.max(0, Math.min(1, (t - departureStartedAt) / STORY_BRIDGE.preludeMs));
       const eased = 1 - Math.pow(1 - elapsed, 3);
       drawStoryRoute(routeCtx, {
@@ -1049,35 +1590,55 @@ export function createChartDuel({ onDone = () => {}, onDeparture = () => {}, onP
       countdown -= dt;
       if (countdown <= 0) {
         phase = 'live';
-        say('برو!', 900);
+        activeTurnIndex = currentTurn().index;
+        root.classList.add('is-turn-live');
+        syncTurnUi();
+        syncCards();
+        say(`نوبت ${currentTurn().playerName}؛ شروع کنید!`, 1100);
         sfx.play('jump2');
       }
     } else if (phase === 'live') {
-      market.step(dt);
-      seconds -= dt;
-      clockValue.textContent = fa(Math.max(0, Math.ceil(seconds)));
-      clockEl.classList.toggle('is-low', seconds <= 10);
-      clockEl.style.setProperty('--p', (Math.max(0, seconds) / DUEL.seconds).toFixed(3));
-      // a trade has a life of its own: it is closed at market when that runs out, so holding one lucky
-      // position for the whole shift is not the way to win the duel
-      traders.forEach((t) => {
-        if (!t.position) return;
-        t.position.age += dt;
-        if (!tradeExpired(t.position)) return;
-        const done = closePosition(t, price());
-        if (!done) return;
-        sfx.play(done.pnl >= 0 ? 'chime' : 'hit');
-        say(`${t.name} معامله را بست: ${done.pnl >= 0 ? '+' : '−'}${fa(Math.abs(done.pnl))} دلار`, 1500);
-      });
-      traders.forEach((t) => {
-        tickLock(t, dt);
-        if (!checkLiquidation(t, price())) return;
-        reenter(t);
-        sfx.play('roar');
-        say(`${t.name} مارجین کال شد 💀 · ${fa(DUEL.reentry)} دلار واریز شد`, 2100);
-      });
-      if (nowMs - uiAt > 80) { uiAt = nowMs; syncCards(); }
-      if (seconds <= 0) { seconds = 0; clockValue.textContent = '۰'; end(); }
+      if (phishingPaused) {
+        advancePhishing(dt);
+      } else {
+        market.step(dt);
+        seconds -= dt;
+        const nextTurn = currentTurn();
+        if (nextTurn.index !== activeTurnIndex) {
+          activeTurnIndex = nextTurn.index;
+          syncCards();
+          syncTurnUi();
+          say(`نوبت ${nextTurn.playerName}`, 1100);
+        }
+        if (phishingState === 'waiting' && DUEL.seconds - seconds >= PHISHING_EVENT.atSeconds) showPhishingOffer();
+        syncSignalMonitor(DUEL.seconds - seconds);
+        clockValue.textContent = fa(Math.max(0, Math.ceil(seconds)));
+        clockEl.classList.toggle('is-low', seconds <= 10);
+        clockEl.style.setProperty('--p', (Math.max(0, seconds) / DUEL.seconds).toFixed(3));
+        // A trade keeps its own twelve-second clock across turns. The in-game story pause freezes both clocks.
+        traders.forEach((t) => {
+          if (!t.position) return;
+          t.position.age += dt;
+          if (!tradeExpired(t.position)) return;
+          const done = closePosition(t, price());
+          if (!done) return;
+          sfx.play(done.pnl >= 0 ? 'chime' : 'hit');
+          say(`${t.name} معامله را بست: ${done.pnl >= 0 ? '+' : '−'}${fa(Math.abs(done.pnl))} دلار`, 1500);
+        });
+        traders.forEach((t) => {
+          tickLock(t, dt);
+          if (!checkLiquidation(t, price())) return;
+          reenter(t);
+          sfx.play('roar');
+          say(`${t.name} مارجین کال شد 💀 · ${fa(DUEL.reentry)} دلار واریز شد`, 2100);
+        });
+        if (nowMs - uiAt > 80) { uiAt = nowMs; syncCards(); syncTurnUi(); }
+        if (seconds <= 0) {
+          seconds = 0;
+          clockValue.textContent = '۰';
+          if (phishingState === 'waiting') showPhishingOffer();
+        }
+      }
     }
     if (toastUntil && nowMs > toastUntil) {
       toastEl.classList.remove('is-on');
@@ -1116,6 +1677,7 @@ export function createChartDuel({ onDone = () => {}, onDeparture = () => {}, onP
   buildCards();
   buildDecks();
   bindDecks();
+  root.addEventListener('click', onPhishingAction);
   showTitle();
   resize();
   window.addEventListener('resize', resize);
@@ -1127,8 +1689,9 @@ export function createChartDuel({ onDone = () => {}, onDeparture = () => {}, onP
     state: () => ({
       phase,
       seconds: Math.max(0, Math.ceil(seconds)),
+      turn: currentTurn(),
+      incident: { state: phishingState, paused: phishingPaused, safeSteps: phishingSafeSteps },
       price: price(),
-      winner,
       traders: traders.map((t) => ({
         id: t.id,
         equity: Math.round(equityOf(t, price())),
@@ -1138,6 +1701,5 @@ export function createChartDuel({ onDone = () => {}, onDeparture = () => {}, onP
         wipes: t.wipes,
       })),
     }),
-    choose: (id) => { onPersonSelect(id); },
   };
 }
