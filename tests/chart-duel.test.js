@@ -4,7 +4,8 @@ import { readFile } from 'node:fs/promises';
 import {
   DUEL, DUEL_PLAYERS, createMarket, createTrader, openPosition, closePosition,
   checkLiquidation, pnlOf, equityOf, liquidationPrice, winnerOf, notionalOf, createRng, tradeExpired,
-  reenter, tickLock,
+  reenter, tickLock, CHART, chartSlotCount, layoutChartCandles, chartPriceDomain, createChartMarket,
+  drawCryptoChart,
 } from '../src/chart-duel.js';
 
 // «چارتِ شب» is the birthday page's opening game: two friends trade one seeded chart. The screen is canvas
@@ -12,6 +13,24 @@ import {
 // from its seed, a position's profit, and the price a wick has to reach to take somebody out.
 
 const source = await readFile(new URL('../src/chart-duel.js', import.meta.url), 'utf8');
+
+function recordingContext() {
+  const strokeWidths = [];
+  const state = { lineWidth: 1, lineDash: [] };
+  const gradient = { addColorStop() {} };
+  const ctx = new Proxy(state, {
+    get(target, key) {
+      if (key === 'createLinearGradient' || key === 'createRadialGradient') return () => gradient;
+      if (key === 'measureText') return (text) => ({ width: String(text).length * 5 });
+      if (key === 'setLineDash') return (dash) => { target.lineDash = dash; };
+      if (key === 'stroke') return () => { strokeWidths.push(target.lineWidth); };
+      if (key in target) return target[key];
+      return () => {};
+    },
+    set(target, key, value) { target[key] = value; return true; },
+  });
+  return { ctx, strokeWidths };
+}
 
 test('the rules are one short shift, and leverage only ever goes up', () => {
   assert.equal(DUEL.seconds, 60);
@@ -49,6 +68,61 @@ test('the seeded walk is the same market on every machine', () => {
   assert.equal(a.candles.length, 1 + Math.floor(DUEL.seconds / DUEL.candleSeconds));
   // the walk stays positive: a price below zero would break every piece of arithmetic downstream
   assert.ok(a.candles.every((c) => c.l > 0), 'the price went negative');
+});
+
+test('a chart keeps fixed-width slots and right-aligns early candles', () => {
+  const width = 1400;
+  const slots = chartSlotCount(width);
+  const three = [
+    { o: 100, h: 101, l: 99, c: 100.5 },
+    { o: 100.5, h: 101.2, l: 100, c: 100.2 },
+    { o: 100.2, h: 100.8, l: 99.8, c: 100.6 },
+  ];
+  const early = layoutChartCandles(three, 0, width, slots);
+  assert.equal(early.length, 3);
+  assert.ok(Math.abs((early[1].x - early[0].x) - width / slots) < 1e-9);
+  assert.ok(early[0].x > width - (early.length * width) / slots, 'new candles were stretched across the whole plot');
+  assert.equal(early.at(-1).index, 2);
+  const full = layoutChartCandles(Array.from({ length: slots + 8 }, (_, i) => ({ c: i })), 0, width, slots);
+  assert.equal(full.length, slots);
+  assert.equal(full[0].index, 8, 'old candles did not scroll off the left edge');
+});
+
+test('a chart scale has readable minimum range and includes live price plus wicks', () => {
+  const flat = [{ o: 67_250, h: 67_250, l: 67_250, c: 67_250 }];
+  const compact = chartPriceDomain(flat, 67_250);
+  assert.ok(compact.max - compact.min >= 67_250 * CHART.minRangeFraction * (1 + 2 * CHART.rangePadding));
+  assert.ok(compact.min < 67_250 && compact.max > 67_250);
+
+  const domain = chartPriceDomain([{ o: 100, h: 108, l: 96, c: 105 }], 110);
+  assert.ok(domain.min < 96 && domain.max > 110, 'the chart clipped a wick or the current quote');
+});
+
+test('the demo exchange tape has seeded history, synthetic volume, and no gap at the open', () => {
+  const a = createChartMarket({ seed: 481 });
+  const b = createChartMarket({ seed: 481 });
+  assert.equal(a.history.length, Math.ceil(CHART.historySeconds / DUEL.candleSeconds));
+  assert.ok(a.history.length >= CHART.maxSlots, 'the exchange starts without a full chart window');
+  assert.deepEqual(a.history, b.history);
+  assert.ok(a.history.some((candle) => candle.v > 0), 'volume bars have no volume');
+  assert.ok(a.history.every((candle) => [candle.o, candle.h, candle.l, candle.c, candle.v].every(Number.isFinite)));
+  assert.equal(a.history.at(-1).c, a.market.candles[0].o, 'the live feed starts with a price gap');
+  assert.equal(a.market.price, a.history.at(-1).c);
+});
+
+test('the renderer strokes exchange lines at chart scale, never candle-width scale', () => {
+  const { ctx, strokeWidths } = recordingContext();
+  const candles = Array.from({ length: 3 }, (_, i) => ({
+    o: 100 + i * 0.2, h: 101 + i * 0.2, l: 99 + i * 0.2, c: 100.4 + i * 0.2, v: i + 1,
+  }));
+  const layout = drawCryptoChart(ctx, {
+    frame: { left: 0, right: 1400, top: 0, bottom: 400 },
+    candles,
+    currentPrice: 100.8,
+  });
+  assert.equal(layout.slots.length, 3);
+  assert.ok(strokeWidths.length > 0);
+  assert.ok(strokeWidths.every((width) => width <= 2), `a chart stroke was ${Math.max(...strokeWidths)}px wide`);
 });
 
 test('the last seconds are the wild ones', () => {
