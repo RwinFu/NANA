@@ -19,7 +19,7 @@ export const DUEL = Object.freeze({
   startEquity: 1000, // dollars, each
   leverages: [1, 2, 5, 10, 20], // a step up in leverage is a step down in the distance to liquidation
   candleSeconds: 2, // one candle per two seconds: 30 candles in a round
-  tradeSeconds: 12, // an open position closes itself at market after this long
+  tradeSeconds: 10, // hard cap; any position still open is settled at its owner's turn boundary
   // A wipeout should not remove either friend from the short shared-market introduction.
   reentry: 200,
   reentryAfter: 2.5,
@@ -135,9 +135,12 @@ export function createRng(seed) {
   };
 }
 
+const MARKET_TICK_SECONDS = 1 / 30;
+
 /**
- * The price walk. Stepped in fixed 1/30 s slices whatever the frame rate, so a slow phone and a fast laptop
- * see the same market. Volatility builds with the clock, giving the short opening interaction some movement.
+ * The price walk uses a true 30 Hz accumulator, so frame rate cannot speed up the market or change its seed.
+ * A gently correlated signal, lower volatility, and a soft pull toward the opening price keep the short demo
+ * readable without the sharp, erratic jumps of a live crypto feed.
  */
 export function createMarket({ seed = DUEL.seed, start = 100, candleSeconds = DUEL.candleSeconds, seconds = DUEL.seconds } = {}) {
   const rng = createRng(seed);
@@ -146,29 +149,36 @@ export function createMarket({ seed = DUEL.seed, start = 100, candleSeconds = DU
   let price = start;
   let elapsed = 0;
   let sinceCandle = 0;
+  let tickRemainder = 0;
+  let momentum = 0;
   const candles = [{ o: start, h: start, l: start, c: start, v: 0 }];
+  const advanceTick = () => {
+    const h = MARKET_TICK_SECONDS;
+    elapsed += h;
+    sinceCandle += h;
+    const k = Math.min(1, elapsed / seconds);
+    const impulse = rng() + rng() + rng() - 1.5;
+    momentum = momentum * 0.88 + impulse * 0.12;
+    const sigma = 0.00042 + 0.00065 * k * k;
+    const meanReversion = Math.log(start / price) * h * 0.012;
+    price *= Math.exp(sigma * momentum * 1.25 + meanReversion);
+    const candle = candles[candles.length - 1];
+    candle.c = price;
+    candle.h = Math.max(candle.h, price);
+    candle.l = Math.min(candle.l, price);
+    candle.v += (0.25 + volumeRng() ** 2 * 3.3 + Math.abs(impulse) * 1.8) * h;
+    if (sinceCandle >= candleSeconds - 1e-9) {
+      sinceCandle = Math.max(0, sinceCandle - candleSeconds);
+      candles.push({ o: price, h: price, l: price, c: price, v: 0 });
+      if (candles.length > 90) candles.shift();
+    }
+  };
   const step = (dt) => {
-    let left = Math.max(0, Math.min(0.25, Number(dt) || 0));
-    while (left > 0) {
-      const h = Math.min(left, 1 / 30);
-      left -= h;
-      elapsed += h;
-      sinceCandle += h;
-      const k = Math.min(1, elapsed / seconds);
-      // the tick, the noise, and a slow tide that never quite becomes a trend
-      const sigma = 0.0011 + 0.0034 * k * k;
-      const shock = rng() + rng() + rng() - 1.5;
-      price *= Math.exp(sigma * shock * 1.6);
-      const candle = candles[candles.length - 1];
-      candle.c = price;
-      candle.h = Math.max(candle.h, price);
-      candle.l = Math.min(candle.l, price);
-      candle.v += (0.25 + volumeRng() ** 2 * 3.3 + Math.abs(shock) * 1.8) * h;
-      if (sinceCandle >= candleSeconds) {
-        sinceCandle -= candleSeconds;
-        candles.push({ o: price, h: price, l: price, c: price, v: 0 });
-        if (candles.length > 90) candles.shift();
-      }
+    tickRemainder += Math.max(0, Math.min(0.25, Number(dt) || 0));
+    while (tickRemainder >= MARKET_TICK_SECONDS - 1e-12) {
+      tickRemainder -= MARKET_TICK_SECONDS;
+      if (tickRemainder < 1e-12) tickRemainder = 0;
+      advanceTick();
     }
   };
   return {
@@ -247,6 +257,11 @@ export function closePosition(trader, price) {
   return { pnl, equity: trader.equity };
 }
 
+/** Lock in the final marked equity at a player's turn boundary; no live exposure remains afterwards. */
+export function settleTurnPosition(trader, price) {
+  return closePosition(trader, price);
+}
+
 /** Wiped out, not knocked out: the trader comes back with a fifth of the money after a short lock. */
 export function reenter(trader, equity = DUEL.reentry, lock = DUEL.reentryAfter) {
   if (!trader) return trader;
@@ -264,7 +279,7 @@ export function tickLock(trader, dt) {
   return trader;
 }
 
-/** Has this position lived its whole life? The clock is the trader's, not the market's. */
+/** Final failsafe for a stale position; normal play closes it at the owner's turn boundary. */
 export function tradeExpired(position) {
   return !!position && position.age >= DUEL.tradeSeconds;
 }
@@ -927,7 +942,7 @@ export function createChartDuel({ onDone = () => {}, onDeparture = () => {}, see
       <ul class="duel-rules">
         <li>هر نفر با ۱٬۰۰۰ دلار خیالی شروع می‌کند</li>
         <li>لوریج تا ×۲۰؛ سود و زیان را بزرگ‌تر می‌کند</li>
-        <li>هر موقعیت پس از ۱۲ ثانیه خودکار بسته می‌شود</li>
+        <li>هر موقعیت با پایان نوبتِ صاحبش بسته می‌شود</li>
         <li>پس از لیکویید، ورود دوباره با ۲۰۰ دلار</li>
       </ul>
       <p class="duel-hint">بعد از شمارشِ ۳ثانیه‌ای، هر ۱۰ ثانیه نوبت عوض می‌شود؛ فقط بازیکن فعال معامله می‌کند. پیام رضا وسط همین مقدمه می‌رسد و ادامه‌ی مسیر را با هم می‌روید.</p>
@@ -1013,6 +1028,12 @@ export function createChartDuel({ onDone = () => {}, onDeparture = () => {}, see
 
   function showPhishingOffer() {
     if (phishingState !== 'waiting') return;
+    // The chart never resumes after this story beat, so settle any last open position at the interruption price.
+    traders.forEach((trader) => {
+      if (!trader.position) return;
+      const done = settleTurnPosition(trader, price());
+      if (done) sfx.play(done.pnl >= 0 ? 'chime' : 'hit');
+    });
     phishingState = 'offer';
     phishingPaused = true;
     phishingElapsed = 0;
@@ -1448,7 +1469,9 @@ export function createChartDuel({ onDone = () => {}, onDeparture = () => {}, see
         pos.classList.toggle('is-short', !!t.position && t.position.side === -1);
         pos.classList.toggle('is-wiped', t.liquidated);
       }
-      const left = t.position ? Math.max(0, Math.min(1, 1 - t.position.age / DUEL.tradeSeconds)) : 0;
+      const left = t.position && phase === 'live'
+        ? Math.max(0, Math.min(1, 1 - currentTurn().progress))
+        : 0;
       const ring = decksEl.querySelector(`[data-ring="${t.id}"]`);
       if (ring) {
         ring.style.setProperty('--left', left.toFixed(3));
@@ -1456,7 +1479,7 @@ export function createChartDuel({ onDone = () => {}, onDeparture = () => {}, see
       }
       const label = decksEl.querySelector(`[data-label="${t.id}"]`);
       if (label) label.textContent = t.position
-        ? `بستن ${fa(Math.max(0, Math.ceil(DUEL.tradeSeconds - t.position.age)))}`
+        ? `بستن ${fa(currentTurn().secondsRemaining)}`
         : 'بستن';
       decksEl.querySelectorAll(`[data-who="${t.id}"]`).forEach((btn) => {
         btn.classList.toggle('is-live', !!t.position && btn.dataset.act === 'close');
@@ -1604,27 +1627,11 @@ export function createChartDuel({ onDone = () => {}, onDeparture = () => {}, see
         market.step(dt);
         seconds -= dt;
         const nextTurn = currentTurn();
-        if (nextTurn.index !== activeTurnIndex) {
-          activeTurnIndex = nextTurn.index;
-          syncCards();
-          syncTurnUi();
-          say(`نوبت ${nextTurn.playerName}`, 1100);
-        }
-        if (phishingState === 'waiting' && DUEL.seconds - seconds >= PHISHING_EVENT.atSeconds) showPhishingOffer();
-        syncSignalMonitor(DUEL.seconds - seconds);
-        clockValue.textContent = fa(Math.max(0, Math.ceil(seconds)));
-        clockEl.classList.toggle('is-low', seconds <= 10);
-        clockEl.style.setProperty('--p', (Math.max(0, seconds) / DUEL.seconds).toFixed(3));
-        // A trade keeps its own twelve-second clock across turns. The in-game story pause freezes both clocks.
+        const turnChanged = nextTurn.index !== activeTurnIndex;
         traders.forEach((t) => {
-          if (!t.position) return;
-          t.position.age += dt;
-          if (!tradeExpired(t.position)) return;
-          const done = closePosition(t, price());
-          if (!done) return;
-          sfx.play(done.pnl >= 0 ? 'chime' : 'hit');
-          say(`${t.name} معامله را بست: ${done.pnl >= 0 ? '+' : '−'}${fa(Math.abs(done.pnl))} دلار`, 1500);
+          if (t.position) t.position.age += dt;
         });
+        // Check a final-price liquidation before settling the outgoing player's position.
         traders.forEach((t) => {
           tickLock(t, dt);
           if (!checkLiquidation(t, price())) return;
@@ -1632,6 +1639,37 @@ export function createChartDuel({ onDone = () => {}, onDeparture = () => {}, see
           sfx.play('roar');
           say(`${t.name} مارجین کال شد 💀 · ${fa(DUEL.reentry)} دلار واریز شد`, 2100);
         });
+        let turnPositionClosed = false;
+        if (turnChanged) {
+          const endingPlayer = seats[activeTurnIndex % seats.length];
+          const endingTrader = traderOf(endingPlayer.id);
+          const done = endingTrader?.position ? settleTurnPosition(endingTrader, price()) : null;
+          if (done) {
+            turnPositionClosed = true;
+            sfx.play(done.pnl >= 0 ? 'chime' : 'hit');
+          }
+          activeTurnIndex = nextTurn.index;
+          syncCards();
+          syncTurnUi();
+          say(turnPositionClosed
+            ? `${endingPlayer.name}: موقعیت در پایان نوبت بسته شد · نوبت ${nextTurn.playerName}`
+            : `نوبت ${nextTurn.playerName}`, 1100);
+        }
+        // A final safety cap catches any stale position, while normal play settles it at the turn boundary.
+        let fallbackPositionClosed = false;
+        traders.forEach((t) => {
+          if (!t.position || !tradeExpired(t.position)) return;
+          const done = closePosition(t, price());
+          if (!done) return;
+          fallbackPositionClosed = true;
+          sfx.play(done.pnl >= 0 ? 'chime' : 'hit');
+        });
+        if (phishingState === 'waiting' && DUEL.seconds - seconds >= PHISHING_EVENT.atSeconds) showPhishingOffer();
+        syncSignalMonitor(DUEL.seconds - seconds);
+        clockValue.textContent = fa(Math.max(0, Math.ceil(seconds)));
+        clockEl.classList.toggle('is-low', seconds <= 10);
+        clockEl.style.setProperty('--p', (Math.max(0, seconds) / DUEL.seconds).toFixed(3));
+        if (fallbackPositionClosed && !turnChanged) syncCards();
         if (nowMs - uiAt > 80) { uiAt = nowMs; syncCards(); syncTurnUi(); }
         if (seconds <= 0) {
           seconds = 0;

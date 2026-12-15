@@ -2573,15 +2573,16 @@ dialog.lantern-sheet {
 .chart-duel .duel-ui {
   grid-template-columns: minmax(0, 1fr) minmax(248px, 22vw);
   grid-template-rows: auto auto minmax(0, 1fr) auto;
-  gap: 0 8px; padding: 0 clamp(8px, 1.35vw, 20px); box-sizing: border-box;
+  gap: 0 8px; padding: 0 clamp(8px, 1.35vw, 20px); box-sizing: border-box; min-width: 0;
 }
 .chart-duel .duel-top {
-  grid-column: 1 / -1; grid-row: 1; display: grid; grid-template-rows: auto auto; gap: 0;
+  grid-column: 1 / -1; grid-row: 1; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto; gap: 0;
+  width: 54%; max-width: 840px; min-width: 0; margin-left: auto; justify-self: stretch;
   padding: max(5px, env(safe-area-inset-top)) 0 0;
 }
 .chart-duel .duel-exchange-nav {
-  display: flex; align-items: center; gap: clamp(12px, 2vw, 28px); min-height: 38px;
-  padding: 0 clamp(4px, .8vw, 12px); border-bottom: 1px solid rgba(255, 255, 255, .06);
+  display: flex; align-items: center; gap: clamp(12px, 2vw, 28px); width: 100%; min-width: 0; min-height: 38px;
+  box-sizing: border-box; padding: 0 clamp(4px, .8vw, 12px); border-bottom: 1px solid rgba(255, 255, 255, .06);
   background: rgba(9, 11, 13, .9); color: #e5e8ea;
 }
 .chart-duel .duel-exchange-brand { display: inline-flex; align-items: center; gap: 8px; flex: none; min-width: 0; }
@@ -2613,8 +2614,9 @@ dialog.lantern-sheet {
 }
 .chart-duel .duel-simulation-badge i { width: 6px; height: 6px; border-radius: 50%; background: #55d79e; box-shadow: 0 0 8px rgba(85, 215, 158, .75); }
 .chart-duel .duel-market-strip {
-  display: grid; grid-template-columns: minmax(145px, 1.2fr) repeat(3, minmax(86px, .76fr)) 58px minmax(300px, 2fr);
-  align-items: center; gap: 7px; min-height: 66px; padding: 7px 4px 8px;
+  grid-column: 1 / -1; display: grid;
+  grid-template-columns: minmax(0, 1.2fr) repeat(3, minmax(0, .76fr)) 58px minmax(0, 2fr);
+  align-items: center; gap: 7px; width: 100%; min-width: 0; min-height: 58px; box-sizing: border-box; padding: 4px 4px 5px;
   border-bottom: 1px solid rgba(255, 255, 255, .075); background: rgba(12, 14, 17, .91);
 }
 .chart-duel .duel-market-pair { display: flex; align-items: center; gap: 9px; min-width: 0; }
@@ -2634,7 +2636,7 @@ dialog.lantern-sheet {
 .chart-duel .duel-market-change > strong.is-up { color: #35c991; }
 .chart-duel .duel-market-change > strong.is-down { color: #ef6374; }
 .chart-duel .duel-market-volume > strong { color: #d8dee3; }
-.chart-duel .duel-market-strip .duel-clock { width: 54px; min-height: 52px; padding: 5px 4px 7px; border-radius: 11px; border-color: rgba(255, 255, 255, .11); background: #171a1e; box-shadow: none; color: #e4c36a; }
+.chart-duel .duel-market-strip .duel-clock { width: 50px; min-height: 48px; padding: 4px; border-radius: 11px; border-color: rgba(255, 255, 255, .11); background: #171a1e; box-shadow: none; color: #e4c36a; }
 .chart-duel .duel-market-strip .duel-clock strong { font-size: 17px; }
 .chart-duel .duel-market-strip .duel-clock span { margin-top: 1px; font-size: 7px; letter-spacing: 0; }
 .chart-duel .duel-market-strip .duel-clock-bar { height: 2px; }
@@ -2718,6 +2720,9 @@ dialog.lantern-sheet {
 .chart-duel .duel-btn.lev { background: #202428; }
 .chart-duel .duel-btn:focus-visible { outline: 2px solid #ebc95e; outline-offset: 2px; }
 
+@media (max-width: 1480px) {
+  .chart-duel .duel-top { width: 100%; max-width: none; margin-left: 0; }
+}
 @media (max-width: 1024px) {
   .chart-duel .duel-ui { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto minmax(190px, 1fr) auto auto; gap: 0; }
   .chart-duel .duel-stage { grid-column: 1; grid-row: 3; }
