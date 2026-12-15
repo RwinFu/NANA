@@ -937,6 +937,10 @@ function openFinale() {
   const s = store.get();
   $('#finale-message').textContent = s.anniversaryMsg;
   $('#finale-title').textContent = edition.finaleTitle;
+  // The frame count in the stats is the number of frames this house really has, not a number kept in the page:
+  // the birthday edition has six, and the page must not say otherwise.
+  const frames = $('#finale-frames');
+  if (frames) frames.textContent = formatNumber(allMemories.length);
   openDialog(dom.finale);
   audio.fanfare();
   fx.show(7, 0.45);
