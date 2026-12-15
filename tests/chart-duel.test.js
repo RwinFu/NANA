@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 import {
   DUEL, DUEL_PLAYERS, PHISHING_EVENT, phishingIncidentStage, phishingVisibleMessageCount, phishingTypingVisible,
   phishingTerminalVisibleCount,
-  duelTurnState, createMarket, createTrader, openPosition, closePosition,
+  duelTurnState, createMarket, createTrader, openPosition, closePosition, settleTurnPosition,
   checkLiquidation, pnlOf, equityOf, liquidationPrice, notionalOf, createRng, tradeExpired,
   reenter, tickLock, CHART, chartSlotCount, layoutChartCandles, chartPriceDomain, createChartMarket,
   drawCryptoChart,
@@ -60,7 +60,7 @@ test('the opening chart is a short, unscored introduction with the trade mechani
   assert.match(source, /لوریج تا ×۲۰؛ سود و زیان را بزرگ‌تر می‌کند/);
   assert.match(source, /countdown: 3/, 'the three-second countdown was removed');
   assert.match(source, /ورود دوباره با ۲۰۰ دلار/, 'the re-entry rule is missing');
-  assert.match(source, /پس از ۱۲ ثانیه خودکار بسته می‌شود/, 'the independent trade timer is not explained');
+  assert.match(source, /هر موقعیت با پایان نوبتِ صاحبش بسته می‌شود/, 'turn-end position settlement is not explained');
   assert.doesNotMatch(source, /winnerOf|saveRecord|duel-result|duel-victory|data-act="again"|localStorage/,
     'a chart result, winner, replay, or record is still implemented');
 });
@@ -77,6 +77,11 @@ test('the exchange-inspired screen stays fictional, responsive, and uses the sup
   assert.match(source, /function syncMarketUi\(\)/);
   assert.match(source, /const levels = 5/);
   assert.match(styles, /grid-template-areas: 'pair current clock' 'change volume volume' 'cards cards cards'/);
+  assert.match(styles, /\.duel-top \{[\s\S]*grid-column: 1 \/ -1[\s\S]*width: 54%; max-width: 840px; min-width: 0; margin-left: auto/);
+  assert.match(styles, /@media \(max-width: 1480px\)[\s\S]*?\.duel-top \{ width: 100%; max-width: none; margin-left: 0; \}/,
+    'the compact desktop header is not full width on smaller screens');
+  assert.match(styles, /\.duel-market-strip \{[\s\S]*width: 100%; min-width: 0; min-height: 58px/);
+  assert.match(styles, /\.duel-market-strip \.duel-clock \{ width: 50px; min-height: 48px/);
   assert.match(styles, /@media \(max-width: 1024px\)/);
   assert.match(styles, /\.duel-orderbook[\s\S]*?grid-column: 2; grid-row: 3/);
   assert.match(nocturnalContentSource, /exchangeLogo: assetUrl\('memories\/tabdeal-logo\.png'\)/);
@@ -276,21 +281,32 @@ test('each player keeps distinct keyboard controls for the active turn', () => {
   assert.match(source, /turnName\.textContent = turn\.playerName/, 'the active player is not announced');
 });
 
-test('a trade deadline remains independent when the active turn changes', () => {
+test('an open position is settled at its owner\'s turn boundary and stops affecting equity', () => {
   const openedAt = DUEL.turnSeconds - 0.5;
-  const duringNextTurn = duelTurnState(openedAt + 1);
-  const beforeTradeCloses = duelTurnState(openedAt + DUEL.tradeSeconds - 0.001);
-  const whenTradeCloses = duelTurnState(openedAt + DUEL.tradeSeconds);
-  const position = { age: DUEL.tradeSeconds };
+  const endingTurn = duelTurnState(openedAt);
+  const nextTurn = duelTurnState(DUEL.turnSeconds);
+  const trader = createTrader('her');
+  assert.equal(openPosition(trader, 1, 100, 5), true);
+  trader.position.age = 0.5;
+  const markedBeforeClose = equityOf(trader, 101);
+  const settlement = settleTurnPosition(trader, 101);
 
-  assert.equal(duelTurnState(openedAt).playerId, 'her');
-  assert.equal(duringNextTurn.playerId, 'him', 'the turn did not change while the trade was open');
-  assert.equal(beforeTradeCloses.playerId, 'her', 'the position did not outlive the next player\'s turn');
-  assert.equal(whenTradeCloses.playerId, 'her');
-  assert.equal(tradeExpired(position), true, 'the position waited for its owner\'s next turn');
-  assert.equal(DUEL.tradeSeconds, 12);
-  assert.match(source, /t\.position\.age \+= dt/, 'the trade clock is not advanced for inactive traders');
-  assert.match(source, /if \(!tradeExpired\(t\.position\)\) return/, 'expired positions are not processed on the game clock');
+  assert.equal(endingTurn.playerId, 'her');
+  assert.equal(nextTurn.playerId, 'him', 'the next player did not take over at the boundary');
+  assert.equal(settlement.equity, markedBeforeClose, 'the position was not marked at the turn-end price');
+  assert.equal(trader.position, null, 'the old player retained market exposure after her turn');
+  assert.equal(trader.equity, markedBeforeClose);
+  assert.equal(equityOf(trader, 130), markedBeforeClose, 'settled equity still follows later market moves');
+  assert.equal(DUEL.tradeSeconds, DUEL.turnSeconds);
+  assert.equal(tradeExpired({ age: DUEL.tradeSeconds }), true, 'the safety cap does not match the turn boundary');
+
+  const liveLoopStart = source.indexOf('const turnChanged = nextTurn.index !== activeTurnIndex');
+  const liveLoopEnd = source.indexOf('if (phishingState === \'waiting\'', liveLoopStart);
+  const transition = source.slice(liveLoopStart, liveLoopEnd);
+  assert.match(transition, /if \(turnChanged\) \{[\s\S]*settleTurnPosition\(endingTrader, price\(\)\)/,
+    'the turn transition does not settle the outgoing player');
+  assert.match(source, /function showPhishingOffer\(\) \{[\s\S]*settleTurnPosition\(trader, price\(\)\)/,
+    'the market interruption leaves an open position frozen in the story');
 });
 
 test('the seeded walk is the same market on every machine', () => {
@@ -308,6 +324,26 @@ test('the seeded walk is the same market on every machine', () => {
   assert.equal(a.candles.length, 1 + Math.floor(DUEL.seconds / DUEL.candleSeconds));
   // the walk stays positive: a price below zero would break every piece of arithmetic downstream
   assert.ok(a.candles.every((c) => c.l > 0), 'the price went negative');
+});
+
+test('market pace and seeded candles are independent of display frame rate', () => {
+  const run = (fps) => {
+    const market = createMarket({ seed: DUEL.seed, start: 100, seconds: DUEL.seconds });
+    for (let frame = 0; frame < fps * 22; frame += 1) market.step(1 / fps);
+    return market;
+  };
+  const at30 = run(30);
+  const at60 = run(60);
+  const at120 = run(120);
+  const at144 = run(144);
+  assert.equal(at30.price, at60.price);
+  assert.equal(at60.price, at120.price);
+  assert.equal(at120.price, at144.price);
+  assert.deepEqual(at30.candles, at60.candles);
+  assert.deepEqual(at60.candles, at120.candles);
+  assert.deepEqual(at120.candles, at144.candles);
+  assert.ok(Math.abs((at60.price / 100 - 1) * 100) < 1.5,
+    'the default 22-second market move is still too large for the short demo');
 });
 
 test('a chart keeps fixed-width slots and right-aligns early candles', () => {
@@ -425,20 +461,18 @@ test('one position at a time, all of the money in it, and closing keeps what it 
   assert.equal(closePosition(losing, 94).equity, 0);
 });
 
-test('a trade lives twelve seconds and then closes itself', () => {
-  // Without a clock on the position, the winning move is to open once at the top of the range, walk away
-  // and let the rest of the minute happen -- one lottery ticket instead of four decisions.
-  assert.equal(DUEL.tradeSeconds, 12);
+test('the position timer is a final safety cap, not a license to cross turns', () => {
   const trader = createTrader('her');
-  openPosition(trader, 1, 100, 5);
+  assert.equal(openPosition(trader, 1, 100, 5), true);
   assert.equal(trader.position.age, 0);
-  trader.position.age = 11.9;
-  assert.equal(tradeExpired(trader.position), false, 'a trade expired early');
-  trader.position.age = 12;
-  assert.equal(tradeExpired(trader.position), true, 'a trade outlived its twelve seconds');
+  trader.position.age = DUEL.tradeSeconds - 0.01;
+  assert.equal(tradeExpired(trader.position), false, 'the safety cap expired early');
+  trader.position.age = DUEL.tradeSeconds;
+  assert.equal(tradeExpired(trader.position), true, 'the fallback safety cap did not close');
   assert.equal(tradeExpired(null), false);
-  assert.match(source, /t\.position\.age \+= dt/, 'the position is never aged');
-  assert.match(source, /closePosition\(t, price\(\)\)/, 'an expired trade is not closed at market');
+  assert.match(source, /t\.position\.age \+= dt/, 'position age is not tracked');
+  assert.match(source, /if \(!t\.position \|\| !tradeExpired\(t\.position\)\) return/,
+    'the safety cap is not processed on the market clock');
 });
 
 test('a wipe-out is a deposit, not the end of the round', () => {
