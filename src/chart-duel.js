@@ -66,10 +66,12 @@ export function createRng(seed) {
  */
 export function createMarket({ seed = DUEL.seed, start = 100, candleSeconds = DUEL.candleSeconds, seconds = DUEL.seconds } = {}) {
   const rng = createRng(seed);
+  // Volume is display-only and has its own stream, so adding chart texture can never change the market walk.
+  const volumeRng = createRng((Number(seed) || 1) ^ 0xa5a55a5a);
   let price = start;
   let elapsed = 0;
   let sinceCandle = 0;
-  const candles = [{ o: start, h: start, l: start, c: start }];
+  const candles = [{ o: start, h: start, l: start, c: start, v: 0 }];
   const step = (dt) => {
     let left = Math.max(0, Math.min(0.25, Number(dt) || 0));
     while (left > 0) {
@@ -86,9 +88,10 @@ export function createMarket({ seed = DUEL.seed, start = 100, candleSeconds = DU
       candle.c = price;
       candle.h = Math.max(candle.h, price);
       candle.l = Math.min(candle.l, price);
+      candle.v += (0.25 + volumeRng() ** 2 * 3.3 + Math.abs(shock) * 1.8) * h;
       if (sinceCandle >= candleSeconds) {
         sinceCandle -= candleSeconds;
-        candles.push({ o: price, h: price, l: price, c: price });
+        candles.push({ o: price, h: price, l: price, c: price, v: 0 });
         if (candles.length > 90) candles.shift();
       }
     }
@@ -213,6 +216,342 @@ export function winnerOf(a, b, price) {
   return left > right ? a.id : b.id;
 }
 
+// ---------- chart geometry --------------------------------------------------
+// The round lasts sixty seconds, but a useful exchange chart needs context before the bell. This synthetic
+// lead-in is display-only; the live walk starts at its close and all trading math remains percentage-based.
+export const CHART = Object.freeze({
+  historySeconds: 150,
+  historyStart: 67_250,
+  minSlots: 18,
+  maxSlots: 72,
+  slotPixels: 20,
+  minRangeFraction: 0.01,
+  rangePadding: 0.1,
+  maPeriod: 7,
+});
+
+const PRICE_FORMAT = new Intl.NumberFormat('fa-IR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const priceText = (value) => PRICE_FORMAT.format(Number.isFinite(value) ? value : 0);
+
+/** A fixed-width exchange grid: early bars occupy the right-hand slots instead of stretching to fill the plot. */
+export function chartSlotCount(plotWidth) {
+  return Math.max(CHART.minSlots, Math.min(CHART.maxSlots, Math.floor(Math.max(1, plotWidth) / CHART.slotPixels)));
+}
+
+/** Position the newest candle at the right edge, preserving the same slot width with one bar or sixty. */
+export function layoutChartCandles(candles, left, right, slots) {
+  const count = Math.max(1, Math.floor(slots));
+  const source = Array.isArray(candles) ? candles : [];
+  const start = Math.max(0, source.length - count);
+  const visible = source.slice(start);
+  const width = Math.max(1, right - left);
+  const step = width / count;
+  return visible.map((candle, i) => ({
+    candle,
+    index: start + i,
+    x: right - (visible.length - i - 0.5) * step,
+    step,
+  }));
+}
+
+/** Price bounds include every visible wick and the live price, with a minimum scale so early noise stays readable. */
+export function chartPriceDomain(candles, currentPrice) {
+  const price = Number.isFinite(Number(currentPrice)) && Number(currentPrice) > 0
+    ? Number(currentPrice)
+    : CHART.historyStart;
+  let high = price;
+  let low = price;
+  for (const candle of candles || []) {
+    if (Number.isFinite(candle?.h)) high = Math.max(high, candle.h);
+    if (Number.isFinite(candle?.l)) low = Math.min(low, candle.l);
+  }
+  const midpoint = (high + low) / 2;
+  const span = Math.max(high - low, price * CHART.minRangeFraction);
+  const pad = span * CHART.rangePadding;
+  return { min: midpoint - span / 2 - pad, max: midpoint + span / 2 + pad };
+}
+
+/** Build a seeded 150-second prelude and start the live market exactly at its closing price. */
+export function createChartMarket({ seed = DUEL.seed, start = CHART.historyStart } = {}) {
+  const historyMarket = createMarket({
+    seed: (Number(seed) || 1) ^ 0x6d2b79f5,
+    start,
+    seconds: DUEL.seconds * 10,
+  });
+  for (let i = 0; i < CHART.historySeconds * 30; i += 1) historyMarket.step(1 / 30);
+  const historyCount = Math.ceil(CHART.historySeconds / DUEL.candleSeconds);
+  const history = historyMarket.candles.slice(-historyCount).map((candle) => ({ ...candle }));
+  const market = createMarket({ seed, start: historyMarket.price });
+  return { market, history };
+}
+
+function roundedPath(ctx, x, y, w, h, radius) {
+  const r = Math.max(0, Math.min(radius, w / 2, h / 2));
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+
+/** Draw the same chart geometry used by the game; exported so its grid can be regression-tested. */
+export function drawCryptoChart(ctx, { frame, candles, currentPrice, positions = [], dim = false } = {}) {
+  if (!ctx || !frame) return null;
+  const left = frame.left;
+  const right = frame.right;
+  const top = frame.top;
+  const bottom = frame.bottom;
+  const frameWidth = Math.max(1, right - left);
+  const frameHeight = Math.max(1, bottom - top);
+  const axisWidth = Math.max(54, Math.min(82, frameWidth * 0.2));
+  const plotLeft = left + 11;
+  const plotRight = Math.max(plotLeft + 45, right - axisWidth - 8);
+  const plotTop = top + 29;
+  const timeY = bottom - 9;
+  const volumeBottom = bottom - 23;
+  const volumeHeight = Math.max(18, Math.min(40, (volumeBottom - plotTop) * 0.18));
+  const volumeTop = volumeBottom - volumeHeight;
+  const priceBottom = Math.max(plotTop + 42, volumeTop - 7);
+  const plotWidth = Math.max(1, plotRight - plotLeft);
+  const slotCount = chartSlotCount(plotWidth);
+  const data = Array.isArray(candles) ? candles : [];
+  const slots = layoutChartCandles(data, plotLeft, plotRight, slotCount);
+  const visible = slots.map((item) => item.candle);
+  const domain = chartPriceDomain(visible, currentPrice);
+  const span = Math.max(0.000001, domain.max - domain.min);
+  const priceHeight = Math.max(1, priceBottom - plotTop);
+  const yOf = (value) => priceBottom - ((value - domain.min) / span) * priceHeight;
+  const latest = data.at(-1) || { o: currentPrice, h: currentPrice, l: currentPrice, c: currentPrice, v: 0 };
+  const price = Number.isFinite(Number(currentPrice)) ? Number(currentPrice) : latest.c;
+  const positive = latest.c >= latest.o;
+  const priceColour = positive ? '#39c98a' : '#f0617a';
+  const alpha = dim ? 0.55 : 1;
+  const volumeMax = Math.max(0.0001, ...visible.map((candle) => Number(candle.v) || 0));
+  const step = plotWidth / slotCount;
+  const bodyWidth = Math.max(3, Math.min(14, step * 0.62));
+
+  ctx.save();
+  ctx.globalAlpha = 1;
+  ctx.lineWidth = 1;
+  ctx.setLineDash([]);
+  ctx.shadowBlur = 0;
+  ctx.lineCap = 'butt';
+  ctx.lineJoin = 'miter';
+
+  const panelGradient = ctx.createLinearGradient(0, top, 0, bottom);
+  panelGradient.addColorStop(0, '#0a1020');
+  panelGradient.addColorStop(1, '#080d18');
+  roundedPath(ctx, left, top, frameWidth, frameHeight, 10);
+  ctx.fillStyle = panelGradient;
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(155, 177, 211, 0.18)';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+
+  // The exchange header: simulated pair, interval, latest OHLC, and the moving-average key.
+  ctx.textBaseline = 'middle';
+  ctx.textAlign = 'left';
+  ctx.font = '700 10px "Vazirmatn Variable", Vazirmatn, sans-serif';
+  ctx.fillStyle = '#e2eaf6';
+  ctx.fillText('BTC/USDT', plotLeft + 1, top + 15);
+  const pairWidth = ctx.measureText('BTC/USDT').width;
+  roundedPath(ctx, plotLeft + pairWidth + 8, top + 7, 53, 16, 6);
+  ctx.fillStyle = 'rgba(94, 119, 157, 0.18)';
+  ctx.fill();
+  ctx.fillStyle = '#91a3bd';
+  ctx.font = '600 8px "Vazirmatn Variable", Vazirmatn, sans-serif';
+  ctx.fillText('SIM · 2s', plotLeft + pairWidth + 15, top + 15);
+  const ohlc = `O ${priceText(latest.o)}  H ${priceText(latest.h)}  L ${priceText(latest.l)}  C ${priceText(latest.c)}`;
+  const compactOhlc = `O ${priceText(latest.o)}  C ${priceText(latest.c)}`;
+  const ohlcMaxWidth = plotRight - (plotLeft + pairWidth + 69) - 8;
+  ctx.textAlign = 'right';
+  ctx.font = '500 8px "Vazirmatn Variable", Vazirmatn, sans-serif';
+  ctx.fillStyle = '#8d9db6';
+  const ohlcText = ctx.measureText(ohlc).width <= ohlcMaxWidth ? ohlc
+    : ctx.measureText(compactOhlc).width <= ohlcMaxWidth ? compactOhlc
+      : `C ${priceText(latest.c)}`;
+  if (ohlcMaxWidth > 24) ctx.fillText(ohlcText, plotRight - 2, top + 15);
+  ctx.strokeStyle = '#ffd989';
+  ctx.globalAlpha = dim ? 0.42 : 0.82;
+  ctx.beginPath(); ctx.moveTo(plotRight - 42, top + 21); ctx.lineTo(plotRight - 32, top + 21); ctx.stroke();
+  ctx.fillStyle = '#cdbd91';
+  ctx.font = '600 8px "Vazirmatn Variable", Vazirmatn, sans-serif';
+  ctx.textAlign = 'right';
+  ctx.fillText('MA 7', plotRight - 7, top + 21);
+  ctx.globalAlpha = alpha;
+
+  // The plot is a real, quiet exchange grid; stars and the decorative night glow stay outside it.
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(plotLeft, plotTop, plotWidth, Math.max(1, volumeBottom - plotTop));
+  ctx.clip();
+  ctx.strokeStyle = 'rgba(137, 157, 186, 0.13)';
+  ctx.lineWidth = 1;
+  for (let i = 0; i <= 4; i += 1) {
+    const y = plotTop + (priceHeight * i) / 4;
+    ctx.beginPath(); ctx.moveTo(plotLeft, y); ctx.lineTo(plotRight, y); ctx.stroke();
+  }
+  for (let i = 1; i < 4; i += 1) {
+    const x = plotLeft + (plotWidth * i) / 4;
+    ctx.strokeStyle = 'rgba(137, 157, 186, 0.09)';
+    ctx.beginPath(); ctx.moveTo(x, plotTop); ctx.lineTo(x, volumeBottom); ctx.stroke();
+  }
+
+  // Volume bars are derived from the seeded demo tape, independent of its price path.
+  ctx.globalAlpha = dim ? 0.2 : 0.32;
+  slots.forEach(({ candle, x }) => {
+    const volume = Math.max(0, Number(candle.v) || 0);
+    const barHeight = Math.max(1, (volume / volumeMax) * (volumeHeight * 0.82));
+    ctx.fillStyle = candle.c >= candle.o ? '#39c98a' : '#f0617a';
+    ctx.fillRect(x - bodyWidth / 2, volumeBottom - barHeight, bodyWidth, barHeight);
+  });
+  ctx.globalAlpha = alpha;
+  ctx.strokeStyle = 'rgba(137, 157, 186, 0.2)';
+  ctx.beginPath(); ctx.moveTo(plotLeft, volumeBottom); ctx.lineTo(plotRight, volumeBottom); ctx.stroke();
+
+  // Candles always occupy a fixed slot: even one new bar has a wick, a body, and breathing room.
+  slots.forEach(({ candle, x, index }) => {
+    const up = candle.c >= candle.o;
+    const colour = up ? '#39c98a' : '#f0617a';
+    const highY = yOf(candle.h);
+    const lowY = yOf(candle.l);
+    const openY = yOf(candle.o);
+    const closeY = yOf(candle.c);
+    const bodyTop = Math.min(openY, closeY);
+    const bodyHeight = Math.max(1.6, Math.abs(closeY - openY));
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.strokeStyle = colour;
+    ctx.fillStyle = colour;
+    ctx.lineWidth = 1.15;
+    ctx.beginPath(); ctx.moveTo(x, highY); ctx.lineTo(x, lowY); ctx.stroke();
+    if (!dim && index === data.length - 1) {
+      ctx.shadowColor = colour;
+      ctx.shadowBlur = 4;
+    }
+    ctx.fillRect(x - bodyWidth / 2, bodyTop, bodyWidth, bodyHeight);
+    ctx.restore();
+  });
+
+  // MA(7): a single fine line, plotted from seven closes rather than a decorative straight stroke.
+  ctx.save();
+  ctx.globalAlpha = dim ? 0.45 : 0.9;
+  ctx.strokeStyle = '#ffd989';
+  ctx.lineWidth = 1.35;
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  let hasMa = false;
+  slots.forEach(({ index, x }) => {
+    if (index < CHART.maPeriod - 1) return;
+    let total = 0;
+    for (let j = index - CHART.maPeriod + 1; j <= index; j += 1) total += data[j].c;
+    const y = yOf(total / CHART.maPeriod);
+    if (!hasMa) { ctx.moveTo(x, y); hasMa = true; }
+    else ctx.lineTo(x, y);
+  });
+  if (hasMa) ctx.stroke();
+  ctx.restore();
+
+  // Position overlays use thin levels and sit on the same price scale as the candles.
+  positions.forEach((position) => {
+    if (!Number.isFinite(position?.entry)) return;
+    const entryY = yOf(position.entry);
+    if (entryY >= plotTop && entryY <= priceBottom && Math.abs(entryY - yOf(price)) > 2.5) {
+      ctx.save();
+      ctx.globalAlpha = dim ? 0.25 : 0.72;
+      ctx.strokeStyle = position.colour || '#f393bd';
+      ctx.lineWidth = 1;
+      ctx.setLineDash([3, 4]);
+      ctx.beginPath(); ctx.moveTo(plotLeft, entryY); ctx.lineTo(plotRight, entryY); ctx.stroke();
+      ctx.restore();
+    }
+    if (Number.isFinite(position.liquidation)) {
+      const liqY = yOf(position.liquidation);
+      if (liqY >= plotTop && liqY <= priceBottom) {
+        ctx.save();
+        ctx.globalAlpha = dim ? 0.24 : 0.7;
+        ctx.strokeStyle = '#f0617a';
+        ctx.lineWidth = 1;
+        ctx.setLineDash([2, 4]);
+        ctx.beginPath(); ctx.moveTo(plotLeft, liqY); ctx.lineTo(plotRight, liqY); ctx.stroke();
+        ctx.restore();
+      }
+    }
+  });
+
+  // Current price: one-pixel dashed line and a colored value in its own right-side scale.
+  const currentY = Math.max(plotTop + 2, Math.min(priceBottom - 2, yOf(price)));
+  ctx.save();
+  ctx.globalAlpha = dim ? 0.4 : 0.9;
+  ctx.strokeStyle = priceColour;
+  ctx.lineWidth = 1;
+  ctx.setLineDash([5, 4]);
+  ctx.beginPath(); ctx.moveTo(plotLeft, currentY); ctx.lineTo(plotRight, currentY); ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.fillStyle = priceColour;
+  ctx.beginPath(); ctx.arc(plotRight, currentY, 2.7, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+  ctx.restore(); // plot clip
+
+  // Price scale and horizontal levels, kept separate from the candle canvas.
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.strokeStyle = 'rgba(137, 157, 186, 0.18)';
+  ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(plotRight + 5, plotTop); ctx.lineTo(plotRight + 5, volumeBottom); ctx.stroke();
+  ctx.font = '500 9px "Vazirmatn Variable", Vazirmatn, sans-serif';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#8291a9';
+  for (let i = 0; i <= 4; i += 1) {
+    const y = plotTop + (priceHeight * i) / 4;
+    if (Math.abs(y - currentY) < 14) continue;
+    const value = domain.max - ((domain.max - domain.min) * i) / 4;
+    ctx.fillText(priceText(value), plotRight + 10, y);
+  }
+  const labelWidth = Math.max(45, right - plotRight - 10);
+  const labelHeight = 18;
+  const labelY = Math.max(plotTop + 1, Math.min(priceBottom - labelHeight + 1, currentY - labelHeight / 2));
+  roundedPath(ctx, plotRight + 8, labelY, labelWidth, labelHeight, 4);
+  ctx.fillStyle = priceColour;
+  ctx.fill();
+  ctx.fillStyle = '#07110e';
+  ctx.font = '700 9px "Vazirmatn Variable", Vazirmatn, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(priceText(price), plotRight + 8 + labelWidth / 2, labelY + labelHeight / 2 + 0.5);
+
+  // A tiny volume key makes the lower histogram unambiguous without adding a second fake price axis.
+  ctx.fillStyle = '#8190a9';
+  ctx.font = '600 8px "Vazirmatn Variable", Vazirmatn, sans-serif';
+  ctx.textAlign = 'left';
+  ctx.fillText('VOL', plotLeft + 3, volumeBottom - volumeHeight + 7);
+  ctx.restore();
+
+  // Time axis: the latest candle is always at the right; the scale follows the number of visible slots.
+  const windowSeconds = slotCount * DUEL.candleSeconds;
+  const shortTime = (seconds) => seconds >= 60
+    ? `${formatNumber(Math.round(seconds / 60))}د`
+    : `${formatNumber(Math.round(seconds))}ث`;
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.fillStyle = '#8190a9';
+  ctx.font = '500 9px "Vazirmatn Variable", Vazirmatn, sans-serif';
+  ctx.textBaseline = 'middle';
+  ctx.textAlign = 'left';
+  ctx.fillText(`−${shortTime(windowSeconds)}`, plotLeft, timeY);
+  ctx.textAlign = 'center';
+  ctx.fillText(`−${shortTime(windowSeconds / 2)}`, (plotLeft + plotRight) / 2, timeY);
+  ctx.textAlign = 'right';
+  ctx.fillText('اکنون', plotRight, timeY);
+  ctx.restore();
+  ctx.restore();
+  return { plotLeft, plotRight, plotTop, priceBottom, volumeBottom, slotCount, slots, domain, currentY };
+}
+
 // ---------- the screen -------------------------------------------------------
 
 const fa = (n) => formatNumber(Math.round(n));
@@ -255,7 +594,9 @@ export function createChartDuel({ onDone = () => {}, onPersonSelect = () => {}, 
   let phase = 'title'; // title → count → live → over
   let seconds = DUEL.seconds;
   let countdown = DUEL.countdown;
-  let market = createMarket({ seed });
+  let sessionMarket = createChartMarket({ seed });
+  let market = sessionMarket.market;
+  let chartHistory = sessionMarket.history;
   let traders = seats.map((s) => createTrader(s.id));
   let round = 1;
   let winner = null;
@@ -273,9 +614,13 @@ export function createChartDuel({ onDone = () => {}, onPersonSelect = () => {}, 
   const STARS = Array.from({ length: 64 }, () => ({
     x: starRng(), y: starRng() * 0.86, r: 0.5 + starRng() * 1.1, tw: starRng() * Math.PI * 2,
   }));
-  // A finished chart behind the start card, so the screen is already a market before the first trade.
-  const preview = createMarket({ seed: seed + 101 });
-  for (let i = 0; i < DUEL.seconds * 30; i += 1) preview.step(1 / 30);
+  // A finished, seeded chart behind the start card; the live walk begins at its own matching history close.
+  const previewSession = createChartMarket({ seed: seed + 101 });
+  for (let i = 0; i < DUEL.seconds * 30; i += 1) previewSession.market.step(1 / 30);
+  const preview = {
+    candles: [...previewSession.history, ...previewSession.market.candles],
+    price: previewSession.market.price,
+  };
 
   // ---------- the two score cards and the two decks ----------
   // Their own photographs are in the house everywhere else; a score board with two dots on it would be the
@@ -344,7 +689,9 @@ export function createChartDuel({ onDone = () => {}, onPersonSelect = () => {}, 
 
   function start() {
     traders = seats.map((s) => createTrader(s.id));
-    market = createMarket({ seed: seed + (round - 1) * 7919 });
+    sessionMarket = createChartMarket({ seed: seed + (round - 1) * 7919 });
+    market = sessionMarket.market;
+    chartHistory = sessionMarket.history;
     seconds = DUEL.seconds;
     countdown = DUEL.countdown;
     winner = null;
@@ -491,11 +838,10 @@ export function createChartDuel({ onDone = () => {}, onPersonSelect = () => {}, 
     }
   }
 
-  // ---------- the screen, once per frame ----------
+  // ---------- the two score cards and close rings ----------
   function syncCards() {
     const p = price();
     const values = traders.map((t) => equityOf(t, p));
-    // who is in front: the crown is the whole scoreboard, so it is worked out here and nowhere else
     let leadIndex = -1;
     if (traders.length === 2 && Math.abs(values[0] - values[1]) >= 0.5) {
       leadIndex = values[0] > values[1] ? 0 : 1;
@@ -530,7 +876,6 @@ export function createChartDuel({ onDone = () => {}, onPersonSelect = () => {}, 
         pos.classList.toggle('is-short', !!t.position && t.position.side === -1);
         pos.classList.toggle('is-wiped', t.liquidated);
       }
-      // the close button counts the trade down, in its label and in the ring around it
       const left = t.position ? Math.max(0, Math.min(1, 1 - t.position.age / DUEL.tradeSeconds)) : 0;
       const ring = decksEl.querySelector(`[data-ring="${t.id}"]`);
       if (ring) {
@@ -538,9 +883,9 @@ export function createChartDuel({ onDone = () => {}, onPersonSelect = () => {}, 
         ring.classList.toggle('is-on', !!t.position);
       }
       const label = decksEl.querySelector(`[data-label="${t.id}"]`);
-      if (label) {
-        label.textContent = t.position ? `بستن ${fa(Math.max(0, Math.ceil(DUEL.tradeSeconds - t.position.age)))}` : 'بستن';
-      }
+      if (label) label.textContent = t.position
+        ? `بستن ${fa(Math.max(0, Math.ceil(DUEL.tradeSeconds - t.position.age)))}`
+        : 'بستن';
       decksEl.querySelectorAll(`[data-who="${t.id}"]`).forEach((btn) => {
         btn.classList.toggle('is-live', !!t.position && btn.dataset.act === 'close');
         const lock = btn.dataset.act === 'buy' || btn.dataset.act === 'sell' || btn.dataset.act === 'close';
@@ -549,95 +894,30 @@ export function createChartDuel({ onDone = () => {}, onPersonSelect = () => {}, 
     });
   }
 
-  // ---------- one turn of a player ----------
-  function act(id, what) {
-    // leverage can be set while the countdown is still on: that is the moment hands are already on the keys
-    if (phase !== 'live' && !(phase === 'count' && what === 'leverage')) return;
-    const t = traderOf(id);
-    if (!t || t.liquidated) return;
-    if (what === 'leverage') {
-      const i = DUEL.leverages.indexOf(t.leverage);
-      t.leverage = DUEL.leverages[(i + 1) % DUEL.leverages.length];
-      sfx.play('clank');
-      say(`${t.name}: لوریج ×${fa(t.leverage)}`);
-      syncCards();
-    } else if (what === 'buy' || what === 'sell') {
-      if (t.position) { say(`${t.name} همین حالا موقعیت دارد`); return; }
-      if (!openPosition(t, what === 'buy' ? 1 : -1, price())) return;
-      sfx.play('spark');
-      say(`${t.name}: ${what === 'buy' ? 'خرید' : 'فروش'} با لوریج ×${fa(t.leverage)}`);
-    } else if (what === 'close') {
-      if (!t.position) { say(`${t.name} موقعیتی ندارد`); return; }
-      const done = closePosition(t, price());
-      if (!done) return;
-      sfx.play(done.pnl >= 0 ? 'chime' : 'hit');
-      say(`${t.name}: ${done.pnl >= 0 ? '+' : '−'}${fa(Math.abs(done.pnl))} دلار`);
-    }
-  }
-
-  function bindDecks() {
-    decksEl.querySelectorAll('[data-act]').forEach((btn) => {
-      btn.addEventListener('pointerdown', (event) => {
-        event.preventDefault();
-        act(btn.dataset.who, btn.dataset.act);
-      });
-    });
-  }
-
-  function say(text, ms = 1300) {
-    toastEl.textContent = text;
-    toastEl.classList.add('is-on');
-    toastUntil = performance.now() + ms;
-  }
-
-  function onKey(event) {
-    // the countdown still takes the leverage key (the hands are already on the keys); nothing else
-    if (event.repeat || (phase !== 'live' && phase !== 'count')) return;
-    for (const s of seats) {
-      const what = Object.keys(s.keys).find((k) => s.keys[k] === event.code);
-      if (!what) continue;
-      event.preventDefault();
-      act(s.id, what);
-      return;
-    }
-  }
-
   // ---------- the screen, once per frame ----------
   function area() {
     const w = innerWidth;
     const h = innerHeight;
     const top = Math.max(84, h * 0.155);
     const bottom = Math.max(top + 150, h - Math.max(178, h * 0.27));
-    return { left: 18, right: Math.max(84, w - 62), top, bottom };
-  }
-
-  // a rounded rectangle, because ctx.roundRect is not everywhere yet
-  function rounded(x, y, w, h, r) {
-    const radius = Math.min(r, w / 2, h / 2);
-    ctx.beginPath();
-    ctx.moveTo(x + radius, y);
-    ctx.arcTo(x + w, y, x + w, y + h, radius);
-    ctx.arcTo(x + w, y + h, x, y + h, radius);
-    ctx.arcTo(x, y + h, x, y, radius);
-    ctx.arcTo(x, y, x + w, y, radius);
-    ctx.closePath();
+    return { left: 10, right: Math.max(90, w - 10), top, bottom };
   }
 
   function draw(t) {
     const w = innerWidth;
     const h = innerHeight;
 
-    // night: a cold base, one warm glow behind the chart, a few stars that breathe
+    // Keep the night outside the market; the chart renderer paints its own quiet exchange surface.
     ctx.fillStyle = '#080a18';
     ctx.fillRect(0, 0, w, h);
     const glow = ctx.createRadialGradient(w / 2, h * 0.42, 0, w / 2, h * 0.42, Math.max(w, h) * 0.72);
-    glow.addColorStop(0, 'rgba(76, 57, 148, 0.42)');
-    glow.addColorStop(0.5, 'rgba(38, 30, 86, 0.2)');
+    glow.addColorStop(0, 'rgba(76, 57, 148, 0.34)');
+    glow.addColorStop(0.5, 'rgba(38, 30, 86, 0.16)');
     glow.addColorStop(1, 'rgba(8, 10, 24, 0)');
     ctx.fillStyle = glow;
     ctx.fillRect(0, 0, w, h);
     STARS.forEach((star) => {
-      ctx.globalAlpha = 0.16 + 0.2 * (0.5 + 0.5 * Math.sin(t / 1100 + star.tw));
+      ctx.globalAlpha = 0.12 + 0.15 * (0.5 + 0.5 * Math.sin(t / 1100 + star.tw));
       ctx.fillStyle = '#dfe4ff';
       ctx.beginPath();
       ctx.arc(star.x * w, star.y * h, star.r, 0, Math.PI * 2);
@@ -646,17 +926,32 @@ export function createChartDuel({ onDone = () => {}, onPersonSelect = () => {}, 
     ctx.globalAlpha = 1;
 
     const a = area();
-    const width = a.right - a.left;
-    const height = a.bottom - a.top;
+    const warmUp = phase === 'title' || phase === 'count';
+    const view = phase === 'title'
+      ? preview
+      : { candles: [...chartHistory, ...market.candles], price: price() };
+    const positions = warmUp ? [] : traders.flatMap((tr, i) => tr.position ? [{
+      id: tr.id,
+      name: tr.name,
+      colour: seats[i].colour,
+      side: tr.position.side,
+      entry: tr.position.entry,
+      leverage: tr.position.leverage,
+      liquidation: liquidationPrice(tr.position),
+    }] : []);
+    drawCryptoChart(ctx, {
+      frame: a,
+      candles: view.candles,
+      currentPrice: view.price,
+      positions,
+      dim: phase === 'title',
+    });
 
-    // the frame: a gold hairline, four corner ticks, and a name for the market
-    ctx.strokeStyle = 'rgba(255, 217, 137, 0.14)';
-    ctx.lineWidth = 1;
-    rounded(a.left, a.top, width, height, 18);
-    ctx.stroke();
-    ctx.strokeStyle = 'rgba(255, 217, 137, 0.4)';
-    ctx.lineWidth = 1.5;
-    const tick = 14;
+    // Four very light corner cuts carry the midnight/gold identity without turning the plot into a poster.
+    ctx.save();
+    ctx.strokeStyle = 'rgba(255, 217, 137, 0.3)';
+    ctx.lineWidth = 1.25;
+    const tick = 12;
     [[a.left, a.top, 1, 1], [a.right, a.top, -1, 1], [a.left, a.bottom, 1, -1], [a.right, a.bottom, -1, -1]].forEach(([x, y, dx, dy]) => {
       ctx.beginPath();
       ctx.moveTo(x + dx * tick, y);
@@ -664,148 +959,19 @@ export function createChartDuel({ onDone = () => {}, onPersonSelect = () => {}, 
       ctx.lineTo(x, y + dy * tick);
       ctx.stroke();
     });
-    ctx.fillStyle = 'rgba(255, 217, 137, 0.55)';
-    ctx.font = '600 10px Vazirmatn, sans-serif';
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'alphabetic';
-    ctx.fillText('شب / دلار', a.left + 6, a.top - 7);
-
-    // the grid: four price levels and three time marks, dashed so it never competes with the candles
-    ctx.strokeStyle = 'rgba(160, 170, 220, 0.09)';
-    ctx.lineWidth = 1;
-    ctx.setLineDash([3, 6]);
-    for (let i = 1; i < 4; i += 1) {
-      const y = a.top + (height * i) / 4;
-      ctx.beginPath(); ctx.moveTo(a.left, y); ctx.lineTo(a.right, y); ctx.stroke();
-    }
-    for (let i = 1; i < 3; i += 1) {
-      const x = a.left + (width * i) / 3;
-      ctx.beginPath(); ctx.moveTo(x, a.top); ctx.lineTo(x, a.bottom); ctx.stroke();
-    }
-    ctx.setLineDash([]);
-
-    // before the bell the frame holds a finished chart, dimmed: the market is already there
-    const warmUp = phase === 'title' || phase === 'count';
-    const candles = warmUp ? preview.candles : market.candles;
-    const visible = candles.slice(-Math.max(14, Math.floor(width / 13)));
-    let high = -Infinity;
-    let low = Infinity;
-    for (const c of visible) { high = Math.max(high, c.h); low = Math.min(low, c.l); }
-    if (!warmUp) {
-      traders.forEach((tr) => {
-        if (!tr.position) return;
-        high = Math.max(high, tr.position.entry);
-        low = Math.min(low, tr.position.entry, liquidationPrice(tr.position));
-      });
-    }
-    const pad = (high - low) * 0.12 || 1;
-    high += pad;
-    low -= pad;
-    const yOf = (value) => a.bottom - ((value - low) / (high - low)) * (a.bottom - a.top);
-
-    const step = width / Math.max(1, visible.length);
-    const bodyW = Math.max(3, step * 0.56);
-    ctx.globalAlpha = warmUp ? 0.34 : 1;
-    visible.forEach((c, i) => {
-      const x = a.left + i * step + step / 2;
-      const up = c.c >= c.o;
-      const colour = up ? '#57d6a5' : '#f2678b';
-      ctx.strokeStyle = colour;
-      ctx.fillStyle = colour;
-      // the last few candles glow: they are the ones a hand can still act on
-      if (!warmUp && i >= visible.length - 6) {
-        ctx.shadowColor = colour;
-        ctx.shadowBlur = 8;
-      }
-      ctx.globalAlpha = (warmUp ? 0.34 : 1) * 0.9;
-      ctx.lineWidth = Math.max(1, step * 0.12);
-      ctx.beginPath();
-      ctx.moveTo(x, yOf(c.h));
-      ctx.lineTo(x, yOf(c.l));
-      ctx.stroke();
-      const top = yOf(Math.max(c.o, c.c));
-      const bottom = yOf(Math.min(c.o, c.c));
-      ctx.fillRect(x - bodyW / 2, top, bodyW, Math.max(1.5, bottom - top));
-      ctx.shadowBlur = 0;
-    });
-    ctx.globalAlpha = 1;
-
-    if (!warmUp) {
-      // the price now: a dashed line, a lit dot, and the number in a pill on the axis
-      const now = yOf(price());
-      ctx.strokeStyle = 'rgba(255, 227, 166, 0.5)';
-      ctx.setLineDash([5, 5]);
-      ctx.beginPath(); ctx.moveTo(a.left, now); ctx.lineTo(a.right, now); ctx.stroke();
-      ctx.setLineDash([]);
-      ctx.save();
-      ctx.shadowColor = 'rgba(255, 227, 166, 0.9)';
-      ctx.shadowBlur = 14;
-      ctx.fillStyle = '#ffe9b8';
-      ctx.beginPath(); ctx.arc(a.right, now, 3.6, 0, Math.PI * 2); ctx.fill();
-      ctx.restore();
-
-      const label = formatNumber(Number(price().toFixed(1)));
-      ctx.font = '700 11px Vazirmatn, sans-serif';
-      const textW = ctx.measureText(label).width;
-      const pillW = textW + 14;
-      const pillX = Math.min(innerWidth - pillW - 4, a.right + 5);
-      ctx.fillStyle = 'rgba(255, 227, 166, 0.16)';
-      rounded(pillX, now - 10, pillW, 20, 7);
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(255, 227, 166, 0.42)';
-      ctx.lineWidth = 1;
-      rounded(pillX, now - 10, pillW, 20, 7);
-      ctx.stroke();
-      ctx.fillStyle = '#ffe9b8';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(label, pillX + pillW / 2, now + 0.5);
-
-      // each open trade: its entry in the player's colour, where it dies in red
-      traders.forEach((tr, i) => {
-        if (!tr.position) return;
-        const colour = seats[i].colour;
-        const entryY = yOf(tr.position.entry);
-        ctx.strokeStyle = colour;
-        ctx.globalAlpha = 0.85;
-        ctx.setLineDash([2, 6]);
-        ctx.beginPath(); ctx.moveTo(a.left + 2, entryY); ctx.lineTo(a.right - 2, entryY); ctx.stroke();
-        ctx.setLineDash([]);
-        ctx.globalAlpha = 1;
-        const tag = `${tr.name} · ${tr.position.side === 1 ? 'لانگ' : 'شورت'} ×${fa(tr.position.leverage)}`;
-        ctx.font = '700 10px Vazirmatn, sans-serif';
-        const tagW = ctx.measureText(tag).width + 12;
-        ctx.fillStyle = colour;
-        rounded(a.right - tagW - 4, entryY - 18, tagW, 16, 6);
-        ctx.fill();
-        ctx.fillStyle = '#120f22';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(tag, a.right - tagW / 2 - 4, entryY - 10);
-        const liq = liquidationPrice(tr.position);
-        if (liq > 0 && liq > low && liq < high) {
-          const liqY = yOf(liq);
-          ctx.strokeStyle = 'rgba(242, 103, 139, 0.6)';
-          ctx.setLineDash([1, 5]);
-          ctx.beginPath(); ctx.moveTo(a.left + 2, liqY); ctx.lineTo(a.right - 2, liqY); ctx.stroke();
-          ctx.setLineDash([]);
-          ctx.fillStyle = 'rgba(242, 103, 139, 0.92)';
-          ctx.textAlign = 'left';
-          ctx.font = '600 9px Vazirmatn, sans-serif';
-          ctx.fillText('لیکویید', a.left + 6, liqY - 6);
-        }
-      });
-    }
+    ctx.restore();
 
     if (phase === 'count') {
-      // the sweep says the market is about to move, and the number says how soon
+      // The sweep says the market is about to move, and the number says how soon.
+      const chartWidth = a.right - a.left;
+      const chartHeight = a.bottom - a.top;
       const k = 1 - Math.max(0, Math.min(1, countdown / DUEL.countdown));
-      const sweepX = a.left + width * k;
+      const sweepX = a.left + chartWidth * k;
       const sweep = ctx.createLinearGradient(sweepX - 46, 0, sweepX, 0);
       sweep.addColorStop(0, 'rgba(255, 217, 137, 0)');
       sweep.addColorStop(1, 'rgba(255, 217, 137, 0.22)');
       ctx.fillStyle = sweep;
-      ctx.fillRect(a.left, a.top, sweepX - a.left, height);
+      ctx.fillRect(a.left, a.top, sweepX - a.left, chartHeight);
 
       ctx.fillStyle = 'rgba(6, 8, 20, 0.42)';
       ctx.fillRect(0, 0, w, h);
