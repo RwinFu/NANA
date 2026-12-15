@@ -190,8 +190,7 @@ function chooseGuestCharacter(who) {
   if (!house.person) return;
   selectedPerson = GUEST_AS.includes(who) ? who : GUEST_AS_DEFAULT;
   hero?.setSwap?.(selectedPerson === 'him');
-  // The two cards on the start screen show who is in front, whoever chose: the opening game picks the
-  // winner of the duel, and the choice is still hers to change once the flight has settled.
+  // Keep the chosen guest in sync with the person row, independently of the rescue outcome.
   dom.personRow?.querySelectorAll('.person').forEach((el) => {
     el.setAttribute('aria-pressed', String(el.dataset.who === selectedPerson));
   });
@@ -2299,14 +2298,13 @@ if (renderer) {
 // The how-to page opens first. Its start button begins the rescue straight away;
 // the intro, then the names form and the enter button come after the rescue.
 if (house.rescue && edition.id === 'nocturnal-think') {
-  // This birthday edition opens with «چارتِ شب» (src/chart-duel.js): a sixty-second signal-finding test
-  // before the house. The winner becomes tonight's wayfinder, but both friends follow the glowing route
-  // into the castle together; the start screen still lets either of them take the lead.
+  // This birthday edition opens with a short chart prelude. The Teams-style story interrupts it; after
+  // their two safe actions, one shared tap carries both friends straight from the glitch into the castle.
+  // There is no chart winner screen, and the chart never returns after the interruption.
   rescueActive = true;
   rescue = createChartDuel({
-    onPersonSelect: chooseGuestCharacter,
-    // Unlock on the actual button gesture so browser autoplay rules still allow the house music to start.
-    // The same tap lights the route; the flight begins after its short chart-side prelude.
+    // Unlock on the shared portal tap so browser autoplay rules still allow the castle music to start.
+    // The golden route begins in the glitch and hands directly into the castle flight.
     onDeparture() {
       audio.unlock();
       audio.startSong();

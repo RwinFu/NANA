@@ -7,6 +7,7 @@ export const edition = {
   finaleTitle: 'تولدتـون مبارک فاطمه و مهشید!', postcardSubtitle: 'فاطمه و مهشید · تولدتون مبارک', postcardFile: 'birthday-card.png',
   present: true, stickLeft: true, mouseLook: true, keepPair: true,
   personImages: { her: assetUrl('memories/fatemeh.jpg'), him: assetUrl('memories/mahshid.jpg') },
+  rezaImage: assetUrl('memories/reza.png'), exchangeLogo: assetUrl('memories/tabdeal-logo.png'),
   cats: {
     ani: { name: 'پشمک', image: 'cats/cat-cream.svg' },
     pastil: { name: 'شب‌تاب', image: 'cats/cat-moon.svg' },
