@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { STORY_BRIDGE, storyRoutePoint } from '../src/story-bridge.js';
+import { STORY_BRIDGE, storyBridgeState, storyRoutePoint } from '../src/story-bridge.js';
 
 const nocturnalPage = await readFile(new URL('../nocturnal-guest.html', import.meta.url), 'utf8');
 
@@ -26,6 +26,38 @@ test('the visible chart prelude hands off partway through the same route', () =>
   assert.ok(STORY_BRIDGE.preludeMs >= 700 && STORY_BRIDGE.preludeMs <= 1400);
   assert.ok(STORY_BRIDGE.handoffProgress > 0 && STORY_BRIDGE.handoffProgress < 1);
   assert.ok(STORY_BRIDGE.flightSeconds >= 6);
+});
+
+test('the hand-off star travels from the chart route, blooms across the screen, then clears', () => {
+  const start = storyBridgeState(0);
+  assert.equal(start.routeProgress, STORY_BRIDGE.handoffProgress);
+  assert.equal(start.routeOpacity, 1);
+  assert.equal(start.bloomOpacity, 0);
+
+  const inFlight = storyBridgeState(0.6);
+  assert.ok(inFlight.routeProgress > start.routeProgress && inFlight.routeProgress < 1);
+  assert.ok(inFlight.bloomOpacity > 0, 'the light did not start expanding before the trail disappeared');
+
+  const fullBloom = storyBridgeState(STORY_BRIDGE.bloomStartSeconds + STORY_BRIDGE.bloomInSeconds);
+  assert.equal(fullBloom.routeOpacity, 0, 'the old fixed beam remained under the screen bloom');
+  assert.equal(fullBloom.bloomProgress, 1);
+  assert.equal(fullBloom.bloomOpacity, STORY_BRIDGE.bloomOpacity);
+
+  const cleared = storyBridgeState(
+    STORY_BRIDGE.bloomStartSeconds
+      + STORY_BRIDGE.bloomInSeconds
+      + STORY_BRIDGE.bloomHoldSeconds
+      + STORY_BRIDGE.bloomOutSeconds,
+  );
+  assert.equal(cleared.bloomOpacity, 0, 'the golden wash did not reveal the castle again');
+  assert.equal(cleared.done, true, 'the overlay kept running after the reveal');
+});
+
+test('reduced-motion preference skips the full-screen flash', () => {
+  const reduced = storyBridgeState(0.12, true);
+  assert.equal(reduced.bloomOpacity, 0);
+  assert.equal(reduced.routeProgress, STORY_BRIDGE.handoffProgress);
+  assert.ok(reduced.routeOpacity < 1, 'the lingering route does not dissolve for reduced-motion users');
 });
 
 test('the existing start-screen sentence is still revealed at the castle arrival', () => {
