@@ -1,19 +1,17 @@
-// The guest house.
+// The birthday guest route for Fatemeh and Mahshid.
 //
-// `/guest` is the same house, for people who are not the two of them -- the link to send to friends, and to
-// put in a story. It is one switch, read once, and everything it changes is listed here:
+// `/nocturnal-think` uses the guest-person selector, but it is not a solo walk:
 //
-//   * the rescue game (the 2-D one) is not played at all: the page opens on the gate and the guest walks in;
-//   * the letter and the present are not in the house -- no envelope in the hall, no fairy, no box, no
-//     necklace. The photo room, its clip and the music are exactly what the house already has;
-//   * Fatemeh wears her black checked gothic dress with a small sweetheart neckline and leather boots; Mahshid keeps her own
-//     black leather look. Neither has a tiara or hair bow, so the story still reads as a house of memories;
-//   * the start screen asks which of the two the visitor is, where the family's house asks for her dress
-//     colour. Whoever is chosen walks in front and the other walks beside: choosing the boy swaps the two
-//     places rather than building a second model (see setSwap in src/characters.js).
+//   * the short chart-and-friends story opens first, then the two friends enter the castle together;
+//   * the birthday letter and present are part of this edition, and its garden wish lantern is configured in
+//     nocturnal-content.js;
+//   * Fatemeh wears her black checked gothic dress with a small sweetheart neckline and leather boots; Mahshid
+//     keeps her own black leather look. Neither has a tiara or hair bow;
+//   * the start screen chooses who leads. `keepPair` keeps both friends visible, so they can walk, hold hands,
+//     dance and release a wish lantern together (see setSwap in src/characters.js and main.js).
 //
-// Nothing here is a separate copy of the game: `guest` is false everywhere in the main house, and every
-// branch below is a no-op when it is false. The main link behaves exactly as it did.
+// This module still supplies the route-specific character selection and asset paths; the birthday edition's
+// content and enabled features live in nocturnal-content.js.
 
 /** Path the guest house is served from. Also used by the Pages build (see vite.config.js). */
 export const GUEST_PATH = '/nocturnal-think';

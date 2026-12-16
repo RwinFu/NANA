@@ -42,8 +42,8 @@ const FOLLOW_RATE = 16; // higher means the boy keeps closer to his spot
 const STRIDE = 3.4;
 const HAIR_LIMIT = 1.3; // radians; keeps the hair from folding through the body
 const up = new THREE.Vector3(0, 1, 0);
-// The two-person dances, in the order the dance button cycles through them
-const DANCE_NAMES = ['والس', 'چرخش دونفره', 'دست بالا'];
+// The two-person dances, in the order the dance button cycles through them. Each edition can give them a fitting name.
+const DANCE_NAMES = edition.danceNames ?? ['والس', 'چرخش دونفره', 'دست بالا'];
 
 function part(mesh, parent, x = 0, y = 0, z = 0) {
   mesh.position.set(x, y, z);
@@ -1490,14 +1490,12 @@ const TURN_ACCEL = 60; // radians/second squared: the ramp at the start and the 
     });
   }
 
-  // A guest walks in alone. The start screen asks which of the two the visitor is, and the house keeps that one
-  // and puts the other away: she walks on her own, or he does. The family's house never asks and never hides
-  // anybody, so nothing here is reached for it (it only runs with `guest` true).
+  // The guest start screen asks which friend is leading. Most guest editions show only that character; an edition
+  // with KEEP_PAIR (the birthday house) keeps both visible and lets the selected friend lead the walk.
   //
-  // The rig is always the same couple; `alone` just stops drawing the second character and mirrors her body so
-  // that the hand reaching out into empty air becomes the hand carrying her flowers, on the side away from him.
-  // Emptying the second character's place also puts out everything that was aimed at the pair -- the waves, the
-  // dances -- rather than leaving her dancing with nobody.
+  // The rig is always the same pair. In a solo guest house, `alone` hides the second character and mirrors the
+  // lead's body so her free hand carries flowers instead of reaching into empty space. Pair-only waves and dances
+  // are suppressed there too; KEEP_PAIR leaves them available for the two friends in the birthday edition.
   function setSwap(asHim) {
     activeBoy = asHim;
     if (KEEP_PAIR) alone = false;
@@ -1519,8 +1517,7 @@ const TURN_ACCEL = 60; // radians/second squared: the ramp at the start and the 
     }
     leadName = asHim ? 'boy' : 'princess';
     secondName = asHim ? 'princess' : 'boy';
-    // Nothing to hold, nobody to dance with: the pair's own states are cleared, and stay cleared (see the guard
-    // in animate()), so a key press or a button cannot bring the empty place back into the picture.
+    // Clear the old pose when the selected lead changes; the new lead starts with a neutral, ready-to-interact pair.
     holding = false;
     danceId = -1;
     holdAmount = 0;

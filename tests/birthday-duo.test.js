@@ -21,6 +21,21 @@ test('choosing Mahshid makes her the lead and keeps Fatemeh beside her as both w
   assert.match(characters, /boyTarget\.copy\(rootPos\)\.add\(offsetLocal\)/);
 });
 
+test('the birthday guest route enables friendly hand-holding and party dances for the two visible friends', async () => {
+  const { edition } = await import('../src/nocturnal-content.js');
+  const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
+  assert.equal(edition.keepPair, true);
+  assert.deepEqual(edition.danceNames, ['گام‌های رفاقتی', 'چرخش دوستانه', 'دست‌ها بالا']);
+  assert.match(main, /if \(house\.person && edition\.keepPair !== true\)/,
+    'the solo guest remains guarded, while this birthday edition can interact as a pair');
+  assert.match(main, /const on = hero\.toggleHolding\(\)/);
+  assert.match(main, /const name = hero\.nextDance\(\)/);
+  assert.match(main, /copy\.holdOn/);
+  assert.match(main, /copy\.danceStartLead/);
+  assert.match(characters, /const DANCE_NAMES = edition\.danceNames \?\?/);
+  assert.match(characters, /if \(KEEP_PAIR\) alone = false;/);
+});
+
 test('Fatemeh keeps a curved sternum tattoo and Mahshid wears a black leather suit with trousers', () => {
   assert.match(characters, /function addFatemehTattoo\(/);
   assert.match(characters, /fatemeh-sternum-tattoo/);

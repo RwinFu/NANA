@@ -585,9 +585,10 @@ if (renderer) {
     });
   }
 
-  // The wish lantern: a crate on the little cobbled square round the fountain. Only in her own house; built
-  // before the warm-up below, so its shaders are ready with the rest.
-  if (edition.lantern && !house.person) {
+  // The wish lantern: a crate on the little cobbled square round the fountain. A solo guest does not get a
+  // second-person interaction, but the birthday guest route deliberately keeps both friends present.
+  // Build it before the warm-up below, so its shaders are ready with the rest.
+  if (edition.lantern && (!house.person || edition.keepPair === true)) {
     lantern = createGardenLantern({
       scene,
       camera,
@@ -1786,34 +1787,51 @@ window.addEventListener('keydown', (event) => {
 let coupleUiKey = '';
 function syncCoupleUi() {
   if (!hero) return;
+  const copy = edition.interactionCopy ?? {};
   const holding = hero.isHolding();
   const dance = hero.danceName();
   const key = `${holding}|${dance}`;
   if (key === coupleUiKey) return;
   coupleUiKey = key;
-  dom.holdBtn.textContent = holding ? 'ول کن' : 'دست بگیر';
+  dom.holdBtn.textContent = holding
+    ? (copy.holdReleaseLabel ?? 'ول کن')
+    : (copy.holdLabel ?? 'دست بگیر');
   dom.holdBtn.setAttribute('aria-pressed', String(holding));
-  dom.danceBtn.textContent = dance ? `رقص: ${dance}` : 'رقص';
+  dom.danceBtn.textContent = dance
+    ? `${copy.danceActivePrefix ?? 'رقص: '}${dance}`
+    : (copy.danceLabel ?? 'رقص');
   dom.danceBtn.setAttribute('aria-pressed', String(!!dance));
 }
 
 function toggleHold() {
   if (!hero || trips?.busy) return;
-  if (house.person) { toast(edition.interactionCopy?.holdUnavailable ?? 'اینجا تنها قدم می‌زنی ✨', 2200); return; }
+  // The birthday guest page keeps both friends in the scene; other guest houses still have one character only.
+  if (house.person && edition.keepPair !== true) {
+    toast(edition.interactionCopy?.holdUnavailable ?? 'اینجا تنها قدم می‌زنی ✨', 2200);
+    return;
+  }
   if (riding) { toast('دستاش به فرمونه 🏍️', 2000); return; }
   const on = hero.toggleHolding();
-  toast(on ? 'دستش را گرفت' : 'دستش را رها کرد', 2200);
+  const copy = edition.interactionCopy ?? {};
+  toast(on ? (copy.holdOn ?? 'دستش را گرفت') : (copy.holdOff ?? 'دستش را رها کرد'), 2200);
   syncCoupleUi();
 }
 
 function cycleDance() {
   if (!hero) return;
-  if (house.person) { toast(edition.interactionCopy?.danceUnavailable ?? 'رقص دو نفره است؛ اینجا تنهایی ✨', 2200); return; }
+  // Only editions that keep both characters can offer this pair interaction on the guest route.
+  if (house.person && edition.keepPair !== true) {
+    toast(edition.interactionCopy?.danceUnavailable ?? 'رقص دو نفره است؛ اینجا تنهایی ✨', 2200);
+    return;
+  }
   if (trips?.busy) return;
   if (benchSeated || trips?.seated) { toast('برای رقص اول از نیمکت بلند شو ✨'); return; }
   if (riding) { toast('برای رقص اول از موتور پیاده شو ✨'); return; }
   const name = hero.nextDance();
-  toast(name ? `رقص «${name}»` : 'رقص تمام شد', 2600);
+  const copy = edition.interactionCopy ?? {};
+  toast(name
+    ? `${copy.danceStartLead ?? 'رقص'} «${name}»${copy.danceStartSuffix ?? ''}`
+    : (copy.danceOff ?? 'رقص تمام شد'), 2600);
   syncCoupleUi();
 }
 
@@ -1825,9 +1843,8 @@ $('#letter-btn').addEventListener('click', () => openDialog(dom.letter));
 // envelope, the camera's way back fires it instead (letterView, in frame()), once the view is hers again.
 dom.letter.addEventListener('close', () => { if (!letterView) birds?.event('letter'); });
 
-// What the guest house does not have, it does not offer. The anniversary note is somebody's own message and
-// the letter is theirs to read; a guest gets the house, its photographs, its clip and its music -- and walks it
-// on their own, so the two things that need a second person (his hand, a dance) are not offered either.
+// A solo guest edition without a letter does not offer the letter, hand-holding or pair dances. The birthday
+// route has its own letter and keeps both friends, so it returns here without hiding those controls.
 function hideGuestButtons() {
   if (house.letter) return;
   // The help card lists E as "the frames and the envelope at the end of the hall"; a guest has no envelope.
