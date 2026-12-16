@@ -92,6 +92,7 @@ const dom = {
 
 const store = createStore();
 const coarse = window.matchMedia('(pointer: coarse)').matches;
+document.documentElement.classList.toggle('edition-nocturnal', edition.id === 'nocturnal-think');
 
 // ---------- form ---------------------------------------------------------
 
@@ -526,6 +527,7 @@ if (renderer) {
     fromName: store.get().fromName,
     toName: store.get().toName,
     paragraphs: letterParagraphs,
+    gothic: edition.id === 'nocturnal-think',
     audio,
     // each beat fires its own burst of light where the envelope is, so the opening is not silent
     onBeat: (beat) => {

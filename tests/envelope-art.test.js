@@ -93,3 +93,17 @@ test('the anniversary letter is the letter the owner wrote', () => {
   ]);
   assert.ok(!lines.some((line) => line === 'آروین'), 'the signature is not a paragraph');
 });
+
+test('the gothic birthday envelope is opt-in, and other editions keep the original design', () => {
+  const classic = createEnvelopeShell(3.4, 2.2, null, null);
+  const nocturnal = createEnvelopeShell(3.4, 2.2, null, null, { gothic: true });
+  assert.equal(classic.body.material.color.getHexString(), 'f2e3db');
+  assert.equal(nocturnal.body.material.color.getHexString(), '282631');
+  assert.equal(classic.group.getObjectByName('gothic-envelope-border'), undefined);
+  assert.ok(nocturnal.group.getObjectByName('gothic-envelope-border'));
+  assert.ok(nocturnal.group.getObjectByName('wax-bat-emblem'));
+  assert.ok(nocturnal.group.getObjectByName('gothic-birthday-crescent'));
+  assert.ok(nocturnal.group.getObjectByName('birthday-candle-1'));
+  classic.dispose();
+  nocturnal.dispose();
+});
