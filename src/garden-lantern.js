@@ -100,13 +100,16 @@ export function createGardenLantern({ scene, camera, controls, hero, audio, data
   film.className = 'trip lantern-film';
   const line = document.createElement('p');
   line.className = 'trip-line';
+  line.setAttribute('role', 'status');
+  line.setAttribute('aria-live', 'polite');
+  line.setAttribute('aria-atomic', 'true');
   const who = document.createElement('b');
   who.className = 'trip-who';
   who.textContent = `${data.who ?? 'دانیال'}:`;
   const said = document.createElement('span');
   line.append(who, said);
   film.append(line);
-  document.body.append(film);
+  (document.querySelector('#app') ?? document.body).append(film);
   let lineTimer = 0;
   function showLine(text) {
     hooks.say(said, text);

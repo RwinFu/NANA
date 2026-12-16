@@ -14,8 +14,31 @@ export const edition = {
   postcardNames: 'فاطمه و مهشید', letterSignPrefix: 'با مهر،', townGreeting: birthdayTownGreeting,
   interactionCopy: {
     bench: 'یه مکثِ دوستانه زیر نورهای باغ ✨',
-    holdUnavailable: 'دست‌گرفتن توی این بخش فعال نیست؛ دوستت همین‌جا کنارت می‌مونه ✨',
-    danceUnavailable: 'رقص توی این بخش فعال نیست؛ می‌تونید قاب‌ها و باغ رو با هم بگردید ✨',
+    holdLabel: 'دست بگیر',
+    holdReleaseLabel: 'رها کن',
+    holdOn: 'دستِ هم را گرفتید؛ حالا می‌تونید کنار هم بگردید ✨',
+    holdOff: 'دست‌ها آزاد؛ گشت‌وگذار ادامه داره ✨',
+    danceLabel: 'رقص دوستانه',
+    danceActivePrefix: 'رقص: ',
+    danceStartLead: 'یه رقص دوستانه',
+    danceStartSuffix: ' شروع شد ✨',
+    danceOff: 'رقص تموم شد؛ جشن ادامه داره ✨',
+  },
+  danceNames: ['گام‌های رفاقتی', 'چرخش دوستانه', 'دست‌ها بالا'],
+  lantern: {
+    storageKey: 'fatemeh-mahshid-birthday-v2:wishes',
+    label: 'با هم فانوس آرزو هوا کنیم 🏮',
+    hint: 'کنار فواره، روی میدانچه یه جعبه فانوس هست؛ با هم یه آرزو کنیم 🏮',
+    title: 'فانوس آرزوهای تولد 🏮',
+    placeholder: 'آرزوی قشنگِ امشب‌تون…',
+    release: 'آرزومون رو هوا کنیم 🏮',
+    cancel: 'بعداً',
+    who: 'فاطمه و مهشید',
+    lines: [
+      'فاطمه و مهشید، آرزوتون رو به نور بسپارید…',
+      'این ستاره یادآورِ رفاقت و جشن امشب‌تونه ✨',
+    ],
+    done: 'یه ستاره‌ی تازه برای رفاقتتون روشن شد ✨',
   },
   giftCopy: {
     lines: {

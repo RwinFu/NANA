@@ -55,7 +55,7 @@
     <title>شبِ آرزوها · تولد فاطمه و مهشید</title>
       </head>
   <body>
-    <div id="app">
+    <main id="app">
       <canvas id="scene" aria-label="راهروی سه‌بعدی خاطره‌ها"></canvas>
       <canvas id="fx" aria-hidden="true"></canvas>
       <div class="vignette" aria-hidden="true"></div>
@@ -93,8 +93,8 @@
         </div>
         <div class="hud-actions">
           <button class="chip" id="letter-btn" type="button">نامه</button>
-          <button class="chip" id="hold-btn" type="button" aria-pressed="false" title="دست‌گرفتن در این بخش غیرفعال است (G)">دست بگیر</button>
-          <button class="chip" id="dance-btn" type="button" aria-pressed="false" title="رقص در این بخش غیرفعال است (R)">رقص</button>
+          <button class="chip" id="hold-btn" type="button" aria-pressed="false" title="دست هم را بگیرید یا رها کنید (G)">دست بگیر</button>
+          <button class="chip" id="dance-btn" type="button" aria-pressed="false" title="رقص‌های دوستانه را شروع یا عوض کنید (R)">رقص دوستانه</button>
           <button class="chip icon-chip" id="photo-btn" type="button" aria-label="عکس یادگاری از همین نما">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z" /><circle cx="12" cy="13" r="3.5" /></svg>
           </button>
@@ -194,16 +194,17 @@
           <li><kbd>W A S D</kbd> یا کلیدهای جهت‌نما برای حرکت</li>
           <li><kbd>Shift</kbd> برای دویدن</li>
           <li><kbd>E</kbd> نزدیک قاب‌ها، تعامل را شروع می‌کند</li>
-          <li><kbd>G</kbd> دست‌گرفتن در این بخش غیرفعال است؛ دوستت کنارت می‌ماند</li>
+          <li>کنار فواره، جعبه‌ی فانوس آرزو منتظر است؛ نزدیکش شوید و <kbd>E</kbd> را بزنید 🏮</li>
+          <li><kbd>G</kbd> دست هم را بگیرید یا رها کنید؛ با هم به گشت‌وگذار ادامه بدید</li>
           <li><kbd>Space</kbd> پرش شخصیت انتخاب‌شده. در گوشی: دکمه‌ی پرش سمت چپ پایین</li>
-          <li><kbd>R</kbd> رقص در این بخش غیرفعال است؛ می‌تونید قاب‌ها و باغ رو با هم بگردید</li>
+          <li><kbd>R</kbd> رقص‌های دوستانه را عوض کنید؛ بعد از «دست‌ها بالا» دوباره بزنید تا متوقف شود</li>
           <li>کشیدن ماوس یا انگشت: چرخش دوربین. چرخ ماوس یا دو انگشت: نزدیک و دور</li>
           <li>در گوشی: جوی‌استیک گوشه‌ی پایین برای حرکت</li>
           <li><kbd>Esc</kbd> بستن پنجره‌ها</li>
         </ul>
         <button class="enter small" type="button" data-close><span>متوجه شدم</span></button>
       </dialog>
-    </div>
+    </main>
     <script>
       // Keep startup failures visible even when an ES module fails before main.js can install its own listener.
       (() => {

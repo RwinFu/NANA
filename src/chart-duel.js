@@ -689,7 +689,7 @@ export function createChartDuel({ onDone = () => {}, onDeparture = () => {}, see
           <div><strong>BTC / USDT</strong><small>نمودار شبیه‌سازی‌شده</small></div>
           <div class="duel-chart-controls"><span>۱س</span><span>کندل</span><span>ƒx نشانگرها</span><span>···</span></div>
         </div>
-        <main class="candle-panel duel-panel" id="duel-panel"></main>
+        <div class="candle-panel duel-panel" id="duel-panel"></div>
       </div>
       <aside class="duel-orderbook" id="duel-orderbook" aria-label="دفتر سفارش ساختگی؛ فقط داده‌های بازی">
         <div class="duel-orderbook-head"><strong>دفتر سفارش</strong><small>SIMULATED</small></div>

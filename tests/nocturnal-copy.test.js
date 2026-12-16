@@ -15,6 +15,8 @@ const world = read('src/world.js');
 const motoTrack = read('src/moto-track.js');
 const motorbike = read('src/motorbike.js');
 const nocturnalConfig = read('vite.nocturnal.config.js');
+const chartDuel = read('src/chart-duel.js');
+const gardenLantern = read('src/garden-lantern.js');
 
 const birthdayCopy = [
   edition.brand,
@@ -25,6 +27,8 @@ const birthdayCopy = [
   edition.postcardSubtitle,
   edition.letterSignPrefix,
   Object.values(edition.interactionCopy),
+  edition.danceNames,
+  Object.values(edition.lantern),
   Object.values(edition.giftCopy.lines),
   edition.giftCopy.after,
   edition.flowerShopCopy.sign,
@@ -45,17 +49,25 @@ test('birthday-facing copy names Fatemeh and Mahshid without romantic or unrelat
   assert.equal(defaults.toName, 'فاطمه و مهشید');
 });
 
-test('the start page, active HUD, guide, letter, garden copy and interactive notices use the birthday edition overrides', () => {
+test('the birthday page offers friendly hand and dance interactions with birthday-specific copy', () => {
   assert.equal(edition.trips, undefined, 'the memory-trip dialogue and its name fallbacks are not part of this build');
-  assert.equal(edition.lantern, undefined, 'the garden-lantern dialogue and its name fallback are not part of this build');
+  assert.equal(edition.lantern.storageKey, 'fatemeh-mahshid-birthday-v2:wishes');
+  assert.equal(edition.lantern.who, 'فاطمه و مهشید');
+  assert.deepEqual(edition.danceNames, ['گام‌های رفاقتی', 'چرخش دوستانه', 'دست‌ها بالا']);
   assert.match(html, /برای رفاقتِ شما دوتا/);
   assert.match(html, /دوست داری با کدومشون بازی کنی/);
-  assert.match(html, /دست‌گرفتن در این بخش غیرفعال است/);
-  assert.match(html, /رقص در این بخش غیرفعال است/);
+  assert.match(html, /دست هم را بگیرید یا رها کنید/);
+  assert.match(html, /رقص‌های دوستانه را شروع یا عوض کنید/);
+  assert.match(html, /جعبه‌ی فانوس آرزو منتظر است/);
+  assert.doesNotMatch(html, /در این بخش غیرفعال است/);
+  assert.match(main, /if \(house\.person && edition\.keepPair !== true\)/);
+  assert.match(main, /if \(edition\.lantern && \(!house\.person \|\| edition\.keepPair === true\)\)/);
+  assert.match(main, /copy\.holdOn/);
+  assert.match(main, /copy\.danceStartLead/);
   assert.match(main, /if \(edition\.hudSubtitle\) dom\.hudSub\.textContent = edition\.hudSubtitle/);
   assert.match(main, /edition\.interactionCopy\?\.bench/);
-  assert.match(main, /edition\.interactionCopy\?\.holdUnavailable/);
-  assert.match(main, /edition\.interactionCopy\?\.danceUnavailable/);
+  assert.match(main, /copy\.holdLabel/);
+  assert.match(main, /copy\.danceLabel/);
   assert.match(main, /edition\.postcardNames \?\?/);
   assert.match(main, /edition\.letterSignPrefix \?\?/);
   assert.match(envelope, /edition\.letterSignPrefix \?\?/);
@@ -64,6 +76,15 @@ test('the start page, active HUD, guide, letter, garden copy and interactive not
   assert.match(flowerShop, /edition\.flowerShopCopy\?\.buy/);
   assert.match(flowerShop, /edition\.flowerShopCopy\?\.sign/);
   assert.match(world, /edition\.townGreeting\?\.\(now\)/);
+});
+
+test('the birthday scene and lantern dialogue are exposed through accessible landmarks', () => {
+  assert.match(html, /<main id="app">/);
+  assert.doesNotMatch(chartDuel, /<main\b/, 'the chart region must not nest a second main landmark');
+  assert.match(chartDuel, /root\.setAttribute\('aria-label', 'چارت شب؛ معامله‌ی دونفره'\)/);
+  assert.match(gardenLantern, /line\.setAttribute\('role', 'status'\)/);
+  assert.match(gardenLantern, /line\.setAttribute\('aria-live', 'polite'\)/);
+  assert.match(gardenLantern, /\(document\.querySelector\('#app'\) \?\? document\.body\)\.append\(film\)/);
 });
 
 test('the nocturnal castle sign says FRIENDS’ CASTLE and only the birthday build uses its outline', () => {

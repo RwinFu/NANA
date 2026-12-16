@@ -16,6 +16,7 @@ const { LAYOUT } = await import('../src/world.js');
 const { isSolid, setGardenProps } = await import('../src/controls.js');
 const { grassAllowed } = await import('../src/garden-grass.js');
 const { edition } = await import('../src/nazi-content.js');
+const { edition: birthdayEdition } = await import('../src/nocturnal-content.js');
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 
 function memoryStorage() {
@@ -37,6 +38,22 @@ test('the NAZI edition has its lantern in the garden (not in a memory), with Dan
   assert.doesNotMatch(JSON.stringify(data), /گوشی/);
   // there is no present in this house: the lantern is a wish, not a gift
   assert.doesNotMatch(JSON.stringify(data), /کادو|هدیه|گردنبند/);
+});
+
+test('the birthday edition has a friendship-focused wish lantern and its own versioned wish key', () => {
+  const data = birthdayEdition.lantern;
+  assert.ok(data, 'the birthday house includes the garden lantern');
+  assert.equal(data.storageKey, 'fatemeh-mahshid-birthday-v2:wishes');
+  assert.equal(data.who, 'فاطمه و مهشید');
+  assert.match(data.label, /با هم/);
+  assert.match(data.hint, /فواره/);
+  assert.deepEqual(data.lines, [
+    'فاطمه و مهشید، آرزوتون رو به نور بسپارید…',
+    'این ستاره یادآورِ رفاقت و جشن امشب‌تونه ✨',
+  ]);
+  assert.doesNotMatch(JSON.stringify(data), /دانیال|نازنین|عاشق|با عشق/);
+  assert.match(read('src/main.js'), /if \(edition\.lantern && \(!house\.person \|\| edition\.keepPair === true\)\)/,
+    'the two-person birthday route builds the lantern, while a solo guest route stays excluded');
 });
 
 test('the little cobbled square round the fountain: the crate on it, by the basin, on the path\'s side', () => {
