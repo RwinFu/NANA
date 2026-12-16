@@ -12,6 +12,14 @@ import { formatNumber } from './state.js';
 import { sfx } from './sfx.js';
 import { STORY_BRIDGE, drawStoryRoute } from './story-bridge.js';
 
+export const LOVE_EXIT_CODE = 'love';
+
+export function pushLoveCodeKey(buffer, key) {
+  const letter = String(key || '').toLowerCase();
+  if (!/^[a-z]$/.test(letter)) return '';
+  return `${buffer}${letter}`.slice(-LOVE_EXIT_CODE.length);
+}
+
 export const DUEL = Object.freeze({
   seconds: 60, // the message interrupts this clock at 22 seconds; it is never scored to the end
   countdown: 3, // «۳ ۲ ۱» before the short chart introduction begins
@@ -705,6 +713,12 @@ export function createChartDuel({ onDone = () => {}, onDeparture = () => {}, see
       <i></i><span id="duel-signal-label">جریان زنده</span>
     </div>
     <div class="duel-toast" id="duel-toast" role="status" aria-live="polite"></div>
+    <form class="duel-love-exit" id="duel-love-exit" aria-label="پایان فوری بازی">
+      <label for="duel-love-code">کد پایان</label>
+      <input id="duel-love-code" name="code" type="text" maxlength="12" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="love" aria-label="کد پایان بازی">
+      <button type="submit">رفتن به قلعه</button>
+      <small id="duel-love-status" aria-live="polite">هر وقت خواستی، کد love را تایپ کن.</small>
+    </form>
     <div class="duel-phish-shade" id="duel-phish-shade" hidden aria-hidden="true"></div>
     <section class="duel-phish-toast" id="duel-phish-toast" hidden role="dialog" aria-modal="true" aria-labelledby="duel-phish-sender">
       <header class="duel-teams-bar">
@@ -807,6 +821,9 @@ export function createChartDuel({ onDone = () => {}, onDeparture = () => {}, see
   const turnCount = root.querySelector('#duel-turn-count');
   const turnFill = root.querySelector('#duel-turn-fill');
   const toastEl = root.querySelector('#duel-toast');
+  const loveForm = root.querySelector('#duel-love-exit');
+  const loveInput = root.querySelector('#duel-love-code');
+  const loveStatus = root.querySelector('#duel-love-status');
   const signalMonitor = root.querySelector('#duel-signal-monitor');
   const signalLabel = root.querySelector('#duel-signal-label');
   const phishingShadeEl = root.querySelector('#duel-phish-shade');
@@ -870,6 +887,9 @@ export function createChartDuel({ onDone = () => {}, onDeparture = () => {}, see
   let departureTimer = 0;
   let departureLocked = false;
   let stopped = false;
+  let loveBuffer = '';
+  let loveBufferAt = 0;
+  let loveExitUsed = false;
 
   const traderOf = (id) => traders.find((t) => t.id === id);
   const price = () => market.price;
@@ -1375,7 +1395,39 @@ export function createChartDuel({ onDone = () => {}, onDeparture = () => {}, see
     toastUntil = performance.now() + ms;
   }
 
+  function exitWithLoveCode() {
+    if (loveExitUsed || stopped || phase === 'done') return;
+    loveExitUsed = true;
+    phase = 'done';
+    window.clearTimeout(departureTimer);
+    departureTimer = 0;
+    onDone(true);
+  }
+
+  loveForm.addEventListener('submit', (event) => {
+    event.preventDefault();
+    if (loveInput.value.trim().toLowerCase() === LOVE_EXIT_CODE) {
+      loveStatus.textContent = 'کد پذیرفته شد؛ مستقیم به قلعه می‌روید.';
+      exitWithLoveCode();
+    } else {
+      loveStatus.textContent = 'کد درست نیست؛ دوباره امتحان کن.';
+      loveInput.select();
+    }
+  });
+
   function onKey(event) {
+    // This shortcut is checked before phase-specific controls, so it works on the title, chart, and story screens.
+    const now = performance.now();
+    if (now - loveBufferAt > 1800) loveBuffer = '';
+    loveBufferAt = now;
+    loveBuffer = pushLoveCodeKey(loveBuffer, event.key);
+    if (loveBuffer === LOVE_EXIT_CODE) {
+      event.preventDefault();
+      event.stopPropagation();
+      loveStatus.textContent = 'کد پذیرفته شد؛ مستقیم به قلعه می‌روید.';
+      exitWithLoveCode();
+      return;
+    }
     // the countdown still takes the leverage key (the hands are already on the keys); nothing else
     if (event.repeat || (phase !== 'live' && phase !== 'count')) return;
     for (const s of seats) {

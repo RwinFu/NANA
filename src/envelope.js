@@ -31,7 +31,7 @@ const PAPER_H = 1.9;
 export const BEATS = OPEN_BEATS;
 export const OPEN_TIME = TIMELINE_TIME;
 
-function drawPaper(ctx, w, h, fromName, toName, paragraphs) {
+function drawPaper(ctx, w, h, fromName, toName, paragraphs, gothic = false) {
   // The same paper, ink and border as the reader in style.css (dialog.letter-sheet), so the 3D sheet
   // and the page that takes over from it are one material. If one of these colours changes, the other
   // has to change with it — tests/envelope.test.js compares them.
@@ -43,25 +43,25 @@ function drawPaper(ctx, w, h, fromName, toName, paragraphs) {
   wash.addColorStop(1, 'rgba(243,229,210,0.55)');
   ctx.fillStyle = wash;
   ctx.fillRect(0, 0, w, h);
-  ctx.strokeStyle = '#e6b86f';
+  ctx.strokeStyle = gothic ? '#8f788d' : '#e6b86f';
   ctx.lineWidth = 6;
   ctx.strokeRect(26, 26, w - 52, h - 52);
-  ctx.strokeStyle = 'rgba(150,104,87,0.22)';
+  ctx.strokeStyle = gothic ? 'rgba(92,70,99,0.28)' : 'rgba(150,104,87,0.22)';
   ctx.lineWidth = 2;
   ctx.strokeRect(44, 44, w - 88, h - 88);
   ctx.direction = 'rtl';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
 
-  ctx.fillStyle = '#9c5b60';
+  ctx.fillStyle = gothic ? '#684b65' : '#9c5b60';
   ctx.font = `700 26px ${FONT}`;
   ctx.fillText('نامه‌ای از طرف ' + fromName, w / 2, 70);
 
-  ctx.fillStyle = '#553542';
+  ctx.fillStyle = gothic ? '#342a3b' : '#553542';
   ctx.font = `900 58px ${FONT}`;
   ctx.fillText(`برای ${toName}`, w / 2, 128);
 
-  ctx.strokeStyle = 'rgba(150,104,87,0.2)';
+  ctx.strokeStyle = gothic ? 'rgba(92,70,99,0.24)' : 'rgba(150,104,87,0.2)';
   ctx.lineWidth = 2;
   ctx.beginPath();
   ctx.moveTo(96, 176);
@@ -73,7 +73,7 @@ function drawPaper(ctx, w, h, fromName, toName, paragraphs) {
   // The paragraph that used to be drawn here was a third of the letter pulled out of the middle and set on
   // the paper; the rest of it only appeared once the reader opened over the top, so the sheet and the page
   // disagreed. They are the same letter now: every paragraph, in order, with the signature below.
-  ctx.fillStyle = '#70545a';
+  ctx.fillStyle = gothic ? '#524750' : '#70545a';
   ctx.font = `500 22px ${FONT}`;
   const lines = [];
   for (const part of paragraphs) {
@@ -90,7 +90,7 @@ function drawPaper(ctx, w, h, fromName, toName, paragraphs) {
     if (line) ctx.fillText(line, w / 2, BODY_TOP + i * LEADING);
   });
 
-  ctx.fillStyle = '#9c5b60';
+  ctx.fillStyle = gothic ? '#684b65' : '#9c5b60';
   ctx.font = `700 30px ${FONT}`;
   ctx.fillText(`${edition.letterSignPrefix ?? 'با تمام قلب و وجودم،'} ${fromName}`, w / 2, h - 78);
 }
@@ -100,13 +100,13 @@ function drawPaper(ctx, w, h, fromName, toName, paragraphs) {
 // passes names through, because those are the couple's and can change at run time).
 const LETTER = letterParagraphs;
 
-export function createEnvelope(scene, { fromName, toName, paragraphs = null, audio = null, onBeat = null }) {
+export function createEnvelope(scene, { fromName, toName, paragraphs = null, audio = null, onBeat = null, gothic = false }) {
   const { x, y, z, w, h } = LAYOUT.envelope;
   const group = new THREE.Group();
   group.position.set(x, y, z);
   scene.add(group);
 
-  const shell = createEnvelopeShell(w, h, envelopeNormal(8, 5), envelopeNormal(2.4, 2.4));
+  const shell = createEnvelopeShell(w, h, envelopeNormal(8, 5), envelopeNormal(2.4, 2.4), { gothic });
   group.add(shell.group);
   const { body, flap, flapPivot } = shell;
 
@@ -153,8 +153,8 @@ export function createEnvelope(scene, { fromName, toName, paragraphs = null, aud
   glowCanvas.height = 256;
   const gctx = glowCanvas.getContext('2d');
   const grad = gctx.createRadialGradient(128, 128, 0, 128, 128, 128);
-  grad.addColorStop(0, 'rgba(239,188,189,0.65)');
-  grad.addColorStop(1, 'rgba(239,188,189,0)');
+  grad.addColorStop(0, gothic ? 'rgba(184,168,204,0.56)' : 'rgba(239,188,189,0.65)');
+  grad.addColorStop(1, gothic ? 'rgba(184,168,204,0)' : 'rgba(239,188,189,0)');
   gctx.fillStyle = grad;
   gctx.fillRect(0, 0, 256, 256);
   const glowTex = new THREE.CanvasTexture(glowCanvas);
@@ -201,7 +201,7 @@ export function createEnvelope(scene, { fromName, toName, paragraphs = null, aud
   }
 
   function setNames(from, to, lines) {
-    drawPaper(paperCanvas.getContext('2d'), paperCanvas.width, paperCanvas.height, from, to, lines);
+    drawPaper(paperCanvas.getContext('2d'), paperCanvas.width, paperCanvas.height, from, to, lines, gothic);
     paperTex.needsUpdate = true;
   }
   setNames(fromName, toName, paragraphs ?? LETTER);

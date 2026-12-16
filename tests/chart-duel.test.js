@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import {
-  DUEL, DUEL_PLAYERS, PHISHING_EVENT, phishingIncidentStage, phishingVisibleMessageCount, phishingTypingVisible,
+  DUEL, DUEL_PLAYERS, PHISHING_EVENT, LOVE_EXIT_CODE, pushLoveCodeKey, phishingIncidentStage, phishingVisibleMessageCount, phishingTypingVisible,
   phishingTerminalVisibleCount,
   duelTurnState, createMarket, createTrader, openPosition, closePosition, settleTurnPosition,
   checkLiquidation, pnlOf, equityOf, liquidationPrice, notionalOf, createRng, tradeExpired,
@@ -39,6 +39,17 @@ function recordingContext() {
   });
   return { ctx, strokeWidths };
 }
+
+
+test('typing love exits the chart mini-game immediately from any phase', () => {
+  assert.equal(LOVE_EXIT_CODE, 'love');
+  let buffer = '';
+  for (const letter of 'LOVE') buffer = pushLoveCodeKey(buffer, letter);
+  assert.equal(buffer, LOVE_EXIT_CODE);
+  assert.match(source, /This shortcut is checked before phase-specific controls/);
+  assert.match(source, /onDone\(true\)/);
+  assert.match(source, /duel-love-exit/);
+});
 
 test('the opening chart is a short, unscored introduction with the trade mechanics intact', () => {
   assert.equal(DUEL.seconds, 60, 'the market clock no longer has enough room for its intro');

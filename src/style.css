@@ -2945,3 +2945,29 @@ dialog.lantern-sheet {
   .chart-duel .duel-puzzle-actions button.is-wrong { animation: none !important; }
   .chart-duel .duel-terminal-code-pattern { transition: none !important; }
 }
+
+/* Compact always-available exit for the nocturnal chart prelude. */
+.chart-duel .duel-love-exit { position: fixed; z-index: 130; inset-inline-start: max(10px, env(safe-area-inset-left)); bottom: max(10px, env(safe-area-inset-bottom)); display: grid; grid-template-columns: auto minmax(72px, 110px) auto; align-items: center; gap: 6px; width: max-content; max-width: calc(100vw - 20px); padding: 7px 9px; border: 1px solid rgba(187, 166, 203, .27); border-radius: 14px; color: #d3c9df; background: rgba(12, 14, 29, .82); box-shadow: 0 6px 24px rgba(0, 0, 0, .22); backdrop-filter: blur(10px); font: 11px 'Vazirmatn Variable', Vazirmatn, sans-serif; }
+.chart-duel .duel-love-exit label { white-space: nowrap; }
+.chart-duel .duel-love-exit input { min-width: 0; width: 100%; padding: 6px 8px; border: 1px solid rgba(198, 174, 211, .3); border-radius: 9px; color: #fff3df; background: rgba(0, 0, 0, .24); direction: ltr; text-align: center; font: inherit; }
+.chart-duel .duel-love-exit input:focus-visible { outline: 2px solid #c5a0d6; outline-offset: 2px; }
+.chart-duel .duel-love-exit button { padding: 6px 9px; border: 1px solid rgba(198, 174, 211, .3); border-radius: 9px; color: #f6e9ff; background: rgba(122, 90, 137, .25); font: inherit; white-space: nowrap; cursor: pointer; }
+.chart-duel .duel-love-exit button:hover { background: rgba(148, 106, 166, .4); }
+.chart-duel .duel-love-exit small { grid-column: 1 / -1; color: #a99bb2; font-size: 10px; line-height: 1.35; }
+@media (max-width: 560px) {
+  .chart-duel .duel-love-exit { grid-template-columns: auto minmax(58px, 1fr) auto; gap: 4px; padding: 5px 6px; font-size: 10px; }
+}
+
+/* The physical paper keeps its warm birthday tone; only the nocturnal edition gets the gothic finish. */
+html.edition-nocturnal dialog.letter-sheet {
+  border-color: #8f788d;
+  background: repeating-linear-gradient(0deg, rgba(81, 62, 83, .03) 0 1px, transparent 1px 7px), linear-gradient(135deg, #f5f0e9, #e9e0e8);
+  box-shadow: 0 30px 90px rgba(5, 5, 14, .72), inset 0 0 0 7px rgba(255, 252, 242, .45), inset 0 0 0 8px rgba(83, 62, 90, .2);
+}
+html.edition-nocturnal dialog.letter-sheet .close { color: #49364e; background: rgba(73, 54, 78, .08); }
+html.edition-nocturnal dialog.letter-sheet .close:hover { background: rgba(73, 54, 78, .16); }
+html.edition-nocturnal dialog.letter-sheet h2 { color: #342a3b; }
+html.edition-nocturnal dialog.letter-sheet .letter-body p, html.edition-nocturnal dialog.letter-sheet .letter-sign { color: #524750; }
+html.edition-nocturnal dialog.letter-sheet .finale-kicker, html.edition-nocturnal dialog.letter-sheet .letter-sign strong { color: #684b65; }
+html.edition-nocturnal dialog.letter-sheet .letter-body { border-color: rgba(92, 70, 99, .24); }
+html.edition-nocturnal dialog.letter-sheet::after { border-color: rgba(92, 70, 99, .24); }
