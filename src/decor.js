@@ -8,13 +8,29 @@ import * as THREE from 'three';
 import { LAYOUT } from './world.js';
 import { stoneNormal, giltNormal } from './architecture.js';
 import { outdoorNormal } from './outdoor-textures.js';
+import { worldPalette } from './palette.js';
+
+const gardenPalette = worldPalette.garden;
+const hallPalette = worldPalette.hall;
+const decorPalette = worldPalette.decor;
 
 // A round stone fountain in the garden. controls.js treats it as solid so the couple walks around it.
 export const FOUNTAIN = { x: -14, z: 8, r: 1.6 };
 export const GARDEN_BENCH = { x: -14, z: 11.4, halfWidth: 1.15, halfDepth: 0.38 };
 
+// The mist is a deliberately testable layout: every patch stays outside the central walking corridor.
+export const GARDEN_MIST_LAYOUT = Object.freeze([
+  Object.freeze({ x: 18.9, z: 3.4, width: 5.4, depth: 1.7 }),
+  Object.freeze({ x: 19.1, z: 7.7, width: 5.8, depth: 1.8 }),
+  Object.freeze({ x: 19.2, z: 12.2, width: 5.6, depth: 1.7 }),
+  Object.freeze({ x: 18.8, z: 16.8, width: 6.0, depth: 1.8 }),
+  Object.freeze({ x: 18.2, z: 21.4, width: 6.2, depth: 1.9 }),
+  Object.freeze({ x: 13.0, z: 24.5, width: 4.8, depth: 1.5 }),
+  Object.freeze({ x: 17.7, z: 24.2, width: 5.5, depth: 1.6 }),
+]);
+
 const LIGHT_SPOTS = [-8, -19, -30]; // the chandeliers, see world.js
-const GOLD = '#d9a441';
+const GOLD = hallPalette.floorInlay;
 
 function canvasTexture(width, height, draw) {
   const canvas = document.createElement('canvas');
@@ -65,8 +81,8 @@ function crystalTexture() {
   return canvasTexture(128, 128, (ctx, w, h) => {
     const g = ctx.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2);
     g.addColorStop(0, 'rgba(255,255,255,1)');
-    g.addColorStop(0.3, 'rgba(255,190,225,0.7)');
-    g.addColorStop(1, 'rgba(255,150,200,0)');
+    g.addColorStop(0.3, decorPalette.flashMid);
+    g.addColorStop(1, decorPalette.flashEdge);
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, w, h);
     // a four-point crystal star
@@ -88,7 +104,7 @@ function crystalTexture() {
 function buildDoorFlash(scene) {
   const mat = new THREE.SpriteMaterial({
     map: crystalTexture(),
-    color: '#ffc4e1',
+    color: decorPalette.doorFlash,
     transparent: true,
     opacity: 0,
     depthWrite: false,
@@ -145,7 +161,7 @@ function buildHeartShower(scene) {
   const mat = new THREE.PointsMaterial({
     size: 0.2,
     map: heartTexture(),
-    color: '#ff8fc0',
+    color: decorPalette.heartParticle,
     transparent: true,
     depthWrite: false,
     sizeAttenuation: true,
@@ -186,7 +202,7 @@ function buildHeartShower(scene) {
 // ---------- light shafts and dust -------------------------------------------
 function buildShafts(scene) {
   const shaftMat = new THREE.ShaderMaterial({
-    uniforms: { tint: { value: new THREE.Color('#ffd7a0') }, strength: { value: 0.085 } },
+    uniforms: { tint: { value: new THREE.Color(hallPalette.shafts) }, strength: { value: 0.085 } },
     transparent: true,
     depthWrite: false,
     blending: THREE.AdditiveBlending,
@@ -234,7 +250,7 @@ function buildDust(scene) {
   const mat = new THREE.PointsMaterial({
     size: 0.05,
     map: dotTexture(),
-    color: '#ffe6b8',
+    color: hallPalette.dust,
     transparent: true,
     opacity: 0.75,
     depthWrite: false,
@@ -249,7 +265,7 @@ function buildDust(scene) {
 // ---------- hall glow for the envelope ---------------------------------------
 function buildEnvelopeGlow(scene) {
   const env = LAYOUT.envelope;
-  const glow = new THREE.Sprite(additive(dotTexture('rgba(255,220,170,1)', 'rgba(255,200,150,0)'), 0.28));
+  const glow = new THREE.Sprite(additive(dotTexture(decorPalette.envelopeGlowCore, decorPalette.envelopeGlowEdge), 0.28));
   glow.scale.set(6.2, 4.2, 1);
   glow.position.set(env.x, env.y + env.h * 0.5, env.z + 0.5);
   scene.add(glow);
@@ -262,7 +278,7 @@ function buildFountain(scene) {
   group.position.set(FOUNTAIN.x, 0, FOUNTAIN.z);
   scene.add(group);
 
-  const stone = new THREE.MeshStandardMaterial({ color: '#e8dcea', roughness: 0.88, side: THREE.DoubleSide, normalMap: stoneNormal(2, 1), normalScale: new THREE.Vector2(0.3, 0.3) });
+  const stone = new THREE.MeshStandardMaterial({ color: decorPalette.fountainStone, roughness: 0.88, side: THREE.DoubleSide, normalMap: stoneNormal(2, 1), normalScale: new THREE.Vector2(0.3, 0.3) });
   const wall = new THREE.Mesh(new THREE.CylinderGeometry(FOUNTAIN.r, FOUNTAIN.r, 0.5, 40, 1, true), stone);
   wall.position.y = 0.25;
   group.add(wall);
@@ -270,13 +286,13 @@ function buildFountain(scene) {
   rim.rotation.x = -Math.PI / 2;
   rim.position.y = 0.5;
   group.add(rim);
-  const bottom = new THREE.Mesh(new THREE.CircleGeometry(FOUNTAIN.r - 0.02, 40), new THREE.MeshStandardMaterial({ color: '#2d2440', roughness: 0.9 }));
+  const bottom = new THREE.Mesh(new THREE.CircleGeometry(FOUNTAIN.r - 0.02, 40), new THREE.MeshStandardMaterial({ color: decorPalette.fountainBottom, roughness: 0.9 }));
   bottom.rotation.x = -Math.PI / 2;
   bottom.position.y = 0.05;
   group.add(bottom);
 
   const waterNormal = outdoorNormal('water', 2, 2);
-  const waterMat = new THREE.MeshStandardMaterial({ color: '#365779', roughness: 0.26, metalness: 0.18, emissive: '#0b1a2e', emissiveIntensity: 0.4, normalMap: waterNormal, normalScale: new THREE.Vector2(0.18, 0.18) });
+  const waterMat = new THREE.MeshStandardMaterial({ color: decorPalette.water, roughness: 0.26, metalness: 0.18, emissive: decorPalette.waterGlow, emissiveIntensity: 0.4, normalMap: waterNormal, normalScale: new THREE.Vector2(0.18, 0.18) });
   const water = new THREE.Mesh(new THREE.CircleGeometry(FOUNTAIN.r - 0.14, 40), waterMat);
   water.rotation.x = -Math.PI / 2;
   water.position.y = 0.42;
@@ -285,9 +301,9 @@ function buildFountain(scene) {
   // the moon's reflection: a soft pale streak that shimmers on the water
   const moonTex = canvasTexture(128, 64, (ctx, w, h) => {
     const g = ctx.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2);
-    g.addColorStop(0, 'rgba(255,246,220,1)');
-    g.addColorStop(0.5, 'rgba(255,240,210,0.35)');
-    g.addColorStop(1, 'rgba(255,240,210,0)');
+    g.addColorStop(0, decorPalette.moonReflection);
+    g.addColorStop(0.5, decorPalette.moonReflectionMid);
+    g.addColorStop(1, decorPalette.moonReflectionEdge);
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, w, h);
   });
@@ -316,7 +332,7 @@ function buildFountain(scene) {
   // ripples that spread out from the middle of the basin
   const rippleGeo = new THREE.RingGeometry(0.92, 1, 40);
   const ripples = [0, 0.5, 1].map(() => {
-    const mat = new THREE.MeshBasicMaterial({ color: '#dfe9ff', transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, fog: false });
+    const mat = new THREE.MeshBasicMaterial({ color: decorPalette.ripple, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, fog: false });
     const ring = new THREE.Mesh(rippleGeo, mat);
     ring.rotation.x = -Math.PI / 2;
     ring.position.set(0, 0.44, 0);
@@ -337,7 +353,7 @@ function buildFountain(scene) {
   dropGeo.setAttribute('position', new THREE.BufferAttribute(dropPos, 3));
   const drop = new THREE.Points(
     dropGeo,
-    new THREE.PointsMaterial({ size: 0.06, map: dotTexture(), color: '#dff4ff', transparent: true, opacity: 0.9, depthWrite: false, sizeAttenuation: true })
+    new THREE.PointsMaterial({ size: 0.06, map: dotTexture(), color: decorPalette.spray, transparent: true, opacity: 0.9, depthWrite: false, sizeAttenuation: true })
   );
   group.add(drop);
 
@@ -369,7 +385,7 @@ function buildFlowers(scene) {
   const geo = new THREE.IcosahedronGeometry(0.09, 0);
   const mat = new THREE.MeshStandardMaterial({ roughness: 0.8, flatShading: true });
   const mesh = new THREE.InstancedMesh(geo, mat, count);
-  const colours = ['#ff8fb8', '#c9a7ff', '#fff4fb', '#ffc2d9', '#ffe08a', '#e7a0b8'];
+  const colours = decorPalette.flowers;
   const dummy = new THREE.Object3D();
   const c = new THREE.Color();
   const flowers = [];
@@ -408,8 +424,8 @@ function buildGardenBench(scene) {
   const group = new THREE.Group();
   group.position.set(GARDEN_BENCH.x, 0, GARDEN_BENCH.z);
   scene.add(group);
-  const wood = new THREE.MeshStandardMaterial({ color: '#775043', roughness: 0.82, normalMap: outdoorNormal('bark', 1, 1), normalScale: new THREE.Vector2(0.16, 0.16) });
-  const metal = new THREE.MeshStandardMaterial({ color: '#b88a5e', metalness: 0.55, roughness: 0.48, normalMap: giltNormal(2, 2), normalScale: new THREE.Vector2(0.14, 0.14) });
+  const wood = new THREE.MeshStandardMaterial({ color: decorPalette.benchWood, roughness: 0.82, normalMap: outdoorNormal('bark', 1, 1), normalScale: new THREE.Vector2(0.16, 0.16) });
+  const metal = new THREE.MeshStandardMaterial({ color: decorPalette.benchMetal, metalness: 0.55, roughness: 0.48, normalMap: giltNormal(2, 2), normalScale: new THREE.Vector2(0.14, 0.14) });
   const part = (w, h, d, x, y, z, mat) => {
     const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
     mesh.position.set(x, y, z);
@@ -422,7 +438,7 @@ function buildGardenBench(scene) {
     part(0.08, 0.72, 0.08, x, 0.87, 0.3, metal);
   });
   const flowerGeo = new THREE.IcosahedronGeometry(0.12, 0);
-  const flowerMat = new THREE.MeshStandardMaterial({ color: '#edb6c8', roughness: 0.85 });
+  const flowerMat = new THREE.MeshStandardMaterial({ color: decorPalette.benchFlower, roughness: 0.85 });
   [-1, 1].forEach((side) => {
     for (let i = 0; i < 3; i += 1) {
       const flower = new THREE.Mesh(flowerGeo, flowerMat);
@@ -430,9 +446,138 @@ function buildGardenBench(scene) {
       group.add(flower);
     }
   });
-  const light = new THREE.PointLight('#ffca9c', 2.2, 4, 2);
+  const light = new THREE.PointLight(gardenPalette.benchLight, 2.2, 4, 2);
   light.position.set(0, 1.6, 0);
   group.add(light);
+}
+
+// Low moon mist: soft ground patches only at the outer eastern and far garden borders.
+// The central stepping-stone walk, fountain square and west-side lane stay completely clear.
+function buildGardenMist(scene) {
+  if (gardenPalette.mistOpacity <= 0) return { update() {} };
+
+  const tex = canvasTexture(256, 80, (ctx, w, h) => {
+    const g = ctx.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2);
+    g.addColorStop(0, gardenPalette.mistCore);
+    g.addColorStop(0.52, gardenPalette.mistMid);
+    g.addColorStop(1, gardenPalette.mistEdge);
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, w, h);
+  });
+  tex.colorSpace = THREE.NoColorSpace;
+  const material = new THREE.MeshBasicMaterial({
+    map: tex, color: gardenPalette.mistColor, transparent: true,
+    opacity: gardenPalette.mistOpacity, depthWrite: false, side: THREE.DoubleSide,
+    blending: THREE.NormalBlending, fog: false,
+  });
+  const patches = GARDEN_MIST_LAYOUT.map(({ x, z, width, depth }, i) => {
+    const patch = new THREE.Mesh(new THREE.PlaneGeometry(width, depth), material);
+    patch.rotation.x = -Math.PI / 2;
+    patch.position.set(x, 0.035, z);
+    patch.name = 'garden-edge-mist';
+    scene.add(patch);
+    return { patch, x, z, phase: i * 1.37 };
+  });
+
+  return {
+    update(t) {
+      patches.forEach(({ patch, x, z, phase }) => {
+        patch.position.x = x + Math.sin(t * 0.08 + phase) * 0.12;
+        patch.position.z = z + Math.cos(t * 0.07 + phase) * 0.08;
+      });
+    },
+  };
+}
+
+// A restrained Gothic rose border between the walk and the outer planting beds. It is decoration
+// only: every bed sits more than three metres from the stepping-stone centreline and adds no collider.
+function buildRoseBeds(scene) {
+  if (worldPalette.style !== 'moonlit-gothic') return null;
+
+  const bedZ = [3.8, 8.0, 12.2, 16.4, 20.6];
+  const beds = [-1, 1].flatMap((side) => bedZ.map((z, i) => ({ x: side * 3.55, z, phase: i + (side > 0 ? 0.5 : 0) })));
+  const baseGeo = new THREE.IcosahedronGeometry(0.5, 0);
+  const baseMat = new THREE.MeshStandardMaterial({ color: gardenPalette.bush, roughness: 0.96, flatShading: true });
+  const bases = new THREE.InstancedMesh(baseGeo, baseMat, beds.length);
+  bases.name = 'gothic-rose-bed-foliage';
+
+  const bloomGeo = new THREE.SphereGeometry(1, 10, 8);
+  const petalMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.72, flatShading: true });
+  const petalsPerBloom = 5;
+  const bloomsPerBed = 3;
+  const petalCount = beds.length * bloomsPerBed * petalsPerBloom;
+  const petals = new THREE.InstancedMesh(bloomGeo, petalMat, petalCount);
+  petals.name = 'gothic-dark-rose-petals';
+  const heartGeo = new THREE.SphereGeometry(1, 8, 6);
+  const heartMat = new THREE.MeshStandardMaterial({ color: gardenPalette.roseCenter, roughness: 0.75 });
+  const hearts = new THREE.InstancedMesh(heartGeo, heartMat, beds.length * bloomsPerBed);
+  hearts.name = 'gothic-dark-rose-centres';
+
+  const stemGeo = new THREE.CylinderGeometry(0.018, 0.026, 0.54, 6);
+  const stemMat = new THREE.MeshStandardMaterial({ color: gardenPalette.roseLeaf, roughness: 0.9 });
+  const stems = new THREE.InstancedMesh(stemGeo, stemMat, beds.length * bloomsPerBed);
+  stems.name = 'gothic-rose-stems';
+  const leafGeo = new THREE.IcosahedronGeometry(0.16, 0);
+  const leafMat = new THREE.MeshStandardMaterial({ color: gardenPalette.roseLeaf, roughness: 0.9, flatShading: true });
+  const leaves = new THREE.InstancedMesh(leafGeo, leafMat, beds.length * 2);
+  leaves.name = 'gothic-rose-leaves';
+
+  const dummy = new THREE.Object3D();
+  let petalIndex = 0, heartIndex = 0, stemIndex = 0, leafIndex = 0;
+  const bloomOffsets = [[-0.28, -0.08], [0, 0.12], [0.28, -0.04]];
+  const roseColors = gardenPalette.rosePetals;
+  beds.forEach((bed, bedIndex) => {
+    dummy.position.set(bed.x, 0.32, bed.z);
+    dummy.scale.set(1.25, 0.72, 0.9);
+    dummy.rotation.set(0, bed.phase * 0.15, 0);
+    dummy.updateMatrix();
+    bases.setMatrixAt(bedIndex, dummy.matrix);
+
+    for (const [dx, dz] of bloomOffsets) {
+      const bloomX = bed.x + dx;
+      const bloomZ = bed.z + dz;
+      const bloomY = 0.91 + ((bedIndex + heartIndex) % 2) * 0.025;
+      dummy.position.set(bloomX, bloomY - 0.23, bloomZ);
+      dummy.scale.set(1, 1, 1);
+      dummy.rotation.set(0, 0, 0);
+      dummy.updateMatrix();
+      stems.setMatrixAt(stemIndex++, dummy.matrix);
+
+      dummy.position.set(bloomX, bloomY + 0.025, bloomZ);
+      dummy.scale.set(0.058, 0.05, 0.058);
+      dummy.updateMatrix();
+      hearts.setMatrixAt(heartIndex++, dummy.matrix);
+
+      const roseColor = new THREE.Color(roseColors[(bedIndex + heartIndex) % roseColors.length]);
+      for (let petal = 0; petal < petalsPerBloom; petal += 1) {
+        const angle = (petal / petalsPerBloom) * Math.PI * 2;
+        dummy.position.set(bloomX + Math.cos(angle) * 0.075, bloomY, bloomZ + Math.sin(angle) * 0.075);
+        dummy.scale.set(0.105, 0.06, 0.08);
+        dummy.rotation.set(0, -angle, 0);
+        dummy.updateMatrix();
+        petals.setMatrixAt(petalIndex, dummy.matrix);
+        petals.setColorAt(petalIndex, roseColor);
+        petalIndex += 1;
+      }
+    }
+
+    [-1, 1].forEach((side) => {
+      dummy.position.set(bed.x + side * 0.32, 0.55, bed.z + side * 0.12);
+      dummy.scale.set(1.2, 0.55, 1.5);
+      dummy.rotation.set(0, side * 0.65, 0);
+      dummy.updateMatrix();
+      leaves.setMatrixAt(leafIndex++, dummy.matrix);
+    });
+  });
+
+  bases.instanceMatrix.needsUpdate = true;
+  petals.instanceMatrix.needsUpdate = true;
+  petals.instanceColor.needsUpdate = true;
+  hearts.instanceMatrix.needsUpdate = true;
+  stems.instanceMatrix.needsUpdate = true;
+  leaves.instanceMatrix.needsUpdate = true;
+  scene.add(bases, petals, hearts, stems, leaves);
+  return { beds };
 }
 
 // ---------- creatures that circle the princess -------------------------------
@@ -467,7 +612,7 @@ function buildCreatures(scene) {
   const butterflyBody = new THREE.CapsuleGeometry(0.012, 0.09, 3, 6);
   butterflyBody.rotateX(Math.PI / 2); // along +z, the way the creature flies
   const bodyMat = new THREE.MeshStandardMaterial({ color: '#2a1f2e', roughness: 0.6 });
-  const butterflyColours = ['#ff9ac1', '#ffd3e6', '#c9a7ff', '#fff3c4', '#ffb3d9', '#9fd8ff'];
+  const butterflyColours = gardenPalette.butterflies;
   // three butterflies circle the princess (half as many as before)
   for (let i = 0; i < 3; i += 1) {
     const wingMat = new THREE.MeshBasicMaterial({ color: butterflyColours[i], side: THREE.DoubleSide, transparent: true, opacity: 0.92, depthWrite: false });
@@ -643,6 +788,8 @@ export function buildDecor(scene, { hero }) {
   const doorFlash = buildDoorFlash(scene);
   const fountain = buildFountain(scene);
   const flowers = buildFlowers(scene);
+  buildRoseBeds(scene);
+  const gardenMist = buildGardenMist(scene);
   buildGardenBench(scene);
   const creatures = buildCreatures(scene);
   const sparkles = buildHairSparkles(scene);
@@ -685,6 +832,7 @@ export function buildDecor(scene, { hero }) {
 
       fountain.update(t, dt);
       flowers.update(t);
+      gardenMist.update(t);
 
       // circling creatures: they follow the princess, a little behind her position
       if (!centre.ready) {

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { castleStone } from './palette.js';
+import { castleStone, castleTheme } from './palette.js';
 import { stoneMaterial, tileMaterial, stoneBox, stonePanel, gableRoof, TILE } from './castle-stone.js';
 
 // The outside of the castle behind its pretty front: the two side walls of the gallery hall, the
@@ -56,16 +56,17 @@ export function buildCastleOuter(scene, track, { hallHalfWidth = 3.85, spring = 
   const plinthStone = track(stoneMaterial({ color: castleStone.plinth, tone: 194, seed: 37, rows: 5, normal: 0.7 }));
   const trimStone = track(stoneMaterial({ color: castleStone.trim, tone: 226, seed: 43, rows: 8, normal: 0.45, roughness: 0.8 }));
   const wallStone2 = track(stoneMaterial({ color: castleStone.wallShade, tone: 204, seed: 91, rows: 7, normal: 0.6 }));
-  const roofTiles = track(tileMaterial({ color: '#d79ab0', tone: 170, seed: 51, roughness: 0.6 }));
-  const roomTiles = track(tileMaterial({ color: '#a9b6c4', tone: 140, seed: 57, roughness: 0.62 }));
-  // a slot: near-black, but with a little sheen, so it reads as depth rather than a cut-out
-  const darkMat = track(new THREE.MeshStandardMaterial({ color: '#1b1420', roughness: 0.55, metalness: 0.15 }));
-  // dark leaded glass, with a faint warm reflection so it is glass and not a black hole
-  const paneMat = track(new THREE.MeshStandardMaterial({ color: '#241a2c', roughness: 0.25, metalness: 0.35, emissive: '#3a2418', emissiveIntensity: 0.35 }));
+  const roofTiles = track(tileMaterial({ color: castleTheme.outerRoof, tone: 170, seed: 51, roughness: 0.6 }));
+  const roomTiles = track(tileMaterial({ color: castleTheme.roomRoof, tone: 140, seed: 57, roughness: 0.62 }));
+  const details = castleTheme.details;
+  // A deep slot with enough colour to read as a shadowed opening, not a cut-out.
+  const darkMat = track(new THREE.MeshStandardMaterial({ color: details.slot, roughness: 0.55, metalness: 0.15 }));
+  // Leaded glass keeps a faintly lit reflection so it reads as glass rather than a black hole.
+  const paneMat = track(new THREE.MeshStandardMaterial({ color: details.outerGlass, roughness: 0.25, metalness: 0.35, emissive: details.outerGlassGlow, emissiveIntensity: details.outerGlassGlowIntensity }));
   // contact shadow at the foot of a wall, so the stone sits on the ground instead of floating on it
   const footShade = track(new THREE.MeshBasicMaterial({ color: '#0a0710', transparent: true, opacity: 0.3, depthWrite: false }));
   // a translucent smudge for weathered stone: no map, just a darker tint that fades upward
-  const streakMat = track(new THREE.MeshBasicMaterial({ color: '#8f8074', transparent: true, opacity: 0.1, depthWrite: false }));
+  const streakMat = track(new THREE.MeshBasicMaterial({ color: details.streak, transparent: true, opacity: 0.1, depthWrite: false }));
 
   const wallX = hallHalfWidth + 0.3; // the inside wall's outer face
   const wallT = 0.34; // the thickness of the stone we add outside it

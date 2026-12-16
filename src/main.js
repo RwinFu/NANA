@@ -237,6 +237,12 @@ let bootFailed = false;
 function reportBootFailure(err) {
   if (bootFailed) return;
   bootFailed = true;
+  if (dom.intro) {
+    dom.intro.hidden = false;
+    dom.intro.classList.remove('is-leaving', 'flight-only');
+    dom.intro.classList.add('is-ready');
+    dom.intro.style.zIndex = '200'; // above the chart prelude too, if the scene fails before that screen opens
+  }
   if (dom.webgl) {
     dom.webgl.textContent = 'صحنه بالا نیامد. یک بار صفحه را نو کن؛ اگر باز هم همین‌طور بود، این خطا را بفرست: ' + (err && err.message ? err.message : String(err));
     dom.webgl.hidden = false;
@@ -462,10 +468,10 @@ if (renderer) {
   if (necklace) hero.dressSpace.add(necklace.worn);
   // Start in the garden, not at the origin: the origin is the middle of the door, and the couple sank into it before the walk began
   hero.root.position.copy(LAYOUT.spawn);
-  // Their motorbike, parked in the garden (only an edition that has one, and only in the family's house: a
-  // guest walks in alone, and the bike is for two). Built before the environment map is handed out, so its
-  // paint and chrome get the same reflections as the characters.
-  if (edition.motorbike && !house.person) {
+  // Their motorbike and track. A guest edition may also have the bike when it deliberately keeps both riders
+  // visible (the nocturnal birthday house does); a solo guest edition still does not get a two-person vehicle.
+  // Built before the environment map is handed out, so its paint and chrome get the same reflections as the characters.
+  if (edition.motorbike && (!house.person || edition.keepPair === true)) {
     // the bike lives at its track, east of the garden, and is only ridden there
     motoTrack = buildMotoTrack(scene);
     setTrack({
@@ -476,8 +482,8 @@ if (renderer) {
     });
     lapTimer = createLapTimer();
     const park = TRACK.pit;
-    motorbike = createMotorbike({ color: edition.motorbike.color });
-    ride = createRide({ x: park.x, z: park.z, heading: park.heading });
+    motorbike = createMotorbike({ color: edition.motorbike.color, style: edition.motorbike.style });
+    ride = createRide({ x: park.x, z: park.z, heading: park.heading }, motorbike.spec);
     motorbike.setStand(true);
     motorbike.pose(ride.state);
     scene.add(motorbike.group);
@@ -960,6 +966,8 @@ $('#finale-photo').addEventListener('click', () => openPostcard());
 // Letter (shown after the envelope opens)
 function fillLetter(state) {
   $('#letter-title').textContent = `برای ${state.toName}`;
+  const signaturePrefix = $('#letter-sign-prefix');
+  if (signaturePrefix) signaturePrefix.textContent = edition.letterSignPrefix ?? 'با تمام قلب و وجودم،';
   $('#letter-from-sign').textContent = state.fromName;
   $('#letter-body').replaceChildren(
     ...letterParagraphs.map((text) => {
@@ -1063,7 +1071,7 @@ async function openPostcard() {
     const canvas = await composePostcard({
       snapshot,
       title: edition.brand,
-      names: `${s.fromName} & ${s.toNameJoint ?? s.toName}`,
+      names: edition.postcardNames ?? `${s.fromName} & ${s.toNameJoint ?? s.toName}`,
       subtitle: edition.postcardSubtitle,
     });
     const blob = await canvasToBlob(canvas);
@@ -1232,7 +1240,7 @@ function toggleBench() {
   if (benchSeated) {
     world.burstHearts(new THREE.Vector3(GARDEN_BENCH.x, 1.1, GARDEN_BENCH.z), 5);
     audio.chime(523.25);
-    toast('یه لحظه‌ی آروم، فقط برای ما دوتا ❤️', 3500);
+    toast(edition.interactionCopy?.bench ?? 'یه لحظه‌ی آروم، فقط برای ما دوتا ❤️', 3500);
   } else {
     toast('دوباره بریم خونه‌مون رو بگردیم ✨', 2200);
   }
@@ -1791,7 +1799,7 @@ function syncCoupleUi() {
 
 function toggleHold() {
   if (!hero || trips?.busy) return;
-  if (house.person) { toast('اینجا تنها قدم می‌زنی ✨', 2200); return; }
+  if (house.person) { toast(edition.interactionCopy?.holdUnavailable ?? 'اینجا تنها قدم می‌زنی ✨', 2200); return; }
   if (riding) { toast('دستاش به فرمونه 🏍️', 2000); return; }
   const on = hero.toggleHolding();
   toast(on ? 'دستش را گرفت' : 'دستش را رها کرد', 2200);
@@ -1800,7 +1808,7 @@ function toggleHold() {
 
 function cycleDance() {
   if (!hero) return;
-  if (house.person) { toast('رقص دو نفره است؛ اینجا تنهایی ✨', 2200); return; }
+  if (house.person) { toast(edition.interactionCopy?.danceUnavailable ?? 'رقص دو نفره است؛ اینجا تنهایی ✨', 2200); return; }
   if (trips?.busy) return;
   if (benchSeated || trips?.seated) { toast('برای رقص اول از نیمکت بلند شو ✨'); return; }
   if (riding) { toast('برای رقص اول از موتور پیاده شو ✨'); return; }
@@ -1930,7 +1938,8 @@ function start(state) {
   setMusicUi();
 
   // The guest house is not theirs: its HUD keeps the line its page gives it, and never their names.
-  if (house.person) dom.hudSub.textContent = 'برای مهمان‌ها';
+  if (edition.hudSubtitle) dom.hudSub.textContent = edition.hudSubtitle;
+  else if (house.person) dom.hudSub.textContent = 'برای مهمان‌ها';
   else dom.hudSub.textContent = `از طرف ${state.fromName} برای ${state.toName}`;
   if (world) world.setDedication(state.dedication);
   // A guest opens on the castle, so the song starts with the visit itself. The family's house starts it at the

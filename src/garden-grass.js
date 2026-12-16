@@ -1,4 +1,7 @@
 import * as THREE from 'three';
+import { worldPalette } from './palette.js';
+
+const gardenPalette = worldPalette.garden;
 
 // Kept independent of navigation: these are visual tufts, never colliders.
 // The two trees by the lane are at x = -20.8 (see world.js), so keep their tufts off the stones.
@@ -82,7 +85,8 @@ function groundTexture() {
   const ctx = canvas.getContext('2d');
   const image = ctx.createImageData(256, 256);
   for (let y = 0; y < 256; y++) for (let x = 0; x < 256; x++) {
-    const rgb = grassColourAt(x, y);
+    const shade = gardenPalette.grassShade ?? 1;
+    const rgb = grassColourAt(x, y).map((channel) => Math.round(channel * shade));
     const i = (y * 256 + x) * 4;
     image.data[i] = rgb[0]; image.data[i + 1] = rgb[1]; image.data[i + 2] = rgb[2]; image.data[i + 3] = 255;
   }
@@ -140,12 +144,12 @@ export function createGardenGrass(scene, groundMaterial) {
   mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   const dummy = new THREE.Object3D();
   const color = new THREE.Color();
-  const warm = new THREE.Color('#897b52');
+  const warm = new THREE.Color(gardenPalette.grassGlowTint);
   const up = new THREE.Vector3(0, 1, 0), lean = new THREE.Vector3();
   const tilt = new THREE.Quaternion(), yaw = new THREE.Quaternion();
   for (let i = 0; i < layout.length; i++) {
     const item = layout[i];
-    color.set(['#456b53', '#52765b', '#3c634d', '#5a7860'][Math.floor(item.shade * 4)]);
+    color.set(gardenPalette.tuftColors[Math.floor(item.shade * gardenPalette.tuftColors.length)]);
     const nearLamp = Math.max(...LAMPS.map(([x, z]) => Math.max(0, 1 - Math.hypot(item.x - x, item.z - z) / 3)));
     color.lerp(warm, nearLamp * 0.18);
     mesh.setColorAt(i, color);
@@ -162,7 +166,7 @@ export function createGardenGrass(scene, groundMaterial) {
   const flowerMeshes = [];
   const points = grassLayout(FLOWER_COUNT, 9182);
   for (let type = 0; type < 2; type++) {
-    const fMat = new THREE.MeshStandardMaterial({ color: type ? '#f2b9ce' : '#f6eff1', vertexColors: true, roughness: 1, side: THREE.DoubleSide });
+    const fMat = new THREE.MeshStandardMaterial({ color: gardenPalette.grassFlowers[type ? 0 : 1], vertexColors: true, roughness: 1, side: THREE.DoubleSide });
     const fMesh = new THREE.InstancedMesh(fGeo, fMat, Math.ceil(points.length / 2));
     fMesh.name = type ? 'garden-wildflowers-pink' : 'garden-wildflowers-white';
     let index = 0;
@@ -181,8 +185,8 @@ export function createGardenGrass(scene, groundMaterial) {
   const glowCanvas = document.createElement('canvas'); glowCanvas.width = glowCanvas.height = 128;
   const g = glowCanvas.getContext('2d');
   const glow = g.createRadialGradient(64, 64, 0, 64, 64, 64);
-  glow.addColorStop(0, 'rgba(255,194,135,0.18)');
-  glow.addColorStop(1, 'rgba(255,194,135,0)');
+  glow.addColorStop(0, gardenPalette.bedGlow);
+  glow.addColorStop(1, gardenPalette.bedGlowEdge);
   g.fillStyle = glow; g.fillRect(0, 0, 128, 128);
   const glowTex = new THREE.CanvasTexture(glowCanvas); glowTex.colorSpace = THREE.SRGBColorSpace;
   const glowGeo = new THREE.PlaneGeometry(6, 6);

@@ -6,9 +6,8 @@
 //   * the rescue game (the 2-D one) is not played at all: the page opens on the gate and the guest walks in;
 //   * the letter and the present are not in the house -- no envelope in the hall, no fairy, no box, no
 //     necklace. The photo room, its clip and the music are exactly what the house already has;
-//   * the two characters are dressed plainly: he in a business suit, she in a simple dark dress, no tiara,
-//     no braids, no bow tie, no epaulettes -- so the story reads as "a house of memories" rather than as
-//     somebody's wedding;
+//   * Fatemeh wears her black checked gothic dress with a small sweetheart neckline and leather boots; Mahshid keeps her own
+//     black leather look. Neither has a tiara or hair bow, so the story still reads as a house of memories;
 //   * the start screen asks which of the two the visitor is, where the family's house asks for her dress
 //     colour. Whoever is chosen walks in front and the other walks beside: choosing the boy swaps the two
 //     places rather than building a second model (see setSwap in src/characters.js).
@@ -90,15 +89,15 @@ export const guest = isGuest();
 /** The two guests' clothes. Kept apart from the family palette (src/charpalette.js) on purpose. */
 export const GUEST_LOOK = {
   her: {
-    // A plain dress: one colour, its own deeper shade for the seams, no trim, no pearls.
-    dress: '#2f3346',
-    dressDeep: '#232636',
-    shoe: '#1d1f2b',
-    // Hair down, not braided, and no tiara or bow.
-    hair: '#3a2925',
+    // Fatemeh's checked black dress, pale grid lines, sweetheart neckline and dark leather boots.
+    dress: '#111014',
+    dressDeep: '#35313a',
+    shoe: '#101014',
+    // Hair down and near-black, with no tiara or bow.
+    hair: '#0b090e',
   },
   him: {
-    // A suit: jacket and trousers in the same cloth, a white shirt, a plain tie -- not a bow tie.
+    // Mahshid's existing black leather jacket and matching trousers, with a dark shirt and tie.
     suit: '#101014',
     suitLight: '#29272e',
     shirt: '#17161b',

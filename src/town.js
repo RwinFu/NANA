@@ -2,8 +2,10 @@ import * as THREE from 'three';
 import { stoneCanvas, roofCanvas, cobbleCanvas, plasterCanvas, windowPaneCanvas, toTexture } from './town-art.js';
 import {
   townWalls, townRoofs, townStone, townStoneLight, townTimber, townDoor, townPots, townLeaves,
-  laneKerb, laneLowWall,
+  laneKerb, laneLowWall, worldPalette,
 } from './palette.js';
+
+const townPalette = worldPalette.town;
 import {
   STREET, STREET_HALF_WIDTH, TOWN_WALL_Z, TOWN_WALL_LEN, TOWN_WALL_HEIGHT, GATE_HALF_WIDTH,
   PLAZA, GATE, CLOCK_TOWER, TOWN_HOUSES,
@@ -53,7 +55,7 @@ function paintWindows(house, hour, t = 0) {
   const rand = mulberry32(seed);
   ctx.fillStyle = '#000';
   ctx.fillRect(0, 0, 128, 128);
-  const warm = ['#ffd58a', '#ffb866', '#fff0c2', '#ffc27a'];
+  const warm = townPalette.windowWarm;
   for (let i = 0; i < 16; i += 1) {
     const windowSeed = mulberry32(seed + i * 37)();
     if (!isWindowLit(windowSeed, t, hour)) continue;
@@ -75,9 +77,9 @@ export function buildTown(scene, track) {
     canvas.height = 128;
     const ctx = canvas.getContext('2d');
     const g = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
-    g.addColorStop(0, 'rgba(255,220,160,1)');
-    g.addColorStop(0.35, 'rgba(255,190,120,0.35)');
-    g.addColorStop(1, 'rgba(255,190,120,0)');
+    g.addColorStop(0, townPalette.glowCore);
+    g.addColorStop(0.35, townPalette.glowMid);
+    g.addColorStop(1, townPalette.glowEdge);
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, 128, 128);
     const tex = new THREE.CanvasTexture(canvas);
@@ -117,9 +119,9 @@ export function buildTown(scene, track) {
   const roofMats = townRoofs.map((c) =>
     track(new THREE.MeshStandardMaterial({ color: c, roughness: 0.62, map: roofMap, bumpMap: roofMap, bumpScale: 0.04 }))
   );
-  const gold = track(new THREE.MeshStandardMaterial({ color: '#d9a441', metalness: 0.7, roughness: 0.35 }));
-  const flagMat = track(new THREE.MeshStandardMaterial({ color: '#ff8fab', roughness: 0.6, side: THREE.DoubleSide }));
-  const faceMat = track(new THREE.MeshBasicMaterial({ color: '#ffe2a8', fog: false }));
+  const gold = track(new THREE.MeshStandardMaterial({ color: townPalette.metal, metalness: 0.7, roughness: 0.35 }));
+  const flagMat = track(new THREE.MeshStandardMaterial({ color: townPalette.flag, roughness: 0.6, side: THREE.DoubleSide }));
+  const faceMat = track(new THREE.MeshBasicMaterial({ color: townPalette.face, fog: false }));
   const pick = (list) => list[Math.floor(rand() * list.length)];
 
   // ---- The town wall, with merlons and round towers -----------------------
@@ -248,7 +250,7 @@ export function buildTown(scene, track) {
       scene.add(lintel);
       const lamp = new THREE.Sprite(
         track(new THREE.SpriteMaterial({
-          map: glowTex, color: '#ffd6a0', transparent: true, opacity: 0.85,
+          map: glowTex, color: townPalette.lampSprite, transparent: true, opacity: 0.85,
           depthWrite: false, blending: THREE.AdditiveBlending, fog: false,
         }))
       );
@@ -352,7 +354,7 @@ export function buildTown(scene, track) {
     // the gate itself: a tall dark arch, gold jambs, a gold lintel band
     const arch = new THREE.Mesh(
       track(new THREE.PlaneGeometry(3.6, 5.4)),
-      track(new THREE.MeshBasicMaterial({ color: '#140d1a', fog: false }))
+      track(new THREE.MeshBasicMaterial({ color: townPalette.gateDark, fog: false }))
     );
     arch.position.set(c.x, 2.7, c.z + 2.72);
     scene.add(arch);
@@ -368,7 +370,7 @@ export function buildTown(scene, track) {
     [-1, 1].forEach((s) => {
       const glow = new THREE.Sprite(
         track(new THREE.SpriteMaterial({
-          map: glowTex, color: '#ffcf96', transparent: true, opacity: 0.9,
+          map: glowTex, color: townPalette.glow, transparent: true, opacity: 0.9,
           depthWrite: false, blending: THREE.AdditiveBlending, fog: false,
         }))
       );
@@ -408,18 +410,18 @@ export function buildTown(scene, track) {
       canvas.width = 256;
       canvas.height = 512;
       const ctx = canvas.getContext('2d');
-      ctx.fillStyle = '#463b49';
+      ctx.fillStyle = townPalette.laneBase;
       ctx.fillRect(0, 0, 256, 512);
       const r = mulberry32(77);
       const rowH = 42;
       for (let row = 0; row * rowH < 512; row += 1) {
         const offset = row % 2 ? 42 : 0;
         for (let x = -84; x < 256; x += 84) {
-          const shade = 66 + Math.floor(r() * 26);
+          const shade = townPalette.laneStoneStart + Math.floor(r() * townPalette.laneStoneRange);
           ctx.fillStyle = `rgb(${shade + 8}, ${shade}, ${shade + 16})`;
           ctx.fillRect(x + offset + 2, row * rowH + 2, 80, rowH - 4);
           if (r() < 0.16) {
-            ctx.strokeStyle = 'rgba(20,12,20,0.45)';
+            ctx.strokeStyle = townPalette.laneMortar;
             ctx.lineWidth = 1.5;
             ctx.beginPath();
             ctx.moveTo(x + offset + 12, row * rowH + 8);
@@ -429,7 +431,7 @@ export function buildTown(scene, track) {
         }
       }
       // warm inlaid lines down both edges
-      ctx.fillStyle = 'rgba(217,164,65,0.5)';
+      ctx.fillStyle = townPalette.laneInlay;
       ctx.fillRect(8, 0, 5, 512);
       ctx.fillRect(243, 0, 5, 512);
       const tex = new THREE.CanvasTexture(canvas);
@@ -458,7 +460,7 @@ export function buildTown(scene, track) {
     const plazaMap = track(toTexture(cobbleCanvas({ seed: 31, tone: 168 }), 5, 5));
     const plaza = new THREE.Mesh(
       track(new THREE.CircleGeometry(PLAZA.r, 40)),
-      track(new THREE.MeshStandardMaterial({ color: '#cfc6dc', map: plazaMap, bumpMap: plazaMap, bumpScale: 0.05, roughness: 0.6 }))
+      track(new THREE.MeshStandardMaterial({ color: townPalette.plaza, map: plazaMap, bumpMap: plazaMap, bumpScale: 0.05, roughness: 0.6 }))
     );
     plaza.rotation.x = -Math.PI / 2;
     plaza.position.set(PLAZA.x, 0.055, PLAZA.z);
@@ -511,7 +513,7 @@ export function buildTown(scene, track) {
   const lampParts = [];
   const lampGlowMat = track(
     new THREE.SpriteMaterial({
-      map: glowTex, color: '#ffcf96', transparent: true, opacity: 0.85,
+      map: glowTex, color: townPalette.glow, transparent: true, opacity: 0.85,
       depthWrite: false, blending: THREE.AdditiveBlending, fog: false,
     })
   );
@@ -533,21 +535,21 @@ export function buildTown(scene, track) {
     });
   });
   [-12, -28, -40].forEach((z) => {
-    const light = new THREE.PointLight('#ffb771', 8, 13, 1.8);
+    const light = new THREE.PointLight(townPalette.lamp, 8, 13, 1.8);
     light.position.set(STREET.x, 3.4, z);
     scene.add(light);
   });
-  const plazaLight = new THREE.PointLight('#ffd0a0', 10, 16, 1.8);
+  const plazaLight = new THREE.PointLight(townPalette.plazaLight, 10, 16, 1.8);
   plazaLight.position.set(PLAZA.x, 4.2, PLAZA.z);
   scene.add(plazaLight);
 
   // ---- Paper lanterns drifting up over the castle -----------------------
   const lanternBulbGeo = track(new THREE.SphereGeometry(0.16, 10, 8));
-  const lanternMat = track(new THREE.MeshBasicMaterial({ color: '#ffd58a', fog: false }));
+  const lanternMat = track(new THREE.MeshBasicMaterial({ color: townPalette.windowWarm[0], fog: false }));
   const lanternGlowMat = track(
     new THREE.SpriteMaterial({
       map: glowTex,
-      color: '#ffcf96',
+      color: townPalette.glow,
       transparent: true,
       opacity: 0.9,
       depthWrite: false,

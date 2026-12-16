@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { LAYOUT, wrapText } from './world.js';
-import { letterParagraphs } from './memories.js';
+import { edition, letterParagraphs } from './memories.js';
 import { envelopeNormal } from './architecture.js';
 import { createEnvelopeShell } from './envelope-art.js';
 import { BEATS as OPEN_BEATS, BEAT_AT, OPEN_TIME as TIMELINE_TIME, openingAtTime } from './letter-open.js';
@@ -92,7 +92,7 @@ function drawPaper(ctx, w, h, fromName, toName, paragraphs) {
 
   ctx.fillStyle = '#9c5b60';
   ctx.font = `700 30px ${FONT}`;
-  ctx.fillText(`با تمام قلب و وجودم، ${fromName}`, w / 2, h - 78);
+  ctx.fillText(`${edition.letterSignPrefix ?? 'با تمام قلب و وجودم،'} ${fromName}`, w / 2, h - 78);
 }
 
 // The letter's own words, as the sheet draws them: every paragraph, in order. Imported here rather than

@@ -61,7 +61,7 @@ test('reduced-motion preference skips the full-screen flash', () => {
 });
 
 test('the existing start-screen sentence is still revealed at the castle arrival', () => {
-  assert.match(nocturnalPage, /خاطره‌ها یه جایی زندگی می‌کنن؛ برات خونه‌ای ساختم که توش بمونن\./);
+  assert.match(nocturnalPage, /خاطره‌ها یه جایی زندگی می‌کنن؛ برای رفاقتِ شما دوتا یه خونه ساختم که توش بمونن\./);
 });
 
 test('route positions stay finite and bounded throughout a landscape flight', () => {

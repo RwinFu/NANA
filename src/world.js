@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { memories as memoryList, soloMemories, soloVideo } from './memories.js';
+import { edition, memories as memoryList, soloMemories, soloVideo } from './memories.js';
 import { buildCastle } from './castle.js';
 import { buildCastleOuter } from './castle-outer.js';
 import { buildFlowerShop } from './flower-shop.js';
@@ -15,8 +15,8 @@ import { gateGreeting, GATE_TRIGGER } from './town-night.js';
 import { perf } from './perf.js';
 import { mergeStaticMeshes, markDynamic } from './merge-static.js';
 import { createVideoPlayback, shouldPlayVideo } from './video-screen.js';
-import { skyLight, horizonColor } from './night-light.js';
-import { castleStone, hallInterior } from './palette.js';
+import { skyLightForEdition } from './night-light.js';
+import { castleStone, castleTheme, hallInterior, worldPalette } from './palette.js';
 import { masonryMap, masonryBump } from './castle-stone.js';
 import { photoImage, startPhotos } from './photo-cache.js';
 import { createSign } from './sign.js';
@@ -85,6 +85,14 @@ function heartPath(ctx, x, y, size) {
   ctx.closePath();
 }
 
+function crescentShape(width = 0.72, height = 0.48) {
+  const shape = new THREE.Shape();
+  shape.moveTo(0, -height / 2);
+  shape.quadraticCurveTo(width, 0, 0, height / 2);
+  shape.quadraticCurveTo(width * 0.22, 0, 0, -height / 2);
+  return shape;
+}
+
 // Wrap Persian text on word boundaries. Returns the lines that fit.
 export function wrapText(ctx, text, maxWidth, maxLines) {
   const words = text.split(/\s+/).filter(Boolean);
@@ -112,29 +120,29 @@ const FONT = '"Vazirmatn Variable", Vazirmatn, sans-serif';
 
 // ---------- world ----------------------------------------------------------
 
-// The castle doors: cream leaves with round tops, gold piping along the arch, a glowing arched window,
-// a raised pink panel with a gold frame, a gold kick-plate, a pink heart on each leaf, and a gold knob
-// with a pink jewel. They stand closed by default and swing open (90 degrees) once the couple comes near,
-// then stay open. Closed, the leaves meet with no rail or seam between them.
+// Castle doors keep their geometry, swing and trigger distance across editions; only the local material set
+// changes. The original keeps its rose-and-gold leaves, while the nocturnal birthday house uses moonstone,
+// silver trim, violet glass and a warm window glow. Closed, the leaves meet with no rail or seam between them.
 // Local frame: x runs along the wall, y is up, and z points to the side the doors face.
-function buildDoorPair({ scene, track, centre, rotY, halfWidth, spring, swing = 1 }) {
+function buildDoorPair({ scene, track, centre, rotY, halfWidth, spring, swing = 1, theme = castleTheme }) {
   const R = halfWidth;
   const group = new THREE.Group();
   group.position.copy(centre);
   group.rotation.y = rotY;
   scene.add(group);
 
+  const doorTheme = theme.door;
   const leafMat = track(new THREE.MeshStandardMaterial({
-    color: '#fde8f1', roughness: 0.45, side: THREE.DoubleSide, normalMap: doorNormal(2, 2), normalScale: new THREE.Vector2(0.9, 0.9),
+    color: doorTheme.leaf, roughness: 0.45, side: THREE.DoubleSide, normalMap: doorNormal(2, 2), normalScale: new THREE.Vector2(0.9, 0.9),
   }));
-  const panelMat = track(new THREE.MeshStandardMaterial({ color: '#f6c3d6', roughness: 0.4 }));
-  const goldMat = track(new THREE.MeshStandardMaterial({ color: '#e9b96a', metalness: 0.7, roughness: 0.3, normalMap: giltNormal(4, 1), normalScale: new THREE.Vector2(0.8, 0.8) }));
+  const panelMat = track(new THREE.MeshStandardMaterial({ color: doorTheme.panel, roughness: 0.4 }));
+  const goldMat = track(new THREE.MeshStandardMaterial({ color: theme.doorMetal, metalness: 0.7, roughness: 0.3, normalMap: giltNormal(4, 1), normalScale: new THREE.Vector2(0.8, 0.8) }));
   const hg = heartGlass(1.5, 1.5);
   const glassMat = track(
     new THREE.MeshStandardMaterial({
-      color: '#ffe3ef',
-      emissive: '#ff9fcb',
-      emissiveIntensity: 0.55,
+      color: doorTheme.glass,
+      emissive: doorTheme.glow,
+      emissiveIntensity: doorTheme.glassGlowIntensity,
       emissiveMap: hg.emissiveMap,
       normalMap: hg.normalMap,
       normalScale: new THREE.Vector2(0.8, 0.8),
@@ -142,9 +150,9 @@ function buildDoorPair({ scene, track, centre, rotY, halfWidth, spring, swing = 
       side: THREE.DoubleSide,
     })
   );
-  const heartMat = track(new THREE.MeshStandardMaterial({ color: '#ff7fae', emissive: '#ff4f8f', emissiveIntensity: 0.25, roughness: 0.35 }));
-  const bowMat = track(new THREE.MeshStandardMaterial({ color: '#ff8cba', emissive: '#ff5c9c', emissiveIntensity: 0.18, roughness: 0.3 }));
-  const jewelMat = track(new THREE.MeshStandardMaterial({ color: '#ff9cc2', emissive: '#ff6fa6', emissiveIntensity: 0.3, roughness: 0.2 }));
+  const heartMat = track(new THREE.MeshStandardMaterial({ color: doorTheme.heart, emissive: doorTheme.heartGlow, emissiveIntensity: doorTheme.heartGlowIntensity, roughness: 0.35 }));
+  const bowMat = track(new THREE.MeshStandardMaterial({ color: doorTheme.bow, emissive: doorTheme.bowGlow, emissiveIntensity: doorTheme.bowGlowIntensity, roughness: 0.3 }));
+  const jewelMat = track(new THREE.MeshStandardMaterial({ color: doorTheme.jewel, emissive: doorTheme.jewelGlow, emissiveIntensity: doorTheme.jewelGlowIntensity, roughness: 0.2 }));
   const boxGeo = track(new THREE.BoxGeometry(1, 1, 1));
   const ballGeo = track(new THREE.SphereGeometry(1, 14, 10));
   const leaves = [];
@@ -155,16 +163,21 @@ function buildDoorPair({ scene, track, centre, rotY, halfWidth, spring, swing = 
   // Height of the round top at distance s from the hinge: a half circle centred on the springline
   const archTop = (s) => spring + Math.sqrt(Math.max(0, R * R - (R - s) * (R - s)));
 
-  // One heart outline, shared by both leaves
-  const heartShape = new THREE.Shape();
-  for (let i = 0; i <= 48; i += 1) {
-    const t = (i / 48) * Math.PI * 2;
-    const hx = 16 * Math.sin(t) ** 3;
-    const hy = 13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t);
-    if (i === 0) heartShape.moveTo(hx * 0.013, hy * 0.013);
-    else heartShape.lineTo(hx * 0.013, hy * 0.013);
+  // One edition-specific crest, shared by both leaves.
+  let ornamentShape;
+  if (theme.motif === 'crescent') {
+    ornamentShape = crescentShape();
+  } else {
+    ornamentShape = new THREE.Shape();
+    for (let i = 0; i <= 48; i += 1) {
+      const t = (i / 48) * Math.PI * 2;
+      const hx = 16 * Math.sin(t) ** 3;
+      const hy = 13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t);
+      if (i === 0) ornamentShape.moveTo(hx * 0.013, hy * 0.013);
+      else ornamentShape.lineTo(hx * 0.013, hy * 0.013);
+    }
   }
-  const heartGeo = track(new THREE.ExtrudeGeometry(heartShape, { depth: 0.04, bevelEnabled: false }));
+  const ornamentGeo = track(new THREE.ExtrudeGeometry(ornamentShape, { depth: 0.04, bevelEnabled: false }));
 
   // A thin gold line that follows points given in the leaf's frame
   // straight: true gives straight edges with sharp corners (for the rectangle panel frame)
@@ -288,10 +301,11 @@ function buildDoorPair({ scene, track, centre, rotY, halfWidth, spring, swing = 
       kick.position.copy(at(side, R * 0.5, 0.1, 0.085));
       face.add(kick);
 
-      // A pink heart in the top of each leaf
-      const heart = new THREE.Mesh(heartGeo, heartMat);
-      heart.position.copy(at(side, R * 0.5, spring + R * 0.42, 0.07));
-      face.add(heart);
+      // The house crest sits in the upper panel; in the moonlit edition it becomes an amethyst crescent.
+      const crest = new THREE.Mesh(ornamentGeo, heartMat);
+      crest.scale.x = -side; // mirror the asymmetric crescent so the two faces point toward the centre seam
+      crest.position.copy(at(side, R * 0.5, spring + R * 0.42, 0.07));
+      face.add(crest);
 
       // A pink bow between the lower panel and the window: two loops, a knot and two tails
       const bowV = spring * 0.515;
@@ -356,10 +370,11 @@ export function buildWorld(scene, camera) {
     disposables.push(obj);
     return obj;
   };
+  const environment = worldPalette;
+  const sceneLight = skyLightForEdition(edition.id);
 
-  // Sky: a night gradient dome that fades to a plum horizon behind the castle. A touch lighter than
-  // the old #2c1f4a: the sky is the brightest thing in the frame, and the walls read against it.
-  const HORIZON = horizonColor;
+  // The birthday edition gets a midnight-indigo horizon; other editions keep the established plum sky.
+  const HORIZON = environment.sky.horizon;
   scene.background = new THREE.Color(HORIZON);
   // Started further out than before: the lane to town must not be washed into the horizon colour
   scene.fog = new THREE.Fog(HORIZON, 46, 165);
@@ -369,10 +384,10 @@ export function buildWorld(scene, camera) {
       depthWrite: false,
       fog: false,
       uniforms: {
-        topColor: { value: new THREE.Color('#05061a') },
-        midColor: { value: new THREE.Color('#15133a') },
+        topColor: { value: new THREE.Color(environment.sky.top) },
+        midColor: { value: new THREE.Color(environment.sky.mid) },
         horizonColor: { value: new THREE.Color(HORIZON) },
-        glowColor: { value: new THREE.Color('#5a2a5e') },
+        glowColor: { value: new THREE.Color(environment.sky.glow) },
       },
       vertexShader: `
         varying vec3 vDir;
@@ -401,7 +416,7 @@ export function buildWorld(scene, camera) {
   dome.renderOrder = -10;
   scene.add(dome);
 
-  // Stars: a round soft sprite, in warm, cool and pink colours, in two sizes
+  // Stars: a round soft sprite, tinted for the active edition, in two sizes
   const starTex = canvasTexture(64, 64, (ctx, w, h) => {
     const g = ctx.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2);
     g.addColorStop(0, 'rgba(255,255,255,1)');
@@ -410,7 +425,7 @@ export function buildWorld(scene, camera) {
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, w, h);
   });
-  const starTints = [new THREE.Color('#fff4e0'), new THREE.Color('#cfe0ff'), new THREE.Color('#ffc2e0')];
+  const starTints = environment.sky.stars.map((color) => new THREE.Color(color));
   const addStarLayer = (count, size, opacity) => {
     const geo = new THREE.BufferGeometry();
     const pos = new Float32Array(count * 3);
@@ -453,7 +468,7 @@ export function buildWorld(scene, camera) {
 
   // Moon: a cratered disc with a soft halo
   const moonTex = canvasTexture(512, 512, (ctx, w, h) => {
-    ctx.fillStyle = '#f3e3c3';
+    ctx.fillStyle = environment.sky.moon;
     ctx.fillRect(0, 0, w, h);
     const craters = [
       [0.32, 0.38, 0.12], [0.62, 0.3, 0.08], [0.55, 0.62, 0.14],
@@ -461,8 +476,8 @@ export function buildWorld(scene, camera) {
     ];
     craters.forEach(([x, y, r]) => {
       const g = ctx.createRadialGradient(x * w, y * h, r * w * 0.2, x * w, y * h, r * w);
-      g.addColorStop(0, 'rgba(170,140,110,0.55)');
-      g.addColorStop(1, 'rgba(170,140,110,0)');
+      g.addColorStop(0, environment.sky.crater);
+      g.addColorStop(1, environment.sky.craterEdge);
       ctx.fillStyle = g;
       ctx.beginPath();
       ctx.arc(x * w, y * h, r * w, 0, Math.PI * 2);
@@ -479,9 +494,9 @@ export function buildWorld(scene, camera) {
   scene.add(moon);
   const haloTex = canvasTexture(256, 256, (ctx, w, h) => {
     const g = ctx.createRadialGradient(w / 2, h / 2, w * 0.12, w / 2, h / 2, w / 2);
-    g.addColorStop(0, 'rgba(255,236,200,0.9)');
-    g.addColorStop(0.35, 'rgba(255,200,225,0.28)');
-    g.addColorStop(1, 'rgba(255,200,225,0)');
+    g.addColorStop(0, environment.sky.haloCore);
+    g.addColorStop(0.35, environment.sky.haloMid);
+    g.addColorStop(1, environment.sky.haloEdge);
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, w, h);
   });
@@ -495,13 +510,13 @@ export function buildWorld(scene, camera) {
   // A few soft clouds drifting low behind the castle
   const cloudTex = canvasTexture(256, 128, (ctx, w, h) => {
     const g = ctx.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2);
-    g.addColorStop(0, 'rgba(190,150,200,0.9)');
-    g.addColorStop(1, 'rgba(190,150,200,0)');
+    g.addColorStop(0, environment.sky.cloud);
+    g.addColorStop(1, environment.sky.cloudEdge);
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, w, h);
   });
   const cloudMat = track(
-    new THREE.SpriteMaterial({ map: cloudTex, transparent: true, opacity: 0.16, depthWrite: false, fog: false })
+    new THREE.SpriteMaterial({ map: cloudTex, transparent: true, opacity: environment.sky.cloudOpacity, depthWrite: false, fog: false })
   );
   const clouds = [];
   [
@@ -524,18 +539,18 @@ export function buildWorld(scene, camera) {
   // moon at 0.95 from the north-west: any wall the moon did not face — which is the whole lane side
   // of the town and most of the castle's flanks — received nothing but the hemisphere's *ground*
   // colour, and read as a black slab. See src/night-light.js for the numbers.
-  const hemi = new THREE.HemisphereLight(skyLight.color, skyLight.groundColor, skyLight.intensity);
+  const hemi = new THREE.HemisphereLight(sceneLight.color, sceneLight.groundColor, sceneLight.intensity);
   scene.add(hemi);
-  const moonLight = new THREE.DirectionalLight(skyLight.keyColor, skyLight.keyIntensity);
+  const moonLight = new THREE.DirectionalLight(sceneLight.keyColor, sceneLight.keyIntensity);
   moonLight.position.set(-30, 50, 20);
   scene.add(moonLight);
   // A soft, cool fill from the opposite side: shadowed faces get shape and a blue-violet cast
   // (moonlight bouncing off the sky) instead of going to black.
-  const fillLight = new THREE.DirectionalLight(skyLight.fillColor, skyLight.fillIntensity);
+  const fillLight = new THREE.DirectionalLight(sceneLight.fillColor, sceneLight.fillIntensity);
   fillLight.position.set(26, 18, -34);
   scene.add(fillLight);
   // ... and a warm bounce from the ground, so a wall's lower half is not darker than its top.
-  const bounceLight = new THREE.DirectionalLight(skyLight.bounceColor, skyLight.bounceIntensity);
+  const bounceLight = new THREE.DirectionalLight(sceneLight.bounceColor, sceneLight.bounceIntensity);
   bounceLight.position.set(0, -6, 8);
   scene.add(bounceLight);
 
@@ -557,7 +572,7 @@ export function buildWorld(scene, camera) {
   const grass = track(
     new THREE.Mesh(
       new THREE.PlaneGeometry(160, 120),
-      new THREE.MeshStandardMaterial({ color: '#2f5244', roughness: 1 })
+      new THREE.MeshStandardMaterial({ color: environment.ground.grass, roughness: 1 })
     )
   );
   grass.rotation.x = -Math.PI / 2;
@@ -583,7 +598,7 @@ export function buildWorld(scene, camera) {
       ctx.lineTo(offset, row * plank + plank);
       ctx.stroke();
     }
-    ctx.strokeStyle = '#d9a441';
+    ctx.strokeStyle = environment.hall.floorInlay;
     ctx.lineWidth = 5;
     ctx.strokeRect(8, 8, w - 16, h - 16);
   });
@@ -608,19 +623,19 @@ export function buildWorld(scene, camera) {
   const RUG_W = 2.2;
   const RUG_LEN = RUG.z0 - RUG.z1;
   const rugTex = canvasTexture(512, 512, (ctx, w, h) => {
-    ctx.fillStyle = '#7a1d36';
+    ctx.fillStyle = environment.hall.runner;
     ctx.fillRect(0, 0, w, h);
     // the gold borders along both edges, each with a thin dark line inside
-    ctx.fillStyle = '#e6b660';
+    ctx.fillStyle = environment.hall.runnerMetal;
     ctx.fillRect(18, 0, 16, h);
     ctx.fillRect(w - 34, 0, 16, h);
-    ctx.fillStyle = '#5a1126';
+    ctx.fillStyle = environment.hall.runnerShade;
     ctx.fillRect(38, 0, 4, h);
     ctx.fillRect(w - 42, 0, 4, h);
     // a diamond motif down the middle, with a gold centre
     for (let row = 0; row < 2; row += 1) {
       const cy = (row + 0.5) * (h / 2);
-      ctx.fillStyle = '#a33a5c';
+      ctx.fillStyle = environment.hall.runnerAccent;
       ctx.beginPath();
       ctx.moveTo(w / 2, cy - 150);
       ctx.lineTo(w / 2 + 90, cy);
@@ -628,13 +643,13 @@ export function buildWorld(scene, camera) {
       ctx.lineTo(w / 2 - 90, cy);
       ctx.closePath();
       ctx.fill();
-      ctx.fillStyle = '#e6b660';
+      ctx.fillStyle = environment.hall.runnerMetal;
       ctx.beginPath();
       ctx.arc(w / 2, cy, 14, 0, Math.PI * 2);
       ctx.fill();
     }
     // a gold line where the tiles meet, so the repeat is not seen
-    ctx.fillStyle = '#e6b660';
+    ctx.fillStyle = environment.hall.runnerMetal;
     ctx.fillRect(0, 0, w, 6);
     ctx.fillRect(0, h - 6, w, 6);
   });
@@ -753,7 +768,7 @@ export function buildWorld(scene, camera) {
   scene.add(leftWall);
 
   // Gold trim around the doorway: jambs up to the springline, and a round gold arch on top
-  const doorTrimMat = track(new THREE.MeshStandardMaterial({ color: '#d9a441', metalness: 0.8, roughness: 0.3, normalMap: giltNormal(4, 1), normalScale: new THREE.Vector2(0.8, 0.8) }));
+  const doorTrimMat = track(new THREE.MeshStandardMaterial({ color: castleTheme.archMetal, metalness: 0.8, roughness: 0.3, normalMap: giltNormal(4, 1), normalScale: new THREE.Vector2(0.8, 0.8) }));
   [DR.z1, DR.z0].forEach((z) => {
     const jamb = new THREE.Mesh(track(new THREE.BoxGeometry(0.08, doorSpring, 0.14)), doorTrimMat);
     jamb.position.set(-3.89, doorSpring / 2, z);
@@ -777,7 +792,7 @@ export function buildWorld(scene, camera) {
   });
 
   // Royal hall decoration: gold ribs across the vault and a gold cornice where the walls meet it
-  const hallGold = track(new THREE.MeshStandardMaterial({ color: '#d9a441', metalness: 0.8, roughness: 0.3 }));
+  const hallGold = track(new THREE.MeshStandardMaterial({ color: environment.hall.floorInlay, metalness: 0.8, roughness: 0.3 }));
   const ribRadius = LAYOUT.hallHalfWidth - 0.06;
   for (let k = 0; k < 8; k += 1) {
     const rib = new THREE.Mesh(track(new THREE.TorusGeometry(ribRadius, 0.1, 8, 40, Math.PI)), hallGold);
@@ -793,8 +808,8 @@ export function buildWorld(scene, camera) {
 
   // Crystal chandeliers: a gold chain, two tiers of candle bulbs and pink crystal drops
   const chandBulbMaterials = [];
-  const chandBulbColor = new THREE.Color('#ffe2a8');
-  const crystalMat = track(new THREE.MeshStandardMaterial({ color: '#ffd6ea', emissive: '#c77aa6', emissiveIntensity: 0.6, roughness: 0.15, metalness: 0.1 }));
+  const chandBulbColor = new THREE.Color(environment.hall.bulb);
+  const crystalMat = track(new THREE.MeshStandardMaterial({ color: environment.hall.crystal, emissive: environment.hall.crystalGlow, emissiveIntensity: environment.hall.crystalIntensity, roughness: 0.15, metalness: 0.1 }));
   const chainGeo = track(new THREE.CylinderGeometry(0.025, 0.025, 1, 6));
   const ringGeo = track(new THREE.TorusGeometry(1, 0.045, 8, 40));
   const bulbGeo = track(new THREE.SphereGeometry(0.075, 10, 8));
@@ -871,9 +886,9 @@ export function buildWorld(scene, camera) {
       new THREE.MeshBasicMaterial({
         map: canvasTexture(1024, 820, (ctx, w, h) => {
           const g = ctx.createRadialGradient(w / 2, h * 0.55, 40, w / 2, h / 2, w * 0.7);
-          g.addColorStop(0, '#5a2350');
-          g.addColorStop(0.6, '#1d1433');
-          g.addColorStop(1, '#0b0c1c');
+          g.addColorStop(0, environment.hall.windowCore);
+          g.addColorStop(0.6, environment.hall.windowMid);
+          g.addColorStop(1, environment.hall.windowEdge);
           ctx.fillStyle = g;
           ctx.fillRect(0, 0, w, h);
           for (let i = 0; i < 160; i += 1) {
@@ -883,11 +898,11 @@ export function buildWorld(scene, camera) {
             ctx.fill();
           }
           const glow = ctx.createRadialGradient(w / 2, h * 0.42, 10, w / 2, h * 0.42, 340);
-          glow.addColorStop(0, 'rgba(255,120,150,0.55)');
-          glow.addColorStop(1, 'rgba(255,120,150,0)');
+          glow.addColorStop(0, environment.hall.windowGlow);
+          glow.addColorStop(1, environment.hall.windowGlowEdge);
           ctx.fillStyle = glow;
           ctx.fillRect(0, 0, w, h);
-          ctx.strokeStyle = '#ffcf8a';
+          ctx.strokeStyle = environment.hall.windowStroke;
           ctx.lineWidth = 8;
           // (heartPath's x is the heart's middle: it used to be given its left edge, so the heart sat off to the left)
           heartPath(ctx, w / 2, h * 0.12, 460);
@@ -988,10 +1003,10 @@ export function buildWorld(scene, camera) {
   }
 
 
-  // Pink moulding and gold piping over the doors, with a rosette at each springline and a crown on top
-  const archPinkMat = track(new THREE.MeshStandardMaterial({ color: '#f6c3d6', roughness: 0.45, normalMap: ribbonNormal(12, 1), normalScale: new THREE.Vector2(0.8, 0.8) }));
-  const archGoldMat = track(new THREE.MeshStandardMaterial({ color: '#d9a441', metalness: 0.8, roughness: 0.3, normalMap: giltNormal(4, 1), normalScale: new THREE.Vector2(0.8, 0.8) }));
-  const archJewelMat = track(new THREE.MeshStandardMaterial({ color: '#ff9cc2', emissive: '#ff6fa6', emissiveIntensity: 0.3, roughness: 0.2 }));
+  // The entrance archivolt and rosettes pick up the active edition's stone, silver or warm-metal finish.
+  const archPinkMat = track(new THREE.MeshStandardMaterial({ color: castleTheme.archRose, roughness: 0.45, normalMap: ribbonNormal(12, 1), normalScale: new THREE.Vector2(0.8, 0.8) }));
+  const archGoldMat = track(new THREE.MeshStandardMaterial({ color: castleTheme.archMetal, metalness: 0.8, roughness: 0.3, normalMap: giltNormal(4, 1), normalScale: new THREE.Vector2(0.8, 0.8) }));
+  const archJewelMat = track(new THREE.MeshStandardMaterial({ color: castleTheme.archJewel, emissive: castleTheme.door.jewelGlow, emissiveIntensity: castleTheme.door.jewelGlowIntensity, roughness: 0.2 }));
   const archRadius = dw + 0.2;
   const pinkArch = new THREE.Mesh(track(new THREE.TorusGeometry(archRadius, 0.12, 10, 48, Math.PI)), archPinkMat);
   pinkArch.position.set(0, dh, 0.3);
@@ -1017,7 +1032,7 @@ export function buildWorld(scene, camera) {
 
   // A thin stone threshold across the doorway. It is only 4 cm high, so the couple walk on top of it
   // without their feet sinking into it (a taller step hid their lower bodies).
-  const sillMat = track(new THREE.MeshStandardMaterial({ color: '#e9dccb', roughness: 0.8 }));
+  const sillMat = track(new THREE.MeshStandardMaterial({ color: castleTheme.door.sill, roughness: 0.8 }));
   const sill = track(new THREE.Mesh(new THREE.BoxGeometry(dw * 2 + 0.8, 0.04, 1.0), sillMat));
   sill.position.set(0, 0.0, 0.5);
   scene.add(sill);
@@ -1037,8 +1052,8 @@ export function buildWorld(scene, camera) {
   });
   const doors = [frontDoor, roomDoor];
 
-  // Door panels (open) and warm light spilling from the door: cream pillars with gold plinths and bands
-  const jambMat = track(new THREE.MeshStandardMaterial({ color: '#fbf1f5', roughness: 0.5, normalMap: ribbonNormal(8, 1), normalScale: new THREE.Vector2(0.7, 0.7) }));
+  // Door panels (open), warm light spilling through the glass, and dressed stone jambs with metal plinths.
+  const jambMat = track(new THREE.MeshStandardMaterial({ color: castleTheme.door.jamb, roughness: 0.5, normalMap: ribbonNormal(8, 1), normalScale: new THREE.Vector2(0.7, 0.7) }));
   [-1, 1].forEach((side) => {
     const jamb = new THREE.Mesh(track(new THREE.BoxGeometry(0.18, dh, 0.5)), jambMat);
     jamb.position.set(side * dw, dh / 2, 0.02);
@@ -1080,7 +1095,11 @@ export function buildWorld(scene, camera) {
 
   // Garden: path, trees, bushes, lamps, flowers
   const stoneGeo = track(new THREE.CylinderGeometry(0.5, 0.55, 0.08, 10));
-  const stoneMat = track(new THREE.MeshStandardMaterial({ color: '#c9bfd1', roughness: 0.91, normalMap: outdoorNormal('stone', 2, 2), normalScale: new THREE.Vector2(0.25, 0.25) }));
+  const stoneMat = track(new THREE.MeshStandardMaterial({ color: environment.ground.pathStone, roughness: 0.91, normalMap: outdoorNormal('stone', 2, 2), normalScale: new THREE.Vector2(0.25, 0.25) }));
+  const pathInlayMat = environment.style === 'moonlit-gothic'
+    ? track(new THREE.MeshStandardMaterial({ color: environment.ground.pathMetal, metalness: 0.78, roughness: 0.34 }))
+    : null;
+  const pathInlayGeo = environment.style === 'moonlit-gothic' ? track(new THREE.RingGeometry(0.425, 0.485, 16)) : null;
   const stoneMeshes = [];
   for (let i = 0; i < 20; i += 1) {
     // An irregular but deterministic trail, with varying spacing and shapes.
@@ -1092,6 +1111,14 @@ export function buildWorld(scene, camera) {
     stone.rotation.y = Math.sin(i * 2.3) * 0.5;
     markDynamic(stone); // its own emissive lights up underfoot: see createStoneGlint
     scene.add(stone);
+    if (pathInlayGeo) {
+      const inlay = new THREE.Mesh(pathInlayGeo, pathInlayMat);
+      inlay.rotation.x = -Math.PI / 2;
+      inlay.position.set(stone.position.x, 0.081, stone.position.z);
+      inlay.scale.set(stone.scale.x, 1, stone.scale.z);
+      inlay.name = 'garden-path-stone-inlay';
+      scene.add(inlay);
+    }
     stoneMeshes.push(stone);
   }
   const stoneGlint = createStoneGlint(scene, stoneMeshes);
@@ -1101,13 +1128,15 @@ export function buildWorld(scene, camera) {
   const plaza = LAYOUT.fountainSquare;
   const plazaTex = canvasTexture(1024, 1024, (ctx, w, h) => {
     const c = w / 2;
-    ctx.fillStyle = '#7f7488';
+    ctx.fillStyle = environment.ground.plazaBase;
     ctx.fillRect(0, 0, w, h);
     let seed = 7;
     const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
     const tone = () => {
       const k = rnd();
-      return `rgb(${Math.round(186 + k * 30)}, ${Math.round(176 + k * 28)}, ${Math.round(196 + k * 26)})`;
+      const [r, g, b] = environment.ground.plazaStoneBase;
+      const [dr, dg, db] = environment.ground.plazaStoneSpread;
+      return `rgb(${Math.round(r + k * dr)}, ${Math.round(g + k * dg)}, ${Math.round(b + k * db)})`;
     };
     // the rings of cobbles
     for (let ring = 0, r = c * (plaza.inner / plaza.r) + 6; r < c - 34; ring += 1, r += 44) {
@@ -1136,17 +1165,17 @@ export function buildWorld(scene, camera) {
   scene.add(plazaFloor);
   const plazaKerb = new THREE.Mesh(
     track(new THREE.RingGeometry(plaza.r - 0.02, plaza.r + 0.16, 64)),
-    track(new THREE.MeshStandardMaterial({ color: '#9a8fa6', roughness: 0.95 }))
+    track(new THREE.MeshStandardMaterial({ color: environment.ground.plazaKerb, roughness: 0.95 }))
   );
   plazaKerb.rotation.x = -Math.PI / 2;
   plazaKerb.position.set(plaza.x, 0.03, plaza.z);
   scene.add(plazaKerb);
 
   const trunkGeo = track(new THREE.CylinderGeometry(0.18, 0.28, 2.2, 7));
-  const trunkMat = new THREE.MeshStandardMaterial({ color: '#4a3323', roughness: 0.95, normalMap: outdoorNormal('bark', 2, 1), normalScale: new THREE.Vector2(0.32, 0.32) });
+  const trunkMat = new THREE.MeshStandardMaterial({ color: environment.garden.trunk, roughness: 0.95, normalMap: outdoorNormal('bark', 2, 1), normalScale: new THREE.Vector2(0.32, 0.32) });
   const leafGeo = track(new THREE.IcosahedronGeometry(1, 0));
-  const leafGreen = new THREE.MeshStandardMaterial({ color: '#3e7a5c', roughness: 0.9, flatShading: true });
-  const leafBlossom = new THREE.MeshStandardMaterial({ color: '#e7a0b8', roughness: 0.9, flatShading: true });
+  const leafGreen = new THREE.MeshStandardMaterial({ color: environment.garden.leaves, roughness: 0.9, flatShading: true });
+  const leafBlossom = new THREE.MeshStandardMaterial({ color: environment.garden.blossom, roughness: 0.9, flatShading: true });
   // The lane to town leaves the garden at x = -19, so the two west trees move out of its way and
   // stand as its gateway instead.
   const treeSpots = [
@@ -1184,7 +1213,7 @@ export function buildWorld(scene, camera) {
   });
 
   const bushGeo = track(new THREE.IcosahedronGeometry(0.9, 0));
-  const bushMat = new THREE.MeshStandardMaterial({ color: '#3a6b55', roughness: 1, flatShading: true });
+  const bushMat = new THREE.MeshStandardMaterial({ color: environment.garden.bush, roughness: 1, flatShading: true });
   for (let i = 0; i < 18; i += 1) {
     const side = i % 2 === 0 ? -1 : 1;
     const bush = new THREE.Mesh(bushGeo, bushMat);
@@ -1200,16 +1229,44 @@ export function buildWorld(scene, camera) {
     scene.add(bush);
   });
 
+  // Moonlit clipped hedges and ball topiary sit well beyond the route, framing the garden without
+  // changing its walkable corridor or any collision/navigation rule.
+  if (environment.style === 'moonlit-gothic') {
+    const topiaryMat = track(new THREE.MeshStandardMaterial({ color: environment.garden.topiary, roughness: 0.94, flatShading: true }));
+    const topiaryTrim = track(new THREE.MeshStandardMaterial({ color: environment.garden.topiaryTrim, metalness: 0.72, roughness: 0.38 }));
+    const hedgeGeo = track(new THREE.BoxGeometry(0.82, 0.46, 2.5));
+    const clippedGeo = track(new THREE.IcosahedronGeometry(0.48, 1));
+    const finialGeo = track(new THREE.ConeGeometry(0.075, 0.22, 6));
+    [-1, 1].forEach((side) => {
+      [5.5, 10.8, 16.1, 21.4].forEach((z) => {
+        const x = side * 7.55;
+        const hedge = new THREE.Mesh(hedgeGeo, topiaryMat);
+        hedge.position.set(x, 0.28, z);
+        hedge.name = 'gothic-topiary-hedge';
+        scene.add(hedge);
+        [-0.72, 0, 0.72].forEach((offset, i) => {
+          const clipped = new THREE.Mesh(clippedGeo, topiaryMat);
+          clipped.position.set(x, 0.79 + (i === 1 ? 0.1 : 0), z + offset);
+          clipped.scale.set(0.9, 0.86, 1.0);
+          scene.add(clipped);
+        });
+        const finial = new THREE.Mesh(finialGeo, topiaryTrim);
+        finial.position.set(x, 1.33, z);
+        scene.add(finial);
+      });
+    });
+  }
+
   // Garden lamps
-  const poleMat = new THREE.MeshStandardMaterial({ color: '#302a2d', roughness: 0.62, metalness: 0.38, normalMap: giltNormal(2, 2), normalScale: new THREE.Vector2(0.2, 0.2) });
+  const poleMat = new THREE.MeshStandardMaterial({ color: environment.garden.lampMetal, roughness: 0.62, metalness: 0.38, normalMap: giltNormal(2, 2), normalScale: new THREE.Vector2(0.2, 0.2) });
   const poleGeo = track(new THREE.CylinderGeometry(0.05, 0.07, 3, 6));
   const lampGeo = track(new THREE.SphereGeometry(0.22, 12, 10));
-  const lampMat = new THREE.MeshBasicMaterial({ color: '#ffd9a0', fog: false });
+  const lampMat = new THREE.MeshBasicMaterial({ color: environment.garden.lampBulb, fog: false });
   const glowTex = canvasTexture(128, 128, (ctx, w, h) => {
     const g = ctx.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2);
-    g.addColorStop(0, 'rgba(255,220,160,1)');
-    g.addColorStop(0.35, 'rgba(255,190,120,0.35)');
-    g.addColorStop(1, 'rgba(255,190,120,0)');
+    g.addColorStop(0, environment.garden.lampGlowCore);
+    g.addColorStop(0.35, environment.garden.lampGlowMid);
+    g.addColorStop(1, environment.garden.lampGlowEdge);
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, w, h);
   });
@@ -1234,7 +1291,7 @@ export function buildWorld(scene, camera) {
     const bulb = new THREE.Mesh(lampGeo, lampMat);
     bulb.position.y = 3.1;
     lamp.add(bulb);
-    const halo = new THREE.Sprite(glowAdd('#ffcf96', 0.9));
+    const halo = new THREE.Sprite(glowAdd(environment.garden.lampGlow, 0.9));
     halo.scale.setScalar(3.2);
     halo.position.y = 3.1;
     lamp.add(halo);
@@ -1244,7 +1301,7 @@ export function buildWorld(scene, camera) {
 
   // Small warm path markers, kept outside the walking corridor.
   const markerGeo = track(new THREE.SphereGeometry(0.075, 8, 6));
-  const markerMat = track(new THREE.MeshBasicMaterial({ color: '#ffd6a0', fog: false }));
+  const markerMat = track(new THREE.MeshBasicMaterial({ color: environment.garden.pathMarker, fog: false }));
   const markers = new THREE.InstancedMesh(markerGeo, markerMat, 20);
   const markerDummy = new THREE.Object3D();
   for (let i = 0; i < 20; i += 1) {
@@ -1254,14 +1311,17 @@ export function buildWorld(scene, camera) {
   }
   scene.add(markers);
   // A single soft entrance light preserves the dark sky and avoids many point lights.
-  const entranceLight = new THREE.PointLight('#ffc28b', 11, 11, 2);
+  const entranceLight = new THREE.PointLight(environment.garden.entranceGlow, 11, 11, 2);
   entranceLight.position.set(0, 4.2, 2.6);
   scene.add(entranceLight);
 
   // Fireflies in the garden
   const fireflyCount = 46;
   const fireflyGeo = track(new THREE.SphereGeometry(0.06, 6, 5));
-  const fireflyMat = new THREE.MeshBasicMaterial({ color: '#fff2a8', fog: false });
+  const fireflyMat = new THREE.MeshBasicMaterial({
+    color: environment.garden.firefly, fog: false,
+    ...(environment.style === 'moonlit-gothic' ? { transparent: true, opacity: 0.86 } : {}),
+  });
   const fireflies = new THREE.InstancedMesh(fireflyGeo, fireflyMat, fireflyCount);
   const fireflyData = [];
   const dummy = new THREE.Object3D();
@@ -1269,7 +1329,7 @@ export function buildWorld(scene, camera) {
     fireflyData.push({
       base: new THREE.Vector3((i % 2 ? 1 : -1) * (4.8 + Math.random() * 3.5), 0.5 + Math.random() * 1.8, 2 + Math.random() * 22),
       phase: Math.random() * Math.PI * 2,
-      speed: 0.3 + Math.random() * 0.5,
+      speed: environment.style === 'moonlit-gothic' ? 0.18 + Math.random() * 0.24 : 0.3 + Math.random() * 0.5,
     });
     dummy.position.copy(fireflyData[i].base);
     dummy.updateMatrix();
@@ -1278,8 +1338,8 @@ export function buildWorld(scene, camera) {
   scene.add(fireflies);
 
   // Floor medallions beside the rug
-  const medallionGold = track(new THREE.MeshStandardMaterial({ color: '#d9a441', metalness: 0.8, roughness: 0.3 }));
-  const medallionInner = track(new THREE.MeshStandardMaterial({ color: '#7a1f3d', roughness: 0.7 }));
+  const medallionGold = track(new THREE.MeshStandardMaterial({ color: environment.ground.pathMetal, metalness: 0.8, roughness: 0.3 }));
+  const medallionInner = track(new THREE.MeshStandardMaterial({ color: environment.ground.medallion, roughness: 0.7 }));
   const medallionRing = track(new THREE.RingGeometry(0.42, 0.55, 40));
   const medallionDisc = track(new THREE.CircleGeometry(0.42, 40));
   [-5, -14, -26, -35].forEach((z) => {
@@ -1307,7 +1367,7 @@ export function buildWorld(scene, camera) {
   const lanternMat = new THREE.MeshBasicMaterial({ color: '#ffffff', fog: false });
   const lanterns = new THREE.InstancedMesh(lanternGeo, lanternMat, lanternCount);
   const lanternData = [];
-  const palette = ['#ffb771', '#ff8fab', '#ffd98a', '#f7a4ff', '#ffc2a1'];
+  const palette = environment.hall.lanterns;
   const tint = new THREE.Color();
   for (let i = 0; i < lanternCount; i += 1) {
     lanternData.push({
@@ -1553,10 +1613,10 @@ export function buildWorld(scene, camera) {
   // nine photos along the walls, and the video in a gold frame at the far end.
   const roomGroup = new THREE.Group();
   scene.add(roomGroup);
-  const velvet = track(new THREE.MeshStandardMaterial({ color: '#3b1c36', roughness: 0.95 }));
-  const roomFloor = track(new THREE.MeshStandardMaterial({ color: '#2a1426', roughness: 0.6 }));
-  const roomCeil = track(new THREE.MeshStandardMaterial({ color: '#1f0f1d', roughness: 0.9 }));
-  const gold = track(new THREE.MeshStandardMaterial({ color: '#d9a441', metalness: 0.8, roughness: 0.3, emissive: '#5a3a10', emissiveIntensity: 0.2 }));
+  const velvet = track(new THREE.MeshStandardMaterial({ color: environment.hall.roomVelvet, roughness: 0.95 }));
+  const roomFloor = track(new THREE.MeshStandardMaterial({ color: environment.hall.roomFloor, roughness: 0.6 }));
+  const roomCeil = track(new THREE.MeshStandardMaterial({ color: environment.hall.roomCeiling, roughness: 0.9 }));
+  const gold = track(new THREE.MeshStandardMaterial({ color: environment.hall.floorInlay, metalness: 0.8, roughness: 0.3, emissive: environment.hall.trimGlow, emissiveIntensity: 0.2 }));
   const unitBox = track(new THREE.BoxGeometry(1, 1, 1));
   function block(x0, x1, y0, y1, z0, z1, mat) {
     const m = new THREE.Mesh(unitBox, mat);
@@ -1601,16 +1661,16 @@ export function buildWorld(scene, camera) {
 
   // Runner rug down the middle of the corridor
   const runnerTex = canvasTexture(1024, 256, (ctx, w, h) => {
-    ctx.fillStyle = '#7a2650';
+    ctx.fillStyle = environment.hall.roomRunner;
     ctx.fillRect(0, 0, w, h);
-    ctx.strokeStyle = '#e0b060';
+    ctx.strokeStyle = environment.hall.roomRunnerMetal;
     ctx.lineWidth = 12;
     ctx.strokeRect(20, 20, w - 40, h - 40);
-    ctx.strokeStyle = '#f2a7c3';
+    ctx.strokeStyle = environment.hall.roomRunnerAccent;
     ctx.lineWidth = 4;
     ctx.strokeRect(50, 50, w - 100, h - 100);
     for (let k = 0; k < 9; k += 1) {
-      ctx.fillStyle = '#e0b060';
+      ctx.fillStyle = environment.hall.roomRunnerMetal;
       ctx.beginPath();
       const x = 90 + k * 100;
       ctx.moveTo(x, h / 2 - 34); ctx.lineTo(x + 26, h / 2); ctx.lineTo(x, h / 2 + 34); ctx.lineTo(x - 26, h / 2);
@@ -1637,18 +1697,18 @@ export function buildWorld(scene, camera) {
   const rod = new THREE.Mesh(track(new THREE.CylinderGeometry(0.02, 0.02, 0.9, 8)), gold);
   rod.position.y = 0.45;
   chandelier.add(rod);
-  const bulbMat = track(new THREE.MeshBasicMaterial({ color: '#ffd6ea' }));
+  const bulbMat = track(new THREE.MeshBasicMaterial({ color: environment.hall.roomBulb }));
   for (let k = 0; k < 8; k += 1) {
     const a = (k / 8) * Math.PI * 2;
     const bulb = new THREE.Mesh(track(new THREE.SphereGeometry(0.07, 10, 8)), bulbMat);
     bulb.position.set(Math.cos(a) * 0.9, -0.05, Math.sin(a) * 0.9);
     chandelier.add(bulb);
   }
-  const chandLight = new THREE.PointLight('#ffd0e6', 6, 14, 2);
+  const chandLight = new THREE.PointLight(environment.hall.roomLight, 6, 14, 2);
   chandLight.position.set(cx, H - 1.4, cz);
   roomGroup.add(chandLight);
   // A second light over the far half, so the longer room is lit evenly
-  const chandLight2 = new THREE.PointLight('#ffd0e6', 5, 12, 2);
+  const chandLight2 = new THREE.PointLight(environment.hall.roomLight, 5, 12, 2);
   chandLight2.position.set(x0 + 3.5, H - 1.4, cz);
   roomGroup.add(chandLight2);
 
@@ -1772,7 +1832,7 @@ export function buildWorld(scene, camera) {
   screen.getWorldPosition(videoWorld);
 
   // Two small sconces beside the video frame
-  const sconceMat = track(new THREE.MeshBasicMaterial({ color: '#ffd6ea' }));
+  const sconceMat = track(new THREE.MeshBasicMaterial({ color: environment.hall.roomBulb }));
   const sconceGeo = track(new THREE.SphereGeometry(0.1, 12, 10));
   const armGeo = track(new THREE.BoxGeometry(0.1, 0.5, 0.1));
   [-1, 1].forEach((s) => {
@@ -1886,7 +1946,9 @@ export function buildWorld(scene, camera) {
         d.base.y + Math.sin(t * s * 1.7 + d.phase) * 0.4,
         d.base.z + Math.cos(t * s * 0.8 + d.phase) * 1.2
       );
-      const blink = 0.6 + 0.4 * Math.sin(t * 3 + d.phase * 4);
+      const blink = environment.style === 'moonlit-gothic'
+        ? 0.82 + 0.18 * Math.sin(t * 1.2 + d.phase * 2)
+        : 0.6 + 0.4 * Math.sin(t * 3 + d.phase * 4);
       dummy.scale.setScalar(blink);
       dummy.updateMatrix();
       fireflies.setMatrixAt(i, dummy.matrix);
@@ -1995,7 +2057,7 @@ export function buildWorld(scene, camera) {
     // The walk to town ends here: the gate's doorstep, and what the town's clock says
     town: {
       gate: GATE_TRIGGER,
-      greeting: (now = new Date()) => gateGreeting(now),
+      greeting: (now = new Date()) => edition.townGreeting?.(now) ?? gateGreeting(now),
     },
   };
 }
