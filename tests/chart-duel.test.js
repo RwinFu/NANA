@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import {
-  DUEL, DUEL_PLAYERS, PHISHING_EVENT, phishingIncidentStage, phishingVisibleMessageCount, phishingTypingVisible,
-  phishingTerminalVisibleCount,
+  DUEL, DUEL_PLAYERS, PHISHING_EVENT, MINI_GAME_SKIP_CODE, advanceMiniGameSkipSequence,
+  phishingIncidentStage, phishingVisibleMessageCount, phishingTypingVisible, phishingTerminalVisibleCount,
   duelTurnState, createMarket, createTrader, openPosition, closePosition, settleTurnPosition,
   checkLiquidation, pnlOf, equityOf, liquidationPrice, notionalOf, createRng, tradeExpired,
   reenter, tickLock, CHART, chartSlotCount, layoutChartCandles, chartPriceDomain, createChartMarket,
@@ -496,6 +496,30 @@ test('a wipe-out is a deposit, not the end of the round', () => {
   assert.equal(trader.lock, 0);
   assert.equal(openPosition(trader, 1, 100, 2), true, 'the deck did not come back');
   assert.equal(trader.margin, DUEL.reentry);
+});
+
+test('typing MFA skips the chart mini-game into the existing castle intro', () => {
+  let progress = '';
+  for (const key of ['M', 'F', 'A']) progress = advanceMiniGameSkipSequence(progress, key);
+  assert.equal(MINI_GAME_SKIP_CODE, 'mfa');
+  assert.equal(progress, MINI_GAME_SKIP_CODE, 'the sequence is case-insensitive');
+  assert.equal(advanceMiniGameSkipSequence('mf', 'x'), '', 'a wrong key clears the partial sequence');
+  assert.equal(advanceMiniGameSkipSequence('mf', 'm'), 'm', 'a new first key can restart the sequence');
+
+  const skipStart = source.indexOf('function skipToMainGame');
+  const skipEnd = source.indexOf('function beginCastleEntry', skipStart);
+  const skip = source.slice(skipStart, skipEnd);
+  assert.match(skip, /phase = 'departure'/);
+  assert.match(skip, /onDeparture\(\)/, 'the normal audio unlock still runs on the keyboard gesture');
+  assert.match(skip, /onDone\(true\)/, 'the existing main-game intro handles the hand-off');
+
+  const keyStart = source.indexOf('function onKey');
+  const keyEnd = source.indexOf('// ---------- the two balance cards', keyStart);
+  const onKey = source.slice(keyStart, keyEnd);
+  assert.match(onKey, /advanceMiniGameSkipSequence/);
+  assert.match(onKey, /MINI_GAME_SKIP_KEY_CODES\[event\.code\] \?\? event\.key/);
+  assert.match(onKey, /MINI_GAME_SKIP_WINDOW_MS/);
+  assert.match(onKey, /target\?\.isContentEditable/);
 });
 
 test('one shared portal tap takes both players straight to the existing castle flight', () => {

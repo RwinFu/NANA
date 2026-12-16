@@ -130,7 +130,7 @@ function buildDoorFlash(scene) {
   };
 }
 
-// ---------- heartbeat and falling hearts -------------------------------------
+// ---------- heartbeat and the envelope's celebration shower -----------------
 // A soft heartbeat (lub-dub) for the light behind the envelope
 function heartbeat(t) {
   const x = t % 1.2;
@@ -138,7 +138,7 @@ function heartbeat(t) {
   return beat(0.08, 0.05) * 0.7 + beat(0.3, 0.06) * 0.45;
 }
 
-// Small pink hearts that fall over the envelope when it opens
+// The storybook editions keep their falling hearts; the moonlit birthday edition gets a little star confetti.
 function heartTexture() {
   return canvasTexture(64, 64, (ctx, w, h) => {
     ctx.fillStyle = '#ffffff';
@@ -150,18 +150,41 @@ function heartTexture() {
   });
 }
 
-function buildHeartShower(scene) {
+function starTexture() {
+  return canvasTexture(64, 64, (ctx, w, h) => {
+    const cx = w / 2;
+    const cy = h / 2;
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    for (let i = 0; i < 10; i += 1) {
+      const angle = -Math.PI / 2 + i * Math.PI / 5;
+      const radius = i % 2 === 0 ? w * 0.43 : w * 0.2;
+      const x = cx + Math.cos(angle) * radius;
+      const y = cy + Math.sin(angle) * radius;
+      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    ctx.closePath();
+    ctx.fill();
+  });
+}
+
+function buildCelebrationShower(scene) {
+  const birthdayGothic = worldPalette.style === 'moonlit-gothic';
   const count = 40;
   const pos = new Float32Array(count * 3);
   const vel = new Float32Array(count * 3);
   const life = new Float32Array(count);
+  const colors = birthdayGothic ? new Float32Array(count * 3) : null;
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  if (colors) geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
   for (let i = 0; i < count; i += 1) pos[i * 3 + 1] = -100;
+  const palette = ['#d4c8ef', '#ffd09b', '#b98fac', '#e3dceb'].map((hex) => new THREE.Color(hex));
   const mat = new THREE.PointsMaterial({
-    size: 0.2,
-    map: heartTexture(),
-    color: decorPalette.heartParticle,
+    size: birthdayGothic ? 0.17 : 0.2,
+    map: birthdayGothic ? starTexture() : heartTexture(),
+    color: birthdayGothic ? '#ffffff' : decorPalette.heartParticle,
+    vertexColors: birthdayGothic,
     transparent: true,
     depthWrite: false,
     sizeAttenuation: true,
@@ -181,7 +204,14 @@ function buildHeartShower(scene) {
         vel[i * 3] = (Math.random() - 0.5) * 0.3;
         vel[i * 3 + 1] = -(0.8 + Math.random() * 0.6);
         life[i] = 4 + Math.random() * 2;
+        if (colors) {
+          const color = palette[Math.floor(Math.random() * palette.length)];
+          colors[i * 3] = color.r;
+          colors[i * 3 + 1] = color.g;
+          colors[i * 3 + 2] = color.b;
+        }
       }
+      if (colors) geo.attributes.color.needsUpdate = true;
     },
     update(dt) {
       for (let i = 0; i < count; i += 1) {
@@ -781,7 +811,7 @@ function buildPetals(scene) {
 
 // ---------- the whole decoration --------------------------------------------
 export function buildDecor(scene, { hero }) {
-  const shower = buildHeartShower(scene);
+  const shower = buildCelebrationShower(scene);
   buildShafts(scene);
   const dust = buildDust(scene);
   const envelopeGlow = buildEnvelopeGlow(scene);
@@ -809,7 +839,7 @@ export function buildDecor(scene, { hero }) {
     },
     // the butterflies, so the cats can chase them
     butterflies: creatures.filter((c) => c.kind === 'butterfly').map((c) => c.group),
-    // called when the envelope opens: a shower of hearts falls over the envelope
+    // called when the envelope opens: the edition's hearts or birthday stars fall over the envelope
     celebrate() {
       shower.burst(LAYOUT.envelope.x, 5.6, LAYOUT.envelope.z + 0.6, 36);
     },

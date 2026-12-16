@@ -106,7 +106,7 @@ export function createEnvelope(scene, { fromName, toName, paragraphs = null, aud
   group.position.set(x, y, z);
   scene.add(group);
 
-  const shell = createEnvelopeShell(w, h, envelopeNormal(8, 5), envelopeNormal(2.4, 2.4));
+  const shell = createEnvelopeShell(w, h, envelopeNormal(8, 5), envelopeNormal(2.4, 2.4), edition.envelopeTheme ?? 'storybook');
   group.add(shell.group);
   const { body, flap, flapPivot } = shell;
 
