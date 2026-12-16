@@ -46,6 +46,9 @@ test('typing love exits the chart mini-game immediately from any phase', () => {
   let buffer = '';
   for (const letter of 'LOVE') buffer = pushLoveCodeKey(buffer, letter);
   assert.equal(buffer, LOVE_EXIT_CODE);
+  let physicalBuffer = '';
+  for (const code of ['KeyL', 'KeyO', 'KeyV', 'KeyE']) physicalBuffer = pushLoveCodeKey(physicalBuffer, 'ل', code);
+  assert.equal(physicalBuffer, LOVE_EXIT_CODE, 'the shortcut should work with a Persian keyboard layout too');
   assert.match(source, /This shortcut is checked before phase-specific controls/);
   assert.match(source, /onDone\(true\)/);
   assert.match(source, /duel-love-exit/);

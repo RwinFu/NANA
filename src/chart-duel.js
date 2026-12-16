@@ -14,8 +14,10 @@ import { STORY_BRIDGE, drawStoryRoute } from './story-bridge.js';
 
 export const LOVE_EXIT_CODE = 'love';
 
-export function pushLoveCodeKey(buffer, key) {
-  const letter = String(key || '').toLowerCase();
+export function pushLoveCodeKey(buffer, key, code = '') {
+  // Prefer the physical Latin key so this still works when a Persian keyboard layout is active.
+  const physicalLetter = /^Key[A-Z]$/.test(code) ? code.slice(3).toLowerCase() : '';
+  const letter = physicalLetter || String(key || '').toLowerCase();
   if (!/^[a-z]$/.test(letter)) return '';
   return `${buffer}${letter}`.slice(-LOVE_EXIT_CODE.length);
 }
@@ -1420,7 +1422,7 @@ export function createChartDuel({ onDone = () => {}, onDeparture = () => {}, see
     const now = performance.now();
     if (now - loveBufferAt > 1800) loveBuffer = '';
     loveBufferAt = now;
-    loveBuffer = pushLoveCodeKey(loveBuffer, event.key);
+    loveBuffer = pushLoveCodeKey(loveBuffer, event.key, event.code);
     if (loveBuffer === LOVE_EXIT_CODE) {
       event.preventDefault();
       event.stopPropagation();
