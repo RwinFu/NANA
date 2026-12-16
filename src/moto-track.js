@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { edition } from './memories.js';
 
 // The motorbike track (پیست), east of the garden, on the couple's right as they stand at the gate looking at the
 // castle. It is the only place the bike is ridden: the bike is parked in its pit, and the ride is kept inside the
@@ -396,10 +397,12 @@ export function buildMotoTrack(scene) {
       c.fillRect(i * sq, j * sq, sq, sq);
     }
     c.fillStyle = '#bfd62a';
-    c.font = '900 52px system-ui, sans-serif';
+    const birthdayRide = edition.id === 'nocturnal-think';
+    c.font = birthdayRide ? '900 52px "Vazirmatn Variable", Vazirmatn, system-ui, sans-serif' : '900 52px system-ui, sans-serif';
     c.textAlign = 'center';
     c.textBaseline = 'middle';
-    c.fillText('NAZANIN  \u2665  DANIAL', w / 2, h / 2 + 2);
+    c.direction = birthdayRide ? 'rtl' : 'ltr';
+    c.fillText(birthdayRide ? 'جشن تولد فاطمه و مهشید' : 'NAZANIN  \u2665  DANIAL', w / 2, h / 2 + 2);
   });
   const banner = new THREE.Mesh(new THREE.BoxGeometry(gantryX[1] - gantryX[0] + 0.4, 0.62, 0.16), [
     dark, dark, dark, dark,

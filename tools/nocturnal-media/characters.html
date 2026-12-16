@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#211a29" />
+  <title>پیش‌نمایش سه‌بعدی شخصیت‌ها</title>
+  <style>
+    :root { color-scheme: dark; font-family: Vazirmatn, Tahoma, sans-serif; background: #211a29; color: #f6f0fa; }
+    * { box-sizing: border-box; }
+    html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; }
+    body { min-height: 100svh; background: #211a29; }
+    #stage { display: block; width: 100%; height: 100%; touch-action: none; }
+    .toolbar {
+      position: fixed; z-index: 2; top: max(14px, env(safe-area-inset-top)); right: max(14px, env(safe-area-inset-right));
+      left: max(14px, env(safe-area-inset-left)); display: flex; align-items: center; flex-wrap: wrap; gap: 8px;
+      width: fit-content; max-width: calc(100vw - 28px); padding: 10px; border: 1px solid #ffffff24; border-radius: 16px;
+      background: #15111dcc; box-shadow: 0 10px 35px #09070d55; backdrop-filter: blur(14px);
+    }
+    .brand { display: grid; gap: 2px; padding: 0 8px; min-width: 184px; }
+    .brand strong { font-size: 14px; font-weight: 700; }
+    .brand span, .hint, #status { color: #d2c8d9; font-size: 12px; }
+    .separator { width: 1px; height: 30px; background: #ffffff26; margin: 0 2px; }
+    button {
+      min-height: 40px; padding: 8px 12px; border: 1px solid #ffffff30; border-radius: 11px; background: #2c2434;
+      color: #f6f0fa; font: inherit; font-size: 13px; cursor: pointer; transition: background .16s, border-color .16s, transform .16s;
+    }
+    button:hover { background: #40344b; border-color: #d4b5e1aa; }
+    button:active { transform: translateY(1px); }
+    button:focus-visible { outline: 2px solid #f2c0e4; outline-offset: 2px; }
+    button[aria-pressed="true"] { background: #69466e; border-color: #efb9e1; }
+    .hint {
+      position: fixed; z-index: 2; right: max(18px, env(safe-area-inset-right)); bottom: max(16px, env(safe-area-inset-bottom));
+      max-width: min(490px, calc(100vw - 36px)); padding: 9px 13px; border: 1px solid #ffffff1f; border-radius: 12px;
+      background: #15111dcc; box-shadow: 0 8px 28px #09070d44; backdrop-filter: blur(12px); line-height: 1.7;
+    }
+    #status { position: fixed; z-index: 2; left: max(18px, env(safe-area-inset-left)); bottom: max(16px, env(safe-area-inset-bottom)); margin: 0; }
+    #error { position: fixed; inset: 50% 18px auto; transform: translateY(-50%); text-align: center; color: #fff; font-size: 16px; }
+    @media (max-width: 700px) {
+      .toolbar { width: auto; justify-content: center; }
+      .brand { width: 100%; min-width: 0; text-align: center; }
+      .separator { display: none; }
+      button { flex: 1 1 auto; min-height: 42px; }
+      .hint { right: 14px; bottom: max(54px, calc(env(safe-area-inset-bottom) + 48px)); font-size: 11px; }
+      #status { left: 14px; bottom: max(16px, env(safe-area-inset-bottom)); }
+    }
+    @media (prefers-reduced-motion: reduce) { button { transition: none; } }
+  </style>
+</head>
+<body>
+  <canvas id="stage" aria-label="پیش‌نمایش سه‌بعدی فاطمه و مهشید"></canvas>
+  <header class="toolbar" role="toolbar" aria-label="ابزارهای پیش‌نمایش شخصیت">
+    <div class="brand"><strong>پیش‌نمایش سه‌بعدی شخصیت‌ها</strong><span>بدون ورود به مراحل بازی</span></div>
+    <button type="button" data-character="her" aria-pressed="true">فاطمه</button>
+    <button type="button" data-character="him" aria-pressed="false">مهشید</button>
+    <span class="separator" aria-hidden="true"></span>
+    <button type="button" id="reset-view">نمای روبه‌رو</button>
+    <button type="button" id="auto-rotate" aria-pressed="false">چرخش آرام</button>
+    <button type="button" id="save-image">ذخیره‌ی PNG</button>
+  </header>
+  <p class="hint">برای چرخاندن، روی صحنه بکش؛ با اسکرول یا دو انگشت زوم کن. از پشت و سه‌رخ هم بررسی کن.</p>
+  <p id="status" aria-live="polite">در حال ساخت پیش‌نمایش…</p>
+  <p id="error" hidden></p>
+  <script type="module" src="/tools/nocturnal-media/characters.js"></script>
+</body>
+</html>

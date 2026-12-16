@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { edition } from './memories.js';
 
 // The necklace the fairy brings back: a present for the princess, given the first time the couple come
 // out of the castle after having been inside it.
@@ -154,7 +155,7 @@ export function necklacePose(t, { boxAt, neckAt, holdAt }) {
 
 // What to say, and when. The couple say nothing during the flight: the fairy's own presence is the
 // event. Two lines only, so the moment is not talked over.
-export const GIFT_LINES = {
+const DEFAULT_GIFT_LINES = {
   arrive: null,
   present: 'پری برگشته… با یه جعبه.',
   lift: null,
@@ -162,6 +163,7 @@ export const GIFT_LINES = {
   settle: 'این رو برای تو آورده.',
   glow: 'گردنبندت مبارک، پرنسسِ من.',
 };
+export const GIFT_LINES = { ...DEFAULT_GIFT_LINES, ...edition.giftCopy?.lines };
 
 // A line for the first time she wears it and walks: the small, afterwards beat.
-export const GIFT_AFTER = 'آویزِ قلبت رو دیدم؛ هر بار برق می‌زنه، یادم می‌افته.';
+export const GIFT_AFTER = edition.giftCopy?.after ?? 'آویزِ قلبت رو دیدم؛ هر بار برق می‌زنه، یادم می‌افته.';

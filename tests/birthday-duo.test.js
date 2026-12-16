@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 
 const content = readFileSync(new URL('../src/nocturnal-content.js', import.meta.url), 'utf8');
 const characters = readFileSync(new URL('../src/characters.js', import.meta.url), 'utf8');
+const likeness = readFileSync(new URL('../src/likeness.js', import.meta.url), 'utf8');
 const guest = readFileSync(new URL('../src/nocturnal-guest.js', import.meta.url), 'utf8');
 
 test('the birthday edition keeps both selected friends in the same playthrough', () => {
@@ -23,8 +24,37 @@ test('choosing Mahshid makes her the lead and keeps Fatemeh beside her as both w
 test('Fatemeh keeps a curved sternum tattoo and Mahshid wears a black leather suit with trousers', () => {
   assert.match(characters, /function addFatemehTattoo\(/);
   assert.match(characters, /fatemeh-sternum-tattoo/);
-  assert.match(characters, /const bodiceMat = birthdayTattoo \? skinMat : dressMat/);
+  assert.match(characters, /const peekY = 48;/);
+  assert.match(characters, /const bodiceMat = birthdayTattoo \? dressMat : skinMat/);
   assert.match(characters, /leatherGuest \? 0\.24/);
   assert.match(guest, /leather:\s*true/);
   assert.match(guest, /suit:\s*'#101014'/);
+});
+
+test('Fatemeh alone gets the gothic face, a closed sweetheart bodice with a tattoo peek, and leather boots', async () => {
+  const { edition } = await import('../src/nocturnal-content.js');
+  const { GUEST_LOOK } = await import('../src/nocturnal-guest.js');
+  assert.equal(edition.likeness.her.gothic, true);
+  assert.equal(edition.likeness.her.glasses, true);
+  assert.equal(edition.likeness.her.lip, '#08070a');
+  assert.equal(edition.likeness.him.gothic, undefined, 'Mahshid should keep her own face style');
+  assert.equal(edition.likeness.him.glasses, undefined, 'the round glasses belong only to Fatemeh');
+  assert.equal(GUEST_LOOK.her.dress, '#111014');
+  assert.equal(GUEST_LOOK.her.shoe, '#101014');
+  assert.equal(GUEST_LOOK.him.leather, true, 'Mahshid keeps the existing leather suit');
+  assert.match(characters, /function gothicGridTexture\(/);
+  assert.match(characters, /addFatemehGridBodice\(body, dressMat, skinMat\)/);
+  assert.match(characters, /const neckline = \[\[0, 0\.003\]\]/);
+  assert.match(characters, /const lobe = 0\.02 \* Math\.exp\(/);
+  assert.match(characters, /const edgeY = 1\.555 \+ 0\.1 \* t \* t \+ lobe;/);
+  assert.match(characters, /const insetBottom = 1\.555;/);
+  assert.match(characters, /Math\.min\(0\.12, Math\.max\(0, openingAt\(y\) - 0\.008\) \* 0\.9\)/);
+  assert.match(characters, /fatemeh-sweetheart-skin-peek/);
+  assert.match(characters, /const shellRadius = radius \+ 0\.022;/);
+  assert.match(characters, /fatemeh-sweetheart-neckline-/);
+  assert.match(characters, /fatemeh-gothic-grid-bodice/);
+  assert.match(characters, /function makeFatemehBoot\(/);
+  assert.match(characters, /GOTHIC_SKIRT_SCALE|gothicSkirtScale/);
+  assert.match(likeness, /if \(L\.glasses\) addRoundGlasses\(head, R, L\)/);
+  assert.match(likeness, /L\.eyeliner/);
 });

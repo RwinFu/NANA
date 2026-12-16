@@ -1,10 +1,44 @@
-// A private birthday edition for Fatemeh and Mahshid; photos are supplied by Mahan.
+// A private birthday edition for Fatemeh and Mahshid; its memories stay in this edition.
 import { assetUrl } from './nocturnal-guest.js';
 
+const birthdayTownGreeting = (date = new Date()) => {
+  const time = `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
+  return `ساعتِ شهر ${time} است؛ گشت‌وگذار در شهر هم بخشی از جشنِ تولدِ فاطمه و مهشید است ✨`;
+};
+
 export const edition = {
-  id: 'nocturnal-think', brand: 'شبِ آرزوها', storageKey: 'fatemeh-mahshid-birthday-v1',
-  songUrl: null, music: { bpm: 76 }, fairyLines: ['تولدت مبارک فاطمه و مهشید', 'شبِ آرزوها برای شماست'],
-  finaleTitle: 'تولدتـون مبارک فاطمه و مهشید!', postcardSubtitle: 'فاطمه و مهشید · تولدتون مبارک', postcardFile: 'birthday-card.png',
+  id: 'nocturnal-think', brand: 'شبِ آرزوها', storageKey: 'fatemeh-mahshid-birthday-v2',
+  hudSubtitle: 'جشن تولد فاطمه و مهشید',
+  songUrl: null, music: { bpm: 76 }, fairyLines: ['تولدتـون مبارک، فاطمه و مهشید!', 'آرزوهای قشنگتون توی این قلعه جا دارن ✨'],
+  finaleTitle: 'فاطمه و مهشید، تولدتون مبارک!', postcardSubtitle: 'یادگاریِ جشن تولد · فاطمه و مهشید', postcardFile: 'birthday-card.png',
+  postcardNames: 'فاطمه و مهشید', letterSignPrefix: 'با مهر،', townGreeting: birthdayTownGreeting,
+  interactionCopy: {
+    bench: 'یه مکثِ دوستانه زیر نورهای باغ ✨',
+    holdUnavailable: 'دست‌گرفتن توی این بخش فعال نیست؛ دوستت همین‌جا کنارت می‌مونه ✨',
+    danceUnavailable: 'رقص توی این بخش فعال نیست؛ می‌تونید قاب‌ها و باغ رو با هم بگردید ✨',
+  },
+  giftCopy: {
+    lines: {
+      arrive: null,
+      present: 'پری با یک هدیه‌ی کوچک برای جشن برگشته…',
+      lift: null,
+      circle: null,
+      settle: 'این یادگاری برای جشن تولدِ فاطمه و مهشیده.',
+      glow: 'تولدتـون مبارک؛ برقِ این یادگاری مالِ امشبِ شماست ✨',
+    },
+    after: 'هر بار این یادگاری برق می‌زنه، شبِ تولد و رفاقت قشنگتون رو به یاد میاره ✨',
+  },
+  flowerShopCopy: {
+    sign: 'گل‌های جشن',
+    empty: 'گل‌های جشن تموم شد؛ همین چندتا برای قاب‌های امشب کافیه 🌷',
+    buy: [
+      'یک گلِ خوش‌رنگ برای جشنِ فاطمه و مهشید 🌹',
+      'یه گلِ دیگه برای قاب‌های تولد 🌹',
+      'دسته‌گل داره به جشن رنگ می‌ده 🌹',
+      'یکی دیگه برای یک آرزوی قشنگ 🌹',
+      'پنج گل، پنج لبخند برای دو دوست 🌹',
+    ],
+  },
   present: true, stickLeft: true, mouseLook: true, keepPair: true,
   personImages: { her: assetUrl('memories/fatemeh.jpg'), him: assetUrl('memories/mahshid.jpg') },
   rezaImage: assetUrl('memories/reza.png'), exchangeLogo: assetUrl('memories/tabdeal-logo.png'),
@@ -13,39 +47,45 @@ export const edition = {
     pastil: { name: 'شب‌تاب', image: 'cats/cat-moon.svg' },
   },
   rescueLook: { tunic: '#17161b', cape: '#29272e', legs: '#101014', boyHair: '#241a18', beard: null, herHair: '#30231f', herHairLine: '#92766a' },
+  motorbike: {
+    model: 'Kawasaki Ninja',
+    style: 'ninja',
+    color: '#42e500',
+    track: true,
+  },
   characterPalette: {
     skin: '#e7bba6', skinShade: '#c8917c', skinBlush: '#e9919c', hair: '#38251f', hairSheen: '#614334', hairStreak: '#b79a7c',
     dress: '#aa5575', dressDeep: '#773751', dressLight: '#d58ba6', petticoat: '#f5dce7', lace: '#fff2f5', sash: '#eeb8cb',
     gold: '#edc77d', pearl: '#fffaf2', shoe: '#30222b', lip: '#bb687c', coat: '#773d5c', coatLight: '#a66380',
     vest: '#583349', trousers: '#452a3a', shirt: '#f6e8ee', belt: '#503142', boyHair: '#211917', boyHairLight: '#48312d',
-    boyShoe: '#241e25', bowTie: '#8c4968', guestHair: '#32231f',
+    boyShoe: '#241e25', bowTie: '#8c4968', guestHair: '#0b090e',
   },
   likeness: {
-    her: { hairRoot: '#171311', hairMid: '#211a19', hairEnds: '#372b28', highlight: '#77645b', sheen: '#c7b7ad', part: 0.005, length: 0.58, brow: '#211816', iris: '#251c19', lip: '#80545a', skinShade: '#c7a39d', lid: '#6f5554', mole: [0.03,-0.04], earring: '#c7b8b2', scale: 0.78 },
-    // Mahshid is also modelled as a feminine character in this edition; the shared avatar model is styled in a rose suit.
+    her: { hairRoot: '#09080c', hairMid: '#101014', hairEnds: '#1b171d', highlight: '#3b343e', sheen: '#77707a', part: 0.005, length: 0.72, brow: '#171419', iris: '#251c24', lip: '#08070a', skinShade: '#c7a39d', lid: '#33262e', eyeliner: '#08070b', gothic: true, glasses: true, mole: [0.03,-0.04], earring: '#c7b8b2', scale: 0.78 },
+    // Mahshid is also modelled as a feminine character in this edition; her look remains separate from Fatemeh's.
     him: { hair: '#312824', hairRoot: '#211917', hairMid: '#40332e', hairEnds: '#66504a', highlight: '#a58b7b', sheen: '#d4c1b6', part: 0.02, length: 0.58, brow: '#352821', iris: '#34251f', lip: '#a96770', skinShade: '#ddb49e', lid: '#a98278', mole: [0.01,-0.03], earring: '#d3c3b9', feminine: true },
   },
 };
 export const defaults = {
-  fromName: 'ماهان', toName: 'دوستای عزیزم', toNameJoint: 'فاطمه و مهشید',
-  dedication: 'فاطمه و مهشید عزیزم، امیدوارم این خونه‌ی کوچیک یه لبخند روی لبتون بیاره.',
-  anniversaryMsg: 'تولدتـون مبارک فاطمه و مهشید! امیدوارم امسال پر از اتفاق‌های قشنگ باشه ✨', avatarColor: '#b86a8b',
+  fromName: 'یه دوست', toName: 'فاطمه و مهشید', toNameJoint: 'فاطمه و مهشید',
+  dedication: 'فاطمه و مهشید، تولدتون مبارک! امیدوارم این خونه‌ی کوچیک لبخند به لبتون بیاره.',
+  anniversaryMsg: 'تولدتون مبارک، فاطمه و مهشید! امیدوارم سال تازه پر از خنده، تجربه‌های تازه و روزهای روشن باشه ✨', avatarColor: '#b86a8b',
 };
 export const letterParagraphs = [
-  'فاطمه و مهشید عزیزم،',
-  'این خونه‌ی کوچیک رو برای تولدتون ساختم؛ امیدوارم قدم زدن بین قاب‌ها و گشت‌وگذار توی باغ، یه خاطره‌ی شیرین براتون بسازه.',
-  'هر کدومتون رو که انتخاب کنید، بازی همون‌جا از نگاه اون شخصیت شروع می‌شه. آماده‌اید؟',
-  'تولدتـون مبارک! همیشه بخندید و بدرخشید. با عشق، ماهان ❤️',
+  'فاطمه و مهشید عزیز،',
+  'این خونه‌ی کوچیک رو برای تولدتون ساختم؛ امیدوارم قدم‌زدن بین قاب‌ها و گشت‌وگذار توی باغ، یه خاطره‌ی شیرین براتون بسازه.',
+  'هر کدومتون رو که انتخاب کنید، بازی از نگاه همون شخصیت شروع می‌شه. آماده‌اید؟',
+  'تولدتون مبارک! همیشه بخندید و بدرخشید؛ امیدوارم سال تازه پر از دوستی و اتفاق‌های قشنگ باشه ✨',
 ];
 const asset = (file) => assetUrl(`memories/${file}`);
 export const memoryImage = (file) => asset(file);
 const frame = (name,color,glow)=>({name,color,glow});
 const memory = (id,title,caption,chapter,file,color,glow)=>({id,title,caption,chapter,image:asset(file),frame:frame('شب‌تاب',color,glow)});
 export const memories = [
-  memory('fatemeh-frame','فاطمه','فاطمه، ستاره‌ی این شبِ قشنگ.','دوستی','fatemeh.jpg','#8c5b81','#e4a8d3'),
-  memory('mahshid-frame','مهشید','مهشید، یکی از قشنگ‌ترین دلیل‌های جشن امشب.','دوستی','mahshid.jpg','#785c97','#cbb2ff'),
-  memory('birthday-together','شبِ تولد','یک شب برای دو دوست عزیز و یک عالمه آرزوی خوب.','تولد','fatemeh.jpg','#b78654','#ffe0a3'),
-  memory('birthday-wish','آرزوهای خوب','برای سالی پر از خنده، تجربه‌های تازه و روزهای روشن.','آرزو','mahshid.jpg','#597b76','#a4e4d6'),
+  memory('birthday-together','خاطره‌ی گل‌ها','یک دسته‌گل، دو دوست و لحظه‌ای که شایسته‌ی ماندن در قاب است.','دوستی','friends-sunflowers.jpg','#b78654','#ffe0a3'),
+  memory('birthday-wish','آینه‌ی خاطره‌ها','یک سلفیِ آینه‌ای از روزی معمولی که با رفاقت خاص شد.','رفاقت','friends-mirror.jpg','#597b76','#a4e4d6'),
+  memory('friends-in-plaid','یه عکسِ شیطون','یک سلفیِ نزدیک و یک لحظه‌ی بامزه کنار هم.','رفاقت','friends-plaid-selfie.jpg','#785c97','#cbb2ff'),
+  memory('shoulder-to-shoulder','کنارِ هم','یک قاب آرام از وقتی که کنار هم بودن کافی است.','رفاقت','friends-white-sweater.jpg','#8c5b81','#e4a8d3'),
 ];
 export const soloMemories = [
   memory('portrait-fatemeh','پرتره‌ی فاطمه','لبخند و درخششِ فاطمه.','پرتره','fatemeh.jpg','#b16e7a','#f4b8c4'),

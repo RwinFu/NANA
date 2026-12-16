@@ -89,7 +89,15 @@ test('her bouquet state is declared above the start-up block', () => {
   );
 });
 
-test('a start-up failure is not silent: the player gets a message instead of a blank page', () => {
+test('a start-up failure is not silent: the player gets a visible message instead of a blank page', () => {
   assert.match(src, /window\.addEventListener\('error'/, 'uncaught start-up errors must be reported to the player');
+  const handler = src.slice(src.indexOf('function reportBootFailure'), src.indexOf("window.addEventListener('error'"));
+  assert.match(handler, /dom\.intro\.hidden = false/, 'the error message parent must be revealed');
+  assert.match(handler, /dom\.intro\.classList\.add\('is-ready'\)/, 'the message must be made visible');
+  assert.match(handler, /dom\.intro\.style\.zIndex = '200'/, 'the message must be above the chart prelude');
   assert.match(fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8'), /id="webgl-error"/);
+  const nocturnalHtml = fs.readFileSync(new URL('../nocturnal-guest.html', import.meta.url), 'utf8');
+  assert.match(nocturnalHtml, /window\.addEventListener\('error'/, 'the page must catch module-load errors before main.js executes');
+  assert.match(nocturnalHtml, /intro\.hidden = false/, 'the early fallback must reveal the hidden intro');
+  assert.match(nocturnalHtml, /error\.hidden = false/, 'the early fallback must reveal the diagnostic');
 });

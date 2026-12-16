@@ -1,11 +1,12 @@
 import * as THREE from 'three';
+import { worldPalette } from './palette.js';
 
 // Sparkle effects for the hall's red runner and the garden stones.
 // Two layers: a steady twinkle that is always there (across the whole runner and on each
 // stone), and sparks that spray up from the couple's feet while they walk over the surface.
 
 const POOL = 90;
-const COLORS = ['#fff4cf', '#ffd66b', '#ffb8d4', '#ffffff', '#ff9ac0'];
+const COLORS = worldPalette.hall.glint;
 
 function starTexture() {
   const c = document.createElement('canvas');
@@ -154,7 +155,7 @@ export function createRugGlint(scene, rug, { x = 0, z = -19, halfW = 1.1, halfD 
     prev.copy(pos);
 
     if (rugMat && rugMat.emissive) {
-      rugMat.emissive.set('#ff3f6e');
+      rugMat.emissive.set(worldPalette.hall.runnerEmissive);
       rugMat.emissiveIntensity = level * (0.09 + 0.05 * Math.sin(t * 2.4));
     }
 
@@ -199,7 +200,7 @@ export function createStoneGlint(scene, stones) {
       if (w > near) near = w;
       const mat = m.material;
       if (mat && mat.emissive) {
-        mat.emissive.set('#b58cff');
+        mat.emissive.set(worldPalette.ground.pathGlint);
         mat.emissiveIntensity = w * (0.3 + 0.12 * Math.sin(t * 2.6 + i));
       }
     });

@@ -26,3 +26,9 @@ The current session is working on the Fatemeh + Mahshid birthday edition, served
 ```
 npm run dev:nocturnal -- --port 5173
 ```
+
+## Reusable Agent Skills and character review
+
+- For gameplay, rendering, input, and verification workflow, load `.agents/skills/nana-threejs-game-development/SKILL.md`.
+- For meshes, likeness, clothing, poses, and character isolation, load `.agents/skills/nana-threejs-character-authoring/SKILL.md`.
+- The nocturnal edition's development-only 3D viewer is `/nocturnal-think/tools/characters`. It lets you switch characters, orbit/zoom the camera, and save a PNG without starting the story.

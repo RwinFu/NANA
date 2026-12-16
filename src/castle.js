@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { castleStone } from './palette.js';
+import { castleStone, castleTheme } from './palette.js';
 import { stoneNormal, giltNormal, leadedGlass } from './architecture.js';
 import { stoneMaterial, tileMaterial, boxUV, cylinderUV, coneUV, TILE } from './castle-stone.js';
 import { LAYOUT } from './world.js';
@@ -61,8 +61,17 @@ export function heartShape(size = 1) {
   return shape;
 }
 
-// Stained glass for the rose window: twelve petals of rose and gold around a medallion
-function makeRoseWindowTexture() {
+// A small crescent finial for the nocturnal keep; the storybook editions keep their heart.
+function crescentShape(size = 1) {
+  const shape = new THREE.Shape();
+  shape.moveTo(0, -size);
+  shape.quadraticCurveTo(size * 1.18, 0, 0, size);
+  shape.quadraticCurveTo(size * 0.28, 0, 0, -size);
+  return shape;
+}
+
+// Stained glass for the rose window: twelve petals in the active castle palette around a medallion.
+function makeRoseWindowTexture(theme = castleTheme) {
   const size = 256;
   const canvas = document.createElement('canvas');
   canvas.width = size;
@@ -70,9 +79,9 @@ function makeRoseWindowTexture() {
   const g = canvas.getContext('2d');
   const c = size / 2;
   const bg = g.createRadialGradient(c, c, 10, c, c, size / 2);
-  bg.addColorStop(0, '#fff3d6');
-  bg.addColorStop(0.6, '#ffb3c8');
-  bg.addColorStop(1, '#7b5ea7');
+  bg.addColorStop(0, theme.details.glassCore);
+  bg.addColorStop(0.6, theme.details.glassMid);
+  bg.addColorStop(1, theme.details.glassEdge);
   g.fillStyle = bg;
   g.fillRect(0, 0, size, size);
   const petals = 12;
@@ -84,18 +93,18 @@ function makeRoseWindowTexture() {
     g.moveTo(0, 0);
     g.bezierCurveTo(30, -30, 60, -10, 72, 0);
     g.bezierCurveTo(60, 10, 30, 30, 0, 0);
-    g.fillStyle = i % 2 ? 'rgba(255,214,140,0.92)' : 'rgba(255,120,160,0.88)';
+    g.fillStyle = i % 2 ? theme.details.glassPetalA : theme.details.glassPetalB;
     g.fill();
-    g.strokeStyle = '#f5c96a';
+    g.strokeStyle = theme.metal;
     g.lineWidth = 4;
     g.stroke();
     g.restore();
   }
   g.beginPath();
   g.arc(c, c, 26, 0, Math.PI * 2);
-  g.fillStyle = '#fff6e0';
+  g.fillStyle = theme.details.glassCenter;
   g.fill();
-  g.strokeStyle = '#f5c96a';
+  g.strokeStyle = theme.metal;
   g.lineWidth = 6;
   g.stroke();
   const texture = new THREE.CanvasTexture(canvas);
@@ -106,28 +115,31 @@ function makeRoseWindowTexture() {
 export function buildCastle(scene, track) {
   // The stone carries its map in metres (see castle-stone.js), so a tower and a wall show the same
   // size blocks. The tiled roofs reuse the town's roof map, tinted.
+  const details = castleTheme.details;
   const stone = track(stoneMaterial({ color: castleStone.wall, tone: 222, seed: 71, rows: 7, normal: 0.5 }));
-  const stoneLight = track(new THREE.MeshStandardMaterial({ color: '#fff8f1', roughness: 0.7, normalMap: stoneNormal(2, 1), normalScale: new THREE.Vector2(0.45, 0.45) }));
+  const stoneLight = track(new THREE.MeshStandardMaterial({ color: castleTheme.stoneLight, roughness: 0.7, normalMap: stoneNormal(2, 1), normalScale: new THREE.Vector2(0.45, 0.45) }));
   const stoneDark = track(stoneMaterial({ color: castleStone.plinth, tone: 194, seed: 77, rows: 5, normal: 0.65 }));
-  const roof = track(tileMaterial({ color: '#e98fb1', tone: 168, seed: 81, roughness: 0.5 }));
-  const roofDeep = track(tileMaterial({ color: '#b5557a', tone: 152, seed: 85, roughness: 0.55 }));
-  const gold = track(new THREE.MeshStandardMaterial({ color: '#f5c96a', metalness: 0.7, roughness: 0.3, normalMap: giltNormal(4, 1), normalScale: new THREE.Vector2(0.8, 0.8) }));
-  const flagMat = track(new THREE.MeshStandardMaterial({ color: '#ff8fab', roughness: 0.6, side: THREE.DoubleSide }));
-  // The cute layer: candy stripes, blossom, and a warmer gold for the ornaments
-  const candyMat = track(new THREE.MeshStandardMaterial({ color: '#fff1f7', roughness: 0.45, emissive: '#3a2030', emissiveIntensity: 0.35 }));
-  const petalMat = track(new THREE.MeshStandardMaterial({ color: '#ffb6cf', roughness: 0.6, side: THREE.DoubleSide }));
-  const leafPink = track(new THREE.MeshStandardMaterial({ color: '#5fa87c', roughness: 0.85, flatShading: true }));
-  const heartMat = track(new THREE.MeshStandardMaterial({ color: '#ff6fa0', emissive: '#c0335f', emissiveIntensity: 0.35, roughness: 0.35 }));
-  const bannerMat = track(new THREE.MeshStandardMaterial({ color: '#c2456f', roughness: 0.7, side: THREE.DoubleSide }));
-  const rose = track(new THREE.MeshStandardMaterial({ color: '#d8577f', roughness: 0.7 }));
-  const leaf = track(new THREE.MeshStandardMaterial({ color: '#2c6b52', roughness: 0.9 }));
-  const ivy = track(new THREE.MeshStandardMaterial({ color: '#3f8a5e', roughness: 0.9 }));
-  const lanternGlow = track(new THREE.MeshBasicMaterial({ color: '#ffcf7a', fog: false }));
-  const roseGlass = track(new THREE.MeshBasicMaterial({ map: makeRoseWindowTexture(), fog: false, side: THREE.DoubleSide }));
+  const roof = track(tileMaterial({ color: castleTheme.roof, tone: 168, seed: 81, roughness: 0.5 }));
+  const roofDeep = track(tileMaterial({ color: castleTheme.roofDeep, tone: 152, seed: 85, roughness: 0.55 }));
+  const gold = track(new THREE.MeshStandardMaterial({ color: castleTheme.metal, metalness: 0.7, roughness: 0.3, normalMap: giltNormal(4, 1), normalScale: new THREE.Vector2(0.8, 0.8) }));
+  const flagMat = track(new THREE.MeshStandardMaterial({ color: details.flag, roughness: 0.6, side: THREE.DoubleSide }));
+  // A restrained woven accent: pale pink in the storybook house, moon-silver in the nocturnal keep.
+  const candyMat = track(new THREE.MeshStandardMaterial({ color: details.spire, roughness: 0.45, emissive: details.spireGlow, emissiveIntensity: 0.35 }));
+  const petalMat = track(new THREE.MeshStandardMaterial({ color: details.petal, roughness: 0.6, side: THREE.DoubleSide }));
+  const leafPink = track(new THREE.MeshStandardMaterial({ color: details.flowerBox, roughness: 0.85, flatShading: true }));
+  const heartMat = track(new THREE.MeshStandardMaterial({ color: details.heart, emissive: details.heartGlow, emissiveIntensity: details.heartGlowIntensity, roughness: 0.35 }));
+  const bannerMat = track(new THREE.MeshStandardMaterial({ color: details.banner, roughness: 0.7, side: THREE.DoubleSide }));
+  const rose = track(new THREE.MeshStandardMaterial({ color: details.rose, roughness: 0.7 }));
+  const leaf = track(new THREE.MeshStandardMaterial({ color: details.leaf, roughness: 0.9 }));
+  const ivy = track(new THREE.MeshStandardMaterial({ color: details.ivy, roughness: 0.9 }));
+  const lanternGlow = track(new THREE.MeshBasicMaterial({ color: details.lantern, fog: false }));
+  const roseGlass = track(new THREE.MeshBasicMaterial({ map: makeRoseWindowTexture(castleTheme), fog: false, side: THREE.DoubleSide }));
 
   const windows = [];
-  const dimWin = new THREE.Color('#5b4a3a');
-  const brightWin = new THREE.Color('#ffd38a');
+  const latticeVerticalGeo = castleTheme.style === 'moonlit-gothic' ? track(new THREE.BoxGeometry(0.035, 1, 0.04)) : null;
+  const latticeHorizontalGeo = castleTheme.style === 'moonlit-gothic' ? track(new THREE.BoxGeometry(1, 0.035, 0.04)) : null;
+  const dimWin = new THREE.Color(details.windowDim);
+  const brightWin = new THREE.Color(details.windowBright);
   const add = (geometry, material, x, y, z) => {
     // A stone box's UVs are rewritten to metres, so a merlon and a wall show the same size blocks
     const p = geometry.parameters;
@@ -154,9 +166,43 @@ export function buildCastle(scene, track) {
     const pane = track(new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat));
     group.add(pane);
     windows.push(mat);
-    const arch = new THREE.Mesh(track(new THREE.TorusGeometry(w / 2 + 0.04, 0.035, 8, 24, Math.PI)), gold);
-    arch.position.set(0, h / 2, 0.02);
-    group.add(arch);
+    if (castleTheme.style === 'moonlit-gothic') {
+      // The pane and its opening keep their existing dimensions; the edition adds only a pointed
+      // silver archivolt and a fine iron grille over the glass.
+      const springY = h / 2;
+      const apexY = springY + Math.min(0.44, h * 0.34);
+      const half = w / 2 + 0.04;
+      const archPath = new THREE.CurvePath();
+      archPath.add(new THREE.QuadraticBezierCurve3(
+        new THREE.Vector3(-half, springY, 0.025),
+        new THREE.Vector3(-half * 0.12, springY + (apexY - springY) * 0.92, 0.025),
+        new THREE.Vector3(0, apexY, 0.025),
+      ));
+      archPath.add(new THREE.QuadraticBezierCurve3(
+        new THREE.Vector3(0, apexY, 0.025),
+        new THREE.Vector3(half * 0.12, springY + (apexY - springY) * 0.92, 0.025),
+        new THREE.Vector3(half, springY, 0.025),
+      ));
+      const pointedArch = new THREE.Mesh(track(new THREE.TubeGeometry(archPath, 32, 0.035, 8, false)), gold);
+      group.add(pointedArch);
+
+      const grille = new THREE.Group();
+      const vertical = new THREE.Mesh(latticeVerticalGeo, gold);
+      vertical.scale.y = h * 0.82;
+      vertical.position.set(0, 0, 0.045);
+      grille.add(vertical);
+      [-0.18, 0.2].forEach((fraction) => {
+        const bar = new THREE.Mesh(latticeHorizontalGeo, gold);
+        bar.scale.x = w * 0.84;
+        bar.position.set(0, h * fraction, 0.045);
+        grille.add(bar);
+      });
+      group.add(grille);
+    } else {
+      const arch = new THREE.Mesh(track(new THREE.TorusGeometry(w / 2 + 0.04, 0.035, 8, 24, Math.PI)), gold);
+      arch.position.set(0, h / 2, 0.02);
+      group.add(arch);
+    }
     const sill = new THREE.Mesh(track(new THREE.BoxGeometry(w + 0.28, 0.08, 0.2)), stoneLight);
     sill.position.set(0, -h / 2 - 0.05, 0.08);
     group.add(sill);
@@ -216,7 +262,7 @@ export function buildCastle(scene, track) {
     const beltY = h * 0.72;
     const belt = add(new THREE.TorusGeometry(r * 1.03, 0.08, 8, 40), stoneLight, x, beltY, z);
     belt.rotation.x = Math.PI / 2;
-    const roofH = h * roofScale;
+    const roofH = h * (castleTheme.style === 'moonlit-gothic' ? 0.62 : roofScale);
     add(cone(new THREE.ConeGeometry(r * 1.22, roofH, 32), r * 1.22, roofH), roof, x, h + roofH / 2, z);
     // a spiral of candy stripe wound round the spire: what makes it read as a storybook tower
     {
@@ -255,6 +301,47 @@ export function buildCastle(scene, track) {
   }
 
   TOWERS.forEach((t) => tower(t));
+
+  // Small stone grotesques sit high on the two outer shoulders of the facade, well outside the walk.
+  // They are ornamental only and never overlap the working doorway or its approach.
+  if (castleTheme.style === 'moonlit-gothic') {
+    const gargoyleMat = track(new THREE.MeshStandardMaterial({ color: details.gargoyle, roughness: 0.88, flatShading: true }));
+    const eyeMat = track(new THREE.MeshStandardMaterial({ color: castleTheme.metal, metalness: 0.48, roughness: 0.36 }));
+    const headGeo = track(new THREE.DodecahedronGeometry(0.24, 0));
+    const muzzleGeo = track(new THREE.ConeGeometry(0.12, 0.26, 5));
+    const hornGeo = track(new THREE.ConeGeometry(0.07, 0.2, 5));
+    const eyeGeo = track(new THREE.SphereGeometry(0.035, 8, 6));
+    const wingShape = new THREE.Shape();
+    wingShape.moveTo(0, 0); wingShape.lineTo(0.38, 0.15); wingShape.lineTo(0.22, 0.08);
+    wingShape.lineTo(0.34, -0.16); wingShape.lineTo(0, -0.04); wingShape.closePath();
+    const wingGeo = track(new THREE.ShapeGeometry(wingShape));
+    [-1, 1].forEach((side) => {
+      const grotesque = new THREE.Group();
+      grotesque.name = 'gothic-gargoyle';
+      grotesque.position.set(side * 9.35, 6.55, 0.78);
+      const head = new THREE.Mesh(headGeo, gargoyleMat);
+      head.scale.set(1, 0.82, 0.82);
+      grotesque.add(head);
+      const muzzle = new THREE.Mesh(muzzleGeo, gargoyleMat);
+      muzzle.rotation.x = Math.PI / 2;
+      muzzle.position.set(0, -0.055, 0.18);
+      grotesque.add(muzzle);
+      [-1, 1].forEach((eyeSide) => {
+        const horn = new THREE.Mesh(hornGeo, gargoyleMat);
+        horn.position.set(eyeSide * 0.15, 0.19, -0.02);
+        horn.rotation.z = -eyeSide * 0.22;
+        grotesque.add(horn);
+        const eye = new THREE.Mesh(eyeGeo, eyeMat);
+        eye.position.set(eyeSide * 0.085, 0.045, 0.19);
+        grotesque.add(eye);
+        const wing = new THREE.Mesh(wingGeo, gargoyleMat);
+        wing.scale.x = eyeSide;
+        wing.position.set(eyeSide * 0.13, 0.02, -0.12);
+        grotesque.add(wing);
+      });
+      scene.add(grotesque);
+    });
+  }
 
   // Central keep: stone drum on a plinth, an eave under the spire, a rose window and a spire with a pennant
   const keepH = KEEP.top - KEEP.base;
@@ -295,7 +382,7 @@ export function buildCastle(scene, track) {
   }
   const keepBelt = add(new THREE.TorusGeometry(KEEP.r * 1.03, 0.1, 8, 40), stoneLight, KEEP.x, KEEP.base + keepH * 0.55, KEEP.z);
   keepBelt.rotation.x = Math.PI / 2;
-  const keepRoofH = 6.5;
+  const keepRoofH = castleTheme.style === 'moonlit-gothic' ? 8.2 : 6.5;
   add(cone(new THREE.ConeGeometry(KEEP.r * 1.2, keepRoofH, 28), KEEP.r * 1.2, keepRoofH), roofDeep, KEEP.x, KEEP.top + keepRoofH / 2, KEEP.z);
   {
     const steps = 80;
@@ -313,10 +400,10 @@ export function buildCastle(scene, track) {
   const keepEave = add(new THREE.TorusGeometry(KEEP.r * 1.2, 0.09, 8, 40), gold, KEEP.x, KEEP.top, KEEP.z);
   keepEave.rotation.x = Math.PI / 2;
   add(new THREE.SphereGeometry(0.18, 14, 12), gold, KEEP.x, KEEP.top + keepRoofH + 0.1, KEEP.z);
-  // a rose heart on top of the keep, glowing a little, with a gold band under it
+  // The keep finial shares the edition's motif; only its ornament changes, never the roof silhouette.
   {
-    const heartMag = 1.15;
-    const geo = new THREE.ExtrudeGeometry(heartShape(heartMag), { depth: 0.3, bevelEnabled: true, bevelThickness: 0.09, bevelSize: 0.09, bevelSegments: 2 });
+    const finialShape = castleTheme.motif === 'crescent' ? crescentShape(0.9) : heartShape(1.15);
+    const geo = new THREE.ExtrudeGeometry(finialShape, { depth: 0.3, bevelEnabled: true, bevelThickness: 0.09, bevelSize: 0.09, bevelSegments: 2 });
     geo.center();
     const finial = new THREE.Mesh(geo, heartMat);
     finial.position.set(KEEP.x, KEEP.top + keepRoofH + 1.15, KEEP.z);
@@ -327,7 +414,7 @@ export function buildCastle(scene, track) {
   addPennant(KEEP.x, KEEP.top + keepRoofH, KEEP.z, 1.1);
   [-1.0, 0, 1.0].forEach((x) => addWindow(0.5, 1.1, x, 11.6, KEEP.z + KEEP.r + 0.02));
   [-1.0, 0, 1.0].forEach((x) => addWindow(0.5, 1.1, x, 15.6, KEEP.z + KEEP.r + 0.02));
-  // Rose window between the two rows of windows, with a gold ring
+  // Stained-glass rose window between the two rows of windows, framed in silver or warm metal
   const roseZ = KEEP.z + KEEP.r + 0.03;
   add(new THREE.CircleGeometry(0.6, 48), roseGlass, 0, 13.6, roseZ);
   const roseRing = add(new THREE.TorusGeometry(0.64, 0.05, 10, 56), gold, 0, 13.6, roseZ + 0.01);
@@ -489,7 +576,7 @@ export function buildCastle(scene, track) {
   const flagGeo = new THREE.BufferGeometry();
   flagGeo.setAttribute('position', new THREE.Float32BufferAttribute([-0.2, -0.02, 0, 0.2, -0.02, 0, 0, -0.42, 0], 3));
   flagGeo.computeVertexNormals();
-  const flagMats = ['#ff6fa0', '#ff8fab', '#ffe6f0'].map((color) => track(
+  const flagMats = details.bunting.map((color) => track(
     new THREE.MeshStandardMaterial({ color, side: THREE.DoubleSide, roughness: 0.6, emissive: color, emissiveIntensity: 0.12 })
   ));
   BUNTING_ROWS.forEach((row, rowIndex) => {
@@ -521,7 +608,7 @@ export function buildCastle(scene, track) {
   const bulbs = [];
   {
     const bulbGeo = new THREE.SphereGeometry(0.045, 8, 6);
-    const bulbMat = track(new THREE.MeshBasicMaterial({ color: '#ffdca8', toneMapped: false }));
+    const bulbMat = track(new THREE.MeshBasicMaterial({ color: details.bulb, toneMapped: false }));
     BUNTING_ROWS.forEach((row) => {
       const n = Math.round(Math.abs(row.to - row.from) * 2.4);
       for (let i = 1; i < n; i += 1) {
@@ -568,8 +655,8 @@ export function buildCastle(scene, track) {
   const balloons = [];
   const balloonGeo = new THREE.SphereGeometry(0.28, 16, 14);
   [
-    [-2.05, 2.0, 0.9, '#ff8fab'], [-2.25, 2.45, 0.85, '#ffd9e6'], [-1.8, 2.6, 0.95, '#c8a2ff'],
-    [2.05, 2.0, 0.9, '#ffd9e6'], [2.25, 2.45, 0.85, '#ff8fab'], [1.8, 2.6, 0.95, '#9fd6ff'],
+    [-2.05, 2.0, 0.9, details.balloons[0]], [-2.25, 2.45, 0.85, details.balloons[1]], [-1.8, 2.6, 0.95, details.balloons[2]],
+    [2.05, 2.0, 0.9, details.balloons[3]], [2.25, 2.45, 0.85, details.balloons[4]], [1.8, 2.6, 0.95, details.balloons[5]],
   ].forEach(([x, y, z, color], i) => {
     const mat = track(new THREE.MeshStandardMaterial({ color, roughness: 0.35, metalness: 0.05 }));
     const balloon = new THREE.Mesh(balloonGeo, mat);
@@ -585,9 +672,9 @@ export function buildCastle(scene, track) {
   });
 
   // Fireflies drifting round the base of the towers: warm sparks that make the place feel alive
-  const glowTex = makeGlowTexture('rgba(255,244,214,1)', 'rgba(255,208,140,0.65)');
+  const glowTex = makeGlowTexture(details.glowCore, details.glowOuter);
   const flyMat = track(new THREE.PointsMaterial({
-    map: glowTex, color: '#ffe6b8', size: 0.26, sizeAttenuation: true, transparent: true,
+    map: glowTex, color: details.glowTint, size: 0.26, sizeAttenuation: true, transparent: true,
     opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending, fog: false,
   }));
   const flyCount = 90;
@@ -620,6 +707,31 @@ export function buildCastle(scene, track) {
     }
   }
   instanced(new THREE.SphereGeometry(0.16, 8, 6), ivy, ivyLeaves);
+  if (castleTheme.style === 'moonlit-gothic') {
+    const thornMat = track(new THREE.MeshStandardMaterial({ color: details.thorn, metalness: 0.28, roughness: 0.58 }));
+    const thornGeo = track(new THREE.ConeGeometry(0.035, 0.16, 5));
+    const upAxis = new THREE.Vector3(0, 1, 0);
+    const thorns = ivyLeaves.filter((_, i) => i % 4 === 0).map((leafItem) => {
+      let nx = 0, nz = 1;
+      let closest = Infinity;
+      TOWERS.forEach((tower) => {
+        const dx = leafItem.x - tower.x, dz = leafItem.z - tower.z;
+        const distance = Math.hypot(dx, dz);
+        if (Math.abs(distance - tower.r * 1.02) < closest) {
+          closest = Math.abs(distance - tower.r * 1.02);
+          if (distance > 0) { nx = dx / distance; nz = dz / distance; }
+        }
+      });
+      if (Math.abs(leafItem.z - 0.52) < 0.12) { nx = 0; nz = 1; }
+      const normal = new THREE.Vector3(nx, 0.18, nz).normalize();
+      const rotation = new THREE.Euler().setFromQuaternion(new THREE.Quaternion().setFromUnitVectors(upAxis, normal));
+      return {
+        x: leafItem.x + nx * 0.08, y: leafItem.y + 0.02, z: leafItem.z + nz * 0.08,
+        rot: [rotation.x, rotation.y, rotation.z], sx: 0.78, sy: 0.92, sz: 0.78,
+      };
+    });
+    instanced(thornGeo, thornMat, thorns);
+  }
 
   // Windows light up one by one during the intro (0 dark, 1 lit)
   function setLit(amount) {

@@ -63,15 +63,15 @@
 
       <section class="intro" id="intro" aria-labelledby="intro-title" hidden>
         <div class="intro-inner">
-          <h1 id="intro-title" class="intro-title-line">خاطره‌ها یه جایی زندگی می‌کنن؛ برات خونه‌ای ساختم که توش بمونن.</h1>
+          <h1 id="intro-title" class="intro-title-line">خاطره‌ها یه جایی زندگی می‌کنن؛ برای رفاقتِ شما دوتا یه خونه ساختم که توش بمونن.</h1>
 
           <form id="setup" class="setup" novalidate>
             <fieldset class="swatches" id="swatches" hidden>
-              <legend>رنگ لباس‌تو انتخاب کن پرنسس</legend>
+              <legend>رنگ لباس رو انتخاب کن</legend>
               <div class="swatch-row" id="swatch-row"></div>
             </fieldset>
             <fieldset class="people" id="people">
-              <legend>کدوم دوستت رو می‌خوای کنترل کنی؟</legend>
+              <legend>دوست داری با کدومشون بازی کنی؟</legend>
               <div class="person-row" id="person-row"></div>
             </fieldset>
             <p class="form-error" id="form-error" role="alert" hidden></p>
@@ -88,13 +88,13 @@
 
       <header class="hud" id="hud" hidden>
         <div class="hud-title">
-          <strong>خانه‌ی ما</strong>
-          <small id="hud-subtitle">بازی تولد فاطمه و مهشید</small>
+          <strong>شبِ آرزوها</strong>
+          <small id="hud-subtitle">جشن تولد فاطمه و مهشید</small>
         </div>
         <div class="hud-actions">
           <button class="chip" id="letter-btn" type="button">نامه</button>
-          <button class="chip" id="hold-btn" type="button" aria-pressed="false" title="دست فاطمه را بگیر یا رها کن (G)">دست بگیر</button>
-          <button class="chip" id="dance-btn" type="button" aria-pressed="false" title="رقص دونفره (R)">رقص</button>
+          <button class="chip" id="hold-btn" type="button" aria-pressed="false" title="دست‌گرفتن در این بخش غیرفعال است (G)">دست بگیر</button>
+          <button class="chip" id="dance-btn" type="button" aria-pressed="false" title="رقص در این بخش غیرفعال است (R)">رقص</button>
           <button class="chip icon-chip" id="photo-btn" type="button" aria-label="عکس یادگاری از همین نما">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z" /><circle cx="12" cy="13" r="3.5" /></svg>
           </button>
@@ -170,7 +170,7 @@
         <p class="finale-kicker">نامه</p>
         <h2 id="letter-title"></h2>
         <div class="letter-body" id="letter-body"></div>
-        <p class="letter-sign"><span>با تمام قلب و وجودم،</span><strong id="letter-from-sign"></strong></p>
+        <p class="letter-sign"><span id="letter-sign-prefix">با مهر،</span><strong id="letter-from-sign"></strong></p>
       </dialog>
 
       <dialog class="sheet postcard-sheet" id="postcard-dialog" aria-labelledby="postcard-title">
@@ -194,9 +194,9 @@
           <li><kbd>W A S D</kbd> یا کلیدهای جهت‌نما برای حرکت</li>
           <li><kbd>Shift</kbd> برای دویدن</li>
           <li><kbd>E</kbd> نزدیک قاب‌ها، تعامل را شروع می‌کند</li>
-          <li><kbd>G</kbd> دست فاطمه را بگیر یا رها کن؛ وقتی دست در دست است، کنارت می‌ماند</li>
-          <li><kbd>Space</kbd> پرش پرنسس. در گوشی: دکمه‌ی پرش سمت چپ پایین</li>
-          <li><kbd>R</kbd> رقص دونفره: هر بار بزنی رقص بعدی می‌آید؛ با قدم زدن رقص تمام می‌شود</li>
+          <li><kbd>G</kbd> دست‌گرفتن در این بخش غیرفعال است؛ دوستت کنارت می‌ماند</li>
+          <li><kbd>Space</kbd> پرش شخصیت انتخاب‌شده. در گوشی: دکمه‌ی پرش سمت چپ پایین</li>
+          <li><kbd>R</kbd> رقص در این بخش غیرفعال است؛ می‌تونید قاب‌ها و باغ رو با هم بگردید</li>
           <li>کشیدن ماوس یا انگشت: چرخش دوربین. چرخ ماوس یا دو انگشت: نزدیک و دور</li>
           <li>در گوشی: جوی‌استیک گوشه‌ی پایین برای حرکت</li>
           <li><kbd>Esc</kbd> بستن پنجره‌ها</li>
@@ -204,6 +204,29 @@
         <button class="enter small" type="button" data-close><span>متوجه شدم</span></button>
       </dialog>
     </div>
+    <script>
+      // Keep startup failures visible even when an ES module fails before main.js can install its own listener.
+      (() => {
+        const revealError = (message) => {
+          const intro = document.getElementById('intro');
+          const error = document.getElementById('webgl-error');
+          if (!intro || !error) return;
+          intro.hidden = false;
+          intro.classList.remove('is-leaving', 'flight-only');
+          intro.classList.add('is-ready');
+          intro.style.zIndex = '200';
+          error.textContent = `پیش‌نمایش بالا نیامد: ${message}`;
+          error.hidden = false;
+        };
+        window.addEventListener('error', (event) => {
+          if (event.target !== window && event.target?.tagName !== 'SCRIPT') return;
+          revealError(event.error?.message || event.message || 'خطای بارگذاری جاوااسکریپت');
+        }, true);
+        window.addEventListener('unhandledrejection', (event) => {
+          revealError(event.reason?.message || String(event.reason));
+        });
+      })();
+    </script>
     <script type="module" src="/src/nazi-offline.js"></script>
     <script type="module" src="/src/main.js"></script>
   </body>

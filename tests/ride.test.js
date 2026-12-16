@@ -7,6 +7,8 @@ import { createRide, steerLimit, rpmAt, engineTorque, BENELLI_180S } from '../sr
 import { createMotorbike } from '../src/motorbike.js';
 import { createCouple } from '../src/characters.js';
 import { edition } from '../src/nazi-content.js';
+import { edition as nocturnalEdition } from '../src/nocturnal-content.js';
+import { createRideHelmet } from '../src/ride-helmet.js';
 import { TRACK, trackSamples, trackInfo, rideable, trackWalkable, trackSolid, tyreStacks, createLapTimer } from '../src/moto-track.js';
 import { isSolid, setTrack, bikeBlocked } from '../src/controls.js';
 
@@ -122,7 +124,7 @@ test('NAZI: the bike stands in its track\'s pit, and riding is wired in the game
   assert.equal(edition.motorbike.track, true);
   assert.ok(rideable(TRACK.pit.x, TRACK.pit.z), 'the pit is inside the fence');
   const main = read('src/main.js');
-  assert.match(main, /if \(edition\.motorbike && !house\.person\)/);
+  assert.match(main, /if \(edition\.motorbike && \(!house\.person \|\| edition\.keepPair === true\)\)/);
   assert.match(main, /type: 'bike'/);
   assert.match(main, /سوار موتور بشیم/);
   assert.match(main, /پیاده شدن/);
@@ -134,6 +136,54 @@ test('NAZI: the bike stands in its track\'s pit, and riding is wired in the game
   assert.match(chars, /lastBike\.grips\[1\]/);
   assert.match(chars, /seats\.pillion/);
   assert.match(chars, /seats\.rider/);
+});
+
+test('nocturnal-think uses a real Ninja-style full fairing, twin lights, Kawasaki decals and gothic trim', () => {
+  assert.deepEqual(nocturnalEdition.motorbike, {
+    model: 'Kawasaki Ninja', style: 'ninja', color: '#42e500', track: true,
+  });
+  assert.equal(nocturnalEdition.keepPair, true, 'the guest start screen keeps both people present for riding');
+  assert.equal(edition.motorbike.model, 'Benelli 180S', 'the other riding edition keeps its existing bike');
+  const bike = createMotorbike({ color: nocturnalEdition.motorbike.color, style: nocturnalEdition.motorbike.style });
+  assert.equal(bike.model.name, 'classic-kawasaki-ninja');
+  assert.equal(bike.spec.name, 'Kawasaki Ninja');
+  const names = [];
+  bike.model.traverse((object) => { if (object.name) names.push(object.name); });
+  for (const part of ['ninja-fairing-left', 'ninja-fairing-right', 'ninja-green-shoulder-1', 'ninja-green-front-flank-1', 'ninja-green-lower-flank-1', 'ninja-side-light-housing-1', 'ninja-side-led-1', 'ninja-black-lower-cowl-1', 'ninja-dual-headlight', 'ninja-smoked-windscreen', 'ninja-wordmark-1', 'kawasaki-tank-mark-1', 'ninja-green-tail-cowl', 'ninja-tail-graphic-1', 'gothic-fairing-sigil-1']) {
+    assert.ok(names.includes(part), `missing ${part}`);
+  }
+  assert.ok(!names.some((name) => name.includes('benelli')));
+  const forwardFairing = bike.model.getObjectByName('ninja-fairing-left');
+  forwardFairing.geometry.computeBoundingBox();
+  assert.ok(forwardFairing.geometry.boundingBox.max.z > 0.98, 'the nose reaches ahead of the front axle');
+  bike.group.updateMatrixWorld(true);
+  const headlightPosition = bike.model.getObjectByName('ninja-dual-headlight').getWorldPosition(new THREE.Vector3());
+  assert.ok(headlightPosition.z > 0.78, `the front lamp sits in the nose, at z=${headlightPosition.z}`);
+  const main = read('src/main.js');
+  assert.match(main, /if \(edition\.motorbike && \(!house\.person \|\| edition\.keepPair === true\)\)/);
+  assert.match(main, /style: edition\.motorbike\.style/);
+  assert.match(main, /createRide\(\{ x: park\.x, z: park\.z, heading: park\.heading \}, motorbike\.spec\)/);
+});
+
+test('the two birthday helmets stay hidden on foot and are shown together only for the nocturnal ride', () => {
+  const helmet = createRideHelmet();
+  assert.equal(helmet.visible, false);
+  assert.equal(helmet.name, 'ride-helmet');
+  const parts = [];
+  helmet.traverse((object) => {
+    parts.push(object);
+    assert.equal(object.userData.noMerge, true, `${object.name || object.type} must remain independently hideable`);
+  });
+  for (const part of ['ride-helmet-shell', 'ride-helmet-clear-visor', 'ride-helmet-chin-guard', 'ride-helmet-crown-stripe', 'ride-helmet-gothic-sigil-1']) {
+    assert.ok(parts.some((object) => object.name === part), `missing ${part}`);
+  }
+  assert.equal(helmet.getObjectByName('ride-helmet-clear-visor').material.transparent, true);
+  const chars = read('src/characters.js');
+  assert.match(chars, /const birthdayTattoo = edition\.id === 'nocturnal-think'/);
+  assert.match(chars, /const princessHelmet = birthdayTattoo \? createRideHelmet/);
+  assert.match(chars, /const boyHelmet = birthdayTattoo \? createRideHelmet/);
+  assert.match(chars, /const helmetsOn = rideAmount > 0\.08/);
+  assert.match(chars, /princessHelmet\.visible = helmetsOn;\s*boyHelmet\.visible = helmetsOn/);
 });
 
 test('NAZI: she is closer to his height than the storybook princess', () => {

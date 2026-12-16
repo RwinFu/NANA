@@ -258,13 +258,56 @@ function nose(head, R, o) {
   return tip;
 }
 
+// Fine round frames, curved to follow the face rather than sitting as two flat circles in front of it.
+function addRoundGlasses(head, R, L) {
+  const frame = physMat({ color: L.glassesFrame ?? '#17141a', roughness: 0.34, metalness: 0.08, clearcoat: 0.45, clearcoatRoughness: 0.22 });
+  const bridge = physMat({ color: L.glassesMetal ?? '#847d88', roughness: 0.28, metalness: 0.65 });
+  const group = new THREE.Group();
+  group.name = 'fatemeh-round-glasses';
+  head.add(group);
+  const y = -0.016;
+  const radius = 0.052;
+  const zLift = 0.016;
+
+  [-1, 1].forEach((side) => {
+    const cx = side * 0.08;
+    const points = [];
+    for (let i = 0; i < 48; i += 1) {
+      const a = (i / 48) * TAU;
+      const x = cx + Math.cos(a) * radius;
+      const yy = y + Math.sin(a) * radius;
+      points.push(new THREE.Vector3(x, yy, frontZ(x, yy, R) + zLift));
+    }
+    const rim = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points, true), 48, 0.0032, 7, true), frame);
+    group.add(rim);
+
+    // The temples taper back along the cheek to the hairline, which keeps the glasses in place in profile.
+    const outerX = side * (0.08 + radius);
+    const temple = [
+      new THREE.Vector3(outerX, y, frontZ(outerX, y, R) + zLift),
+      new THREE.Vector3(side * 0.16, y - 0.004, frontZ(side * 0.16, y - 0.004, R) + 0.011),
+      new THREE.Vector3(side * 0.198, y - 0.018, frontZ(side * 0.198, y - 0.018, R) + 0.006),
+    ];
+    group.add(tubeThrough(temple, 0.0027, frame, 18, 6));
+    const hinge = place(new THREE.Mesh(new THREE.SphereGeometry(0.0045, 8, 6), bridge), group, outerX, y, frontZ(outerX, y, R) + zLift);
+    hinge.scale.set(1.15, 0.82, 0.75);
+  });
+
+  const bridgePts = [-0.028, 0, 0.028].map((x, i) => {
+    const yy = y + (i === 1 ? 0.0025 : 0);
+    return new THREE.Vector3(x, yy, frontZ(x, yy, R) + zLift + 0.0015);
+  });
+  group.add(tubeThrough(bridgePts, 0.0031, frame, 14, 7));
+  return group;
+}
+
 // ---------------------------------------------------------------------------------------------------------
 // Her
 
 /**
  * Her hair, in place of the crown cap, back shell, bangs and braids: a painted shell with a side part and
- * balayage streaks over the crown, long straight hair falling past her shoulders with dark roots and light
- * ends, and two blonde face-framing pieces. Returns the meshes' materials (for the environment map).
+ * edition-colored highlights, plus long hair falling past her shoulders and two face-framing pieces. Returns
+ * the meshes' materials (for the environment map).
  */
 export function addHerHair(head, L, R) {
   const root = L.hairRoot;
@@ -438,27 +481,28 @@ export function addHerHair(head, L, R) {
   return { curtain };
 }
 
-/** Her face: bold dark arched brows, almond eyes with a winged liner, a soft nose with a small beauty mark,
- * and full nude-rose lips in a closed smile. Returns the blink list (the eye groups). */
+/** Her face: bold brows, almond eyes with a winged liner, a soft nose and a small beauty mark. Editions may
+ * deepen the eye makeup, choose a dramatic lip, or add round glasses. Returns the blink list (the eye groups). */
 export function addHerFace(head, L, R, skinMat) {
+  const gothic = L.gothic === true;
   const sclera = physMat({ color: '#fbf6f2', roughness: 0.25, clearcoat: 0.6, clearcoatRoughness: 0.15 });
   const iris = physMat({ color: L.iris ?? '#4a2a18', roughness: 0.15, clearcoat: 1, clearcoatRoughness: 0.04 });
   const pupil = physMat({ color: '#120a07', roughness: 0.2 });
-  const liner = physMat({ color: '#17100d', roughness: 0.45 });
-  const lower = physMat({ color: '#9a6e5e', roughness: 0.6 });
+  const liner = physMat({ color: L.eyeliner ?? (gothic ? '#08070b' : '#17100d'), roughness: gothic ? 0.3 : 0.45 });
+  const lower = physMat({ color: gothic ? '#2a1b24' : '#9a6e5e', roughness: 0.6 });
   const browMat = physMat({ color: L.brow ?? '#3a2820', roughness: 0.75 });
   const skinTone = physMat({ color: L.skinShade ?? '#e3ad8c', roughness: 0.6 });
   const shadow = physMat({ color: '#a8705a', roughness: 0.7 });
-  const lipMat = physMat({ color: L.lip ?? '#c7707a', roughness: 0.32, clearcoat: 0.6, clearcoatRoughness: 0.15 });
-  const lipLine = physMat({ color: '#8e4652', roughness: 0.5 });
-  const blush = physMat({ color: '#f58ea0', roughness: 0.9, transparent: true, opacity: 0.28, depthWrite: false });
-  const lid = physMat({ color: L.lid ?? '#c99582', roughness: 0.7, transparent: true, opacity: 0.35, depthWrite: false });
+  const lipMat = physMat({ color: L.lip ?? '#c7707a', roughness: gothic ? 0.58 : 0.32, clearcoat: gothic ? 0.12 : 0.6, clearcoatRoughness: 0.15 });
+  const lipLine = physMat({ color: gothic ? '#030205' : '#8e4652', roughness: 0.5 });
+  const blush = physMat({ color: gothic ? '#76606b' : '#f58ea0', roughness: 0.9, transparent: true, opacity: gothic ? 0.16 : 0.28, depthWrite: false });
+  const lid = physMat({ color: L.lid ?? '#c99582', roughness: 0.7, transparent: true, opacity: gothic ? 0.58 : 0.35, depthWrite: false });
 
   const blinks = [];
   [-1, 1].forEach((side) => {
     const eye = almondEye(head, side, {
-      x: 0.08, y: -0.016, R, size: 1.24, open: 0.9, tilt: -0.04, sclera, iris, pupil, lidMat: liner, lidRadius: 0.0032,
-      hood: skinMat ?? null, hoodDrop: 0.92, wing: true, lowerMat: null, lashes: 3, sparkle: 1.5,
+      x: 0.08, y: -0.016, R, size: 1.24, open: 0.9, tilt: -0.04, sclera, iris, pupil, lidMat: liner, lidRadius: gothic ? 0.0048 : 0.0032,
+      hood: skinMat ?? null, hoodDrop: 0.92, wing: true, lowerMat: gothic ? lower : null, lashes: gothic ? 4 : 3, sparkle: 1.5,
     });
     blinks.push({ mesh: eye, base: 1 });
     // a little colour on the lid, above the liner
@@ -466,7 +510,7 @@ export function addHerFace(head, L, R, skinMat) {
     const shade = place(new THREE.Mesh(new THREE.SphereGeometry(0.036, 16, 8, 0, TAU, 0, Math.PI / 2), lid), head, lx, 0.004, frontZ(lx, 0.004, R) - 0.012);
     shade.scale.set(1.25, 0.7, 0.45);
     // bold brows: a straight-ish head that rises to a defined arch two thirds along, then tapers down
-    brow(head, side, [[0.034, 0.078], [0.062, 0.086], [0.096, 0.09], [0.124, 0.086], [0.148, 0.074]], R, browMat, 0.0052, { taper: 0.35, flat: 0.6 });
+    brow(head, side, [[0.034, 0.078], [0.062, 0.086], [0.096, 0.09], [0.124, 0.086], [0.148, 0.074]], R, browMat, gothic ? 0.0062 : 0.0052, { taper: 0.35, flat: 0.6 });
     const cx = side * 0.125;
     const cheek = place(new THREE.Mesh(new THREE.SphereGeometry(0.05, 16, 12), blush), head, cx, -0.072, frontZ(cx, -0.072, R) - 0.004);
     cheek.scale.set(1.0, 0.55, 0.1);
@@ -476,7 +520,8 @@ export function addHerFace(head, L, R, skinMat) {
     const [mx, my] = L.mole;
     place(new THREE.Mesh(new THREE.SphereGeometry(0.0028, 8, 6), physMat({ color: '#5a3426', roughness: 0.7 })), head, mx, my, frontZ(mx, my, R) - 0.0012);
   }
-  lips(head, R, -0.094, { size: 0.86, width: 0.95, full: 1.15, smile: 1.8, lip: lipMat, line: lipLine, gloss: true });
+  lips(head, R, -0.094, { size: 0.86, width: 0.95, full: 1.15, smile: 1.8, lip: lipMat, line: lipLine, gloss: !gothic });
+  if (L.glasses) addRoundGlasses(head, R, L);
   return blinks;
 }
 

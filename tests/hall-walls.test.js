@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import * as THREE from 'three';
+import { worldPaletteForEdition } from '../src/palette.js';
 
 // The hall's own surfaces have to look like one room.
 //
@@ -49,9 +50,9 @@ test('a box left at its default UVs really is one tile, which is what went wrong
   assert.equal(max, 1, 'three.js gives a box 0..1 UVs: 40 m of wall in one tile');
 });
 
-test('the hall palette is one family of colour', () => {
-  // The wall and the vault are both violets: same hue family, vault a step deeper. A corridor whose
-  // ceiling is a different colour family from its walls reads as "not one hall".
+test('the hall walls and vault stay in one colour family in each world edition', () => {
+  // The wall and vault must share a hue family, with the vault a step deeper. Read the exported
+  // palettes directly so this check follows the same edition selection as the actual scene.
   const hex = (h) => {
     const n = parseInt(h.slice(1), 16);
     return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255 };
@@ -67,15 +68,14 @@ test('the hall palette is one family of colour', () => {
     else h = (r - g) / d + 4;
     return ((h * 60) + 360) % 360;
   };
-  const palette = fs.readFileSync(new URL('../src/palette.js', import.meta.url), 'utf8');
-  // scope to the hall's own block: `castleStone` also has a `wall`, and matching that one first was
-  // a false alarm in this very test
-  const block = palette.slice(palette.indexOf('export const hallInterior'), palette.indexOf('export const townWalls'));
-  assert.ok(block.includes('vault'), 'the hall palette block moved; update this test');
-  const wall = hex(block.match(/wall: '(#[0-9a-f]{6})'/)[1]);
-  const vault = hex(block.match(/vault: '(#[0-9a-f]{6})'/)[1]);
-  const dh = Math.abs(hue(wall) - hue(vault));
-  assert.ok(Math.min(dh, 360 - dh) < 60, `wall and vault are different colours (${hue(wall).toFixed(0)}° vs ${hue(vault).toFixed(0)}°)`);
-  const ratio = (vault.r + vault.g + vault.b) / (wall.r + wall.g + wall.b);
-  assert.ok(ratio > 0.7 && ratio < 1.05, `vault and wall are too far apart in value (${ratio.toFixed(2)})`);
+
+  for (const editionId of ['original', 'nocturnal-think']) {
+    const { wall: wallHex, vault: vaultHex } = worldPaletteForEdition(editionId).hall;
+    const wall = hex(wallHex);
+    const vault = hex(vaultHex);
+    const dh = Math.abs(hue(wall) - hue(vault));
+    assert.ok(Math.min(dh, 360 - dh) < 60, `${editionId}: wall and vault differ (${hue(wall).toFixed(0)}° vs ${hue(vault).toFixed(0)}°)`);
+    const ratio = (vault.r + vault.g + vault.b) / (wall.r + wall.g + wall.b);
+    assert.ok(ratio > 0.7 && ratio < 1.05, `${editionId}: vault and wall are too far apart in value (${ratio.toFixed(2)})`);
+  }
 });

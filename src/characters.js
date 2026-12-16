@@ -10,6 +10,7 @@ import { guest, GUEST_LOOK } from './guest.js';
 import { LIKENESS, addHerHair, addHerFace, addHisHair, addHisFace } from './likeness.js';
 import { buildHerOutfit, buildHisOutfit, poseHerLegs, placeLimb } from './outfits.js';
 import { mergeStaticMeshes, markDynamic } from './merge-static.js';
+import { createRideHelmet } from './ride-helmet.js';
 import { perf } from './perf.js';
 
 // An edition made for two real people describes their faces and hair (edition.likeness, see src/likeness.js).
@@ -24,6 +25,7 @@ const COAT = CHAR.coat;
 const PANTS = CHAR.trousers;
 const SHOE = CHAR.boyShoe;
 const ARM_R = 0.07;
+const TAU = Math.PI * 2;
 // The princess is a small figure: her whole body is scaled down, so she is shorter than the boy
 // and every part keeps the same proportions. An edition made for two real people can bring her closer to his
 // height (edition.likeness.her.scale).
@@ -80,6 +82,22 @@ function addFatemehTattoo(parent) {
   ctx.fillStyle = 'rgba(16, 13, 16, .38)';
   ctx.beginPath(); ctx.arc(cx, cy, 9, 0, Math.PI * 2); ctx.fill();
 
+  // A small compass spark high on the sternum stays visible through the modest sweetheart notch.
+  const peekY = 48;
+  ctx.strokeStyle = 'rgba(16, 13, 16, .94)';
+  ctx.lineWidth = 1.8;
+  for (let i = 0; i < 20; i += 1) {
+    const a = (i / 20) * Math.PI * 2;
+    const inner = i % 2 ? 7 : 5;
+    const outer = i % 2 ? 25 : 31;
+    ctx.beginPath();
+    ctx.moveTo(cx + Math.cos(a) * inner, peekY + Math.sin(a) * inner);
+    ctx.lineTo(cx + Math.cos(a) * outer, peekY + Math.sin(a) * outer);
+    ctx.stroke();
+  }
+  ctx.lineWidth = 1.35;
+  ctx.beginPath(); ctx.arc(cx, peekY, 4, 0, Math.PI * 2); ctx.stroke();
+
   // Fine sternum line and ornamental compass stars above and below the sun.
   ctx.strokeStyle = 'rgba(16, 13, 16, .88)';
   ctx.lineWidth = 1.35;
@@ -110,7 +128,7 @@ function addFatemehTattoo(parent) {
     for (let col = 0; col <= columns; col += 1) {
       const u = col / columns;
       const angle = (u - 0.5) * 1.12;
-      positions.push(Math.sin(angle) * radius, y, Math.cos(angle) * radius * 0.8 + 0.004);
+      positions.push(Math.sin(angle) * radius, y, Math.cos(angle) * radius * 0.8 + 0.014);
       uvs.push(u, v);
     }
   }
@@ -134,6 +152,191 @@ function addFatemehTattoo(parent) {
   tattoo.name = 'fatemeh-sternum-tattoo';
   parent.add(tattoo);
   return tattoo;
+}
+
+let gothicGrid = null;
+function gothicGridTexture() {
+  if (gothicGrid) return gothicGrid;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 128;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#101014';
+  ctx.fillRect(0, 0, 128, 128);
+  ctx.strokeStyle = '#d5d2d9';
+  ctx.lineWidth = 2.6;
+  for (let i = 0; i < 128; i += 32) {
+    ctx.beginPath(); ctx.moveTo(i + 0.5, 0); ctx.lineTo(i + 0.5, 128); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(0, i + 0.5); ctx.lineTo(128, i + 0.5); ctx.stroke();
+  }
+  gothicGrid = new THREE.CanvasTexture(canvas);
+  gothicGrid.colorSpace = THREE.SRGBColorSpace;
+  gothicGrid.wrapS = gothicGrid.wrapT = THREE.RepeatWrapping;
+  // Eight repeats around the torso and ten rows down it make the checks read as a fine woven grid.
+  gothicGrid.repeat.set(8, 2.5);
+  gothicGrid.anisotropy = 8;
+  return gothicGrid;
+}
+
+// A curved checked shell around Fatemeh's torso. Its front panel has a true sweetheart edge: a low center dip,
+// two rounded bust lobes and a narrow glimpse of the tattoo, while the fabric stays closed below the neckline.
+function addFatemehGridBodice(parent, fabric, skin) {
+  const topY = 1.655;
+  const bottomY = 1.105;
+  const rows = 40;
+  const columns = 96;
+  const positions = [];
+  const uvs = [];
+  const indices = [];
+  const radiusAt = (y) => 0.26 + 0.05 * ((topY - y) / (topY - bottomY));
+  // The top edge is sampled across the front half-width: a slight center dip, two rounded heart lobes,
+  // then a rise toward the shoulders. Below the dip the checked front is fully joined.
+  const neckline = [[0, 0.003]];
+  for (let i = 0; i <= 32; i += 1) {
+    const halfWidth = 0.255 * i / 32;
+    const lobe = 0.02 * Math.exp(-(((halfWidth - 0.09) / 0.06) ** 2));
+    const t = halfWidth / 0.255;
+    const edgeY = 1.555 + 0.1 * t * t + lobe;
+    neckline.push([(edgeY - bottomY) / (topY - bottomY), Math.max(0.003, halfWidth)]);
+  }
+  const openingAt = (y) => {
+    const v = (y - bottomY) / (topY - bottomY);
+    for (let i = 1; i < neckline.length; i += 1) {
+      const [end, width] = neckline[i];
+      if (v > end) continue;
+      const [start, from] = neckline[i - 1];
+      const t = (v - start) / (end - start);
+      const smooth = t * t * (3 - 2 * t);
+      return from + (width - from) * smooth;
+    }
+    return neckline[neckline.length - 1][1];
+  };
+
+  for (let row = 0; row <= rows; row += 1) {
+    const v = row / rows;
+    const y = bottomY + v * (topY - bottomY);
+    const radius = radiusAt(y);
+    const gap = Math.asin(Math.min(0.95, openingAt(y) / radius));
+    const shellRadius = radius + 0.022;
+    for (let col = 0; col <= columns; col += 1) {
+      const u = col / columns;
+      const angle = gap + u * (TAU - 2 * gap);
+      positions.push(shellRadius * Math.sin(angle), y, shellRadius * 0.8 * Math.cos(angle));
+      uvs.push(u, v);
+    }
+  }
+  for (let row = 0; row < rows; row += 1) {
+    for (let col = 0; col < columns; col += 1) {
+      const a = row * (columns + 1) + col;
+      const b = a + columns + 1;
+      indices.push(a, a + 1, b, a + 1, b + 1, b);
+    }
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
+  const shell = new THREE.Mesh(geometry, fabric);
+  shell.name = 'fatemeh-gothic-grid-bodice';
+  parent.add(shell);
+
+  // A small skin inset is the only visible opening; the checked base beneath the shell keeps the torso covered
+  // even if a distant or low-resolution draw loses a few shell pixels.
+  const insetTop = topY - 0.003;
+  const insetBottom = 1.555;
+  const insetRows = 24;
+  const insetColumns = 16;
+  const insetPositions = [];
+  const insetIndices = [];
+  for (let row = 0; row <= insetRows; row += 1) {
+    const v = row / insetRows;
+    const y = insetBottom + v * (insetTop - insetBottom);
+    const halfWidth = Math.min(0.12, Math.max(0, openingAt(y) - 0.008) * 0.9);
+    const frontRadius = radiusAt(y) + 0.012;
+    for (let col = 0; col <= insetColumns; col += 1) {
+      const u = col / insetColumns;
+      const x = (u * 2 - 1) * halfWidth;
+      const z = 0.8 * Math.sqrt(Math.max(0, frontRadius * frontRadius - x * x));
+      insetPositions.push(x, y, z);
+    }
+  }
+  for (let row = 0; row < insetRows; row += 1) {
+    for (let col = 0; col < insetColumns; col += 1) {
+      const a = row * (insetColumns + 1) + col;
+      const b = a + insetColumns + 1;
+      insetIndices.push(a, a + 1, b, a + 1, b + 1, b);
+    }
+  }
+  const insetGeometry = new THREE.BufferGeometry();
+  insetGeometry.setAttribute('position', new THREE.Float32BufferAttribute(insetPositions, 3));
+  insetGeometry.setIndex(insetIndices);
+  insetGeometry.computeVertexNormals();
+  const inset = new THREE.Mesh(insetGeometry, skin);
+  inset.name = 'fatemeh-sweetheart-skin-peek';
+  parent.add(inset);
+
+  const edgeMat = physMat({ color: '#aaa5ae', roughness: 0.72 });
+  [-1, 1].forEach((side) => {
+    const edge = [];
+    for (let i = 0; i <= 40; i += 1) {
+      const v = i / 40;
+      const y = topY - v * (topY - bottomY);
+      const radius = radiusAt(y);
+      const inner = openingAt(y);
+      if (inner <= 0.004) continue; // Keep piping only on the sweetheart curve, not down the closed bodice.
+      const shellRadius = radius + 0.027;
+      const x = side * (inner / radius) * shellRadius;
+      const z = 0.8 * Math.sqrt(Math.max(0, shellRadius * shellRadius - x * x));
+      edge.push(new THREE.Vector3(x, y, z));
+    }
+    const seam = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(edge, false, 'centripetal'), 48, 0.0024, 6, false), edgeMat);
+    seam.name = `fatemeh-sweetheart-neckline-${side}`;
+    parent.add(seam);
+  });
+  return shell;
+}
+
+function makeFatemehBoot(leatherMat, soleMat, cuffMat) {
+  const boot = new THREE.Group();
+  boot.name = 'fatemeh-leather-boot';
+  const sole = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.024, 0.31), soleMat);
+  sole.position.set(0, -0.047, 0.025);
+  boot.add(sole);
+  const heel = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.045, 0.09), soleMat);
+  heel.position.set(0, -0.034, -0.075);
+  boot.add(heel);
+  const toe = new THREE.Mesh(new THREE.SphereGeometry(0.09, 18, 12), leatherMat);
+  toe.position.set(0, -0.004, 0.025);
+  toe.scale.set(0.98, 0.62, 1.55);
+  boot.add(toe);
+  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.071, 0.084, 0.37, 20), leatherMat);
+  shaft.position.set(0, 0.19, -0.035);
+  boot.add(shaft);
+  const cuff = new THREE.Mesh(new THREE.TorusGeometry(0.073, 0.006, 7, 24), cuffMat);
+  cuff.rotation.x = Math.PI / 2;
+  cuff.position.set(0, 0.36, -0.035);
+  boot.add(cuff);
+
+  const addLace = (a, b) => {
+    const delta = new THREE.Vector3().subVectors(b, a);
+    const length = delta.length();
+    const lace = new THREE.Mesh(new THREE.CylinderGeometry(0.0024, 0.0024, length, 6), cuffMat);
+    lace.position.copy(a).add(b).multiplyScalar(0.5);
+    lace.quaternion.setFromUnitVectors(up, delta.normalize());
+    boot.add(lace);
+  };
+  for (let row = 0; row < 4; row += 1) {
+    const y0 = 0.065 + row * 0.056;
+    const y1 = y0 + 0.056;
+    const left = new THREE.Vector3(-0.027, y0, 0.051);
+    const right = new THREE.Vector3(0.027, y0, 0.051);
+    const nextLeft = new THREE.Vector3(-0.027, y1, 0.051);
+    const nextRight = new THREE.Vector3(0.027, y1, 0.051);
+    addLace(left, nextRight);
+    addLace(right, nextLeft);
+  }
+  mergeStaticMeshes(boot, { ignoreConflicts: true, keepOrder: true });
+  return boot;
 }
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
@@ -321,6 +524,9 @@ export function createCouple(dressColor) {
   // A guest is not the princess, so she is not dressed as one: see src/guest.js. The two differences are
   // made here, at the two places that build them, rather than by a setting of colours alone -- a tiara is
   // geometry, not a colour, and so is a bow tie.
+  const birthdayTattoo = edition.id === 'nocturnal-think';
+  const helmetAccent = edition.motorbike?.color ?? '#42e500';
+  const gothicSkirtScale = birthdayTattoo ? 0.68 : 1;
   const herDress = guest ? GUEST_LOOK.her.dress : dressColor;
   const herHair = guest ? (CHAR.guestHair ?? GUEST_LOOK.her.hair) : HAIR;
   const root = new THREE.Group();
@@ -328,15 +534,18 @@ export function createCouple(dressColor) {
   body.scale.setScalar(PRINCESS_SCALE);
   root.add(body);
 
-  // Her satin: the colour comes from the player's avatar colour, with a coloured weave on the map slot
-  // so the bell of the skirt is not one flat tone, and a fine jacquard on the normal slot so the fabric
-  // catches the chandeliers as cloth.
+  // The family's satin keeps its colored jacquard; guests wear plain fabric, except Fatemeh's birthday look,
+  // whose fine pale grid is painted into the cloth itself.
   const dressMat = physMat({
-    // A guest's dress is one plain colour: no satin weave, no jacquard, so it reads as a dress and not as a
-    // costume. The family's satin is kept exactly as it was.
-    color: herDress, map: guest ? null : clothWeave('satin', 3), roughness: guest ? 0.62 : 0.44, side: THREE.DoubleSide,
-    sheen: guest ? 0.3 : 1, sheenColor: new THREE.Color(guest ? GUEST_LOOK.her.dressDeep : CHAR.dressLight), sheenRoughness: 0.3,
-    normalMap: guest ? null : surfaceNormal('satin', 5), normalScale: new THREE.Vector2(0.34, 0.34),
+    color: birthdayTattoo ? '#ffffff' : herDress,
+    map: birthdayTattoo ? gothicGridTexture() : guest ? null : clothWeave('satin', 3),
+    roughness: birthdayTattoo ? 0.62 : guest ? 0.62 : 0.44,
+    side: THREE.DoubleSide,
+    sheen: birthdayTattoo ? 0.22 : guest ? 0.3 : 1,
+    sheenColor: new THREE.Color(birthdayTattoo ? '#5c5661' : guest ? GUEST_LOOK.her.dressDeep : CHAR.dressLight),
+    sheenRoughness: 0.42,
+    normalMap: guest ? null : surfaceNormal('satin', 5),
+    normalScale: new THREE.Vector2(0.34, 0.34),
   });
   const pinkGemMatBody = physMat({ color: '#ff6f9d', roughness: 0.08, metalness: 0.1, clearcoat: 1, clearcoatRoughness: 0.03, emissive: '#4a1226', emissiveIntensity: 0.35 });
   // Skin: warm, a little subsurface-looking. Clearcoat alone made it plasticky; a low sheen and a
@@ -352,6 +561,9 @@ export function createCouple(dressColor) {
   });
   const goldMat = physMat({ color: CHAR.gold, metalness: 1, roughness: 0.18, clearcoat: 0.5, clearcoatRoughness: 0.12 });
   const shoeMat = physMat({ color: CHAR.shoe, roughness: 0.28, clearcoat: 1, clearcoatRoughness: 0.07 });
+  const gothicBootMat = birthdayTattoo ? physMat({ color: GUEST_LOOK.her.shoe, roughness: 0.26, clearcoat: 0.92, clearcoatRoughness: 0.16 }) : null;
+  const gothicSoleMat = birthdayTattoo ? physMat({ color: '#08080c', roughness: 0.38, clearcoat: 0.35 }) : null;
+  const gothicBootCuffMat = birthdayTattoo ? physMat({ color: '#77717d', roughness: 0.44, metalness: 0.2 }) : null;
 
   // Skirt: a lathe with a soft bell shape. Her feet move under it while she walks.
   const skirtProfile = [
@@ -368,14 +580,15 @@ export function createCouple(dressColor) {
   skirt.position.y = 0.12;
   body.add(skirt);
 
-  // A lighter petticoat under the skirt, with a white lace edge along the hem
+  // The storybook dresses use a light petticoat; Fatemeh's checked gothic skirt hides it and falls above her boots.
   const petticoat = new THREE.Mesh(
     new THREE.LatheGeometry(skirtProfile.map((p) => new THREE.Vector2(p.x * 0.93, p.y * 0.97)), 112),
-    physMat({ color: CHAR.petticoat, roughness: 0.68, side: THREE.DoubleSide, map: clothWeave('satin', 4), sheen: 0.7, sheenColor: new THREE.Color('#ffffff'), sheenRoughness: 0.5 }),
+    physMat({ color: birthdayTattoo ? '#17151a' : CHAR.petticoat, roughness: 0.68, side: THREE.DoubleSide, map: birthdayTattoo ? null : clothWeave('satin', 4), sheen: 0.7, sheenColor: new THREE.Color('#ffffff'), sheenRoughness: 0.5 }),
   );
   petticoat.position.y = 0.1;
+  petticoat.visible = !birthdayTattoo;
   body.add(petticoat);
-  const petLaceMat = physMat({ color: CHAR.lace, roughness: 0.55, sheen: 1, sheenColor: new THREE.Color('#ffffff'), sheenRoughness: 0.45 });
+  const petLaceMat = physMat({ color: birthdayTattoo ? '#c4bec8' : CHAR.lace, roughness: 0.55, sheen: 1, sheenColor: new THREE.Color('#ffffff'), sheenRoughness: 0.45 });
   if (!guest) {
     const hem = part(new THREE.Mesh(new THREE.TorusGeometry(0.72, 0.024, 12, 120), petLaceMat), body, 0, 0.13, 0);
     hem.rotation.x = Math.PI / 2;
@@ -386,6 +599,7 @@ export function createCouple(dressColor) {
   // the dress settle onto the seat without squashing her head and torso.
   const skirtPose = new THREE.Group();
   skirtPose.position.y = 1.1;
+  skirtPose.scale.y = gothicSkirtScale;
   const skirtParts = [...body.children];
   body.add(skirtPose);
   skirtParts.forEach((part) => {
@@ -408,21 +622,43 @@ export function createCouple(dressColor) {
   }
 
   const feet = [];
+  const boots = [];
   const shoeRest = [-0.14, 0.14];
   shoeRest.forEach((x) => {
     const shoe = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 8), shoeMat);
     shoe.scale.set(1, 0.55, 1.5);
     part(shoe, body, x, 0.06, 0.12);
     feet.push(shoe);
+    if (birthdayTattoo) {
+      shoe.visible = false;
+      const boot = makeFatemehBoot(gothicBootMat, gothicSoleMat, gothicBootCuffMat);
+      boot.position.copy(shoe.position);
+      body.add(boot);
+      boots.push(boot);
+    }
   });
 
-  const birthdayTattoo = edition.id === 'nocturnal-think';
-  // Fatemeh's neckline is open in her reference photo, so this edition exposes the sternum area above her dark
-  // outfit; the tattoo then follows the curved chest when the character turns or walks.
-  const bodiceMat = birthdayTattoo ? skinMat : dressMat;
+  let gothicLegs = null;
+  if (birthdayTattoo) {
+    const tightsMat = physMat({ color: '#1b181e', roughness: 0.82 });
+    const legGeo = new THREE.CylinderGeometry(1, 0.88, 1, 12);
+    const group = new THREE.Group();
+    group.name = 'fatemeh-gothic-tights';
+    const legs = [-1, 1].map(() => ({ thigh: new THREE.Mesh(legGeo, tightsMat), shin: new THREE.Mesh(legGeo, tightsMat) }));
+    legs.forEach((leg) => group.add(leg.thigh, leg.shin));
+    body.add(group);
+    gothicLegs = { legs, group };
+    poseHerLegs(gothicLegs, feet, 0);
+  }
+
+  // The checked bodice meets in front below a sweetheart neckline; only the tattoo's upper tip peeks above its edge.
+  const bodiceMat = birthdayTattoo ? dressMat : skinMat;
   const bodice = part(new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.31, 0.55, 20), bodiceMat), body, 0, 1.38, 0);
   bodice.scale.z = 0.8;
-  if (birthdayTattoo) addFatemehTattoo(body);
+  if (birthdayTattoo) {
+    addFatemehGridBodice(body, dressMat, skinMat);
+    addFatemehTattoo(body);
+  }
   if (!guest) addBodiceDetail(body, dressDet);
   part(new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.13, 0.12, 12), skinMat), body, 0, 1.72, 0);
   // A gold choker with a pink pendant: hers, not the guest's (the guest's only jewellery is the earrings,
@@ -450,7 +686,7 @@ export function createCouple(dressColor) {
   const puffs = []; // [inner (his side), outer]: where a bird can stand, see perchPoints()
   arms.forEach((pv) => {
     const puff = part(new THREE.Mesh(new THREE.SphereGeometry(0.105, 12, 10), dressMat), pv, 0, -0.02, 0);
-    puff.scale.set(1, 0.85, 1);
+    puff.scale.set(birthdayTattoo ? 0.82 : 1, birthdayTattoo ? 0.78 : 0.85, birthdayTattoo ? 0.82 : 1);
     puffs.push(puff);
     const cuff = part(new THREE.Mesh(new THREE.TorusGeometry(0.072, 0.014, 8, 20), petLaceMat), pv, 0, -0.4, 0);
     cuff.rotation.x = Math.PI / 2;
@@ -554,6 +790,15 @@ export function createCouple(dressColor) {
   });
   const braidParts = head.children.slice(braidFrom); // physics chains: they move every frame
 
+  // Fatemeh and Mahshid get matching green-and-black helmets only in their birthday edition. They are attached
+  // to each head, and their visibility follows the eased riding pose below, so the shell moves with the rider.
+  const princessHelmet = birthdayTattoo ? createRideHelmet({ accent: helmetAccent, scale: 0.22 / 0.23 }) : null;
+  if (princessHelmet) {
+    princessHelmet.position.set(0, 0.015, -0.005);
+    princessHelmet.userData.rider = 'fatemeh';
+    head.add(princessHelmet);
+  }
+
   // ----- the boy: his own group, moved to his place beside her each frame -----
   const boy = new THREE.Group();
   boy.name = 'boy';
@@ -594,6 +839,12 @@ export function createCouple(dressColor) {
   } else {
     addBoyHair(boyHead, boyHairMat, boyHairLightMat, 0.235);
     boyBlinks = addBoyFace(boyHead, skinMat);
+  }
+  const boyHelmet = birthdayTattoo ? createRideHelmet({ accent: helmetAccent }) : null;
+  if (boyHelmet) {
+    boyHelmet.position.set(0, 0.015, -0.005);
+    boyHelmet.userData.rider = 'mahshid';
+    boyHead.add(boyHelmet);
   }
   // Neck, a white collar with a pink bow tie, a dark vest with gold buttons, lapels and a belt
   const boyShirtMat = physMat({ color: guest ? GUEST_LOOK.him.shirt : CHAR.shirt, roughness: 0.48, sheen: 0.4, sheenColor: new THREE.Color('#ffffff'), map: guest ? null : clothWeave('tweed', 8) });
@@ -999,6 +1250,11 @@ const TURN_ACCEL = 60; // radians/second squared: the ramp at the start and the 
 
     sitAmount += ((sitting ? 1 : 0) - sitAmount) * (1 - Math.exp(-dt * 4));
     rideAmount += ((ride ? 1 : 0) - rideAmount) * (1 - Math.exp(-dt * 7));
+    if (princessHelmet) {
+      const helmetsOn = rideAmount > 0.08;
+      princessHelmet.visible = helmetsOn;
+      boyHelmet.visible = helmetsOn;
+    }
     if (ride) { danceId = -1; holding = false; }
     // Walking ends a dance; a dance holds hands
     if (moving) danceId = -1;
@@ -1087,7 +1343,7 @@ const TURN_ACCEL = 60; // radians/second squared: the ramp at the start and the 
     body.position.y = Math.abs(s) * 0.04 * amount * walk + Math.sin(t * 1.6) * 0.01 * idle + bounce - sitAmount * SIT_DROP;
     // Fold only the skirt at its waist; the upper body keeps its natural proportions.
     const seated = Math.max(sitAmount, rideAmount);
-    skirtPose.scale.y = 1 - 0.72 * seated + 0.2 * rideAmount; // on the bike it hangs a little over the seat's sides
+    skirtPose.scale.y = gothicSkirtScale * (1 - 0.72 * seated + 0.2 * rideAmount); // on the bike it hangs a little over the seat's sides
     skirtPose.scale.z = 1 + 0.15 * seated - 0.4 * rideAmount; // ...and is gathered in, front to back and across
     skirtPose.scale.x = 1 - 0.38 * rideAmount;
     body.rotation.y = spinAngle + turn * d - headLead * 0.55;
@@ -1102,9 +1358,11 @@ const TURN_ACCEL = 60; // radians/second squared: the ramp at the start and the 
         THREE.MathUtils.lerp(0.06 + Math.max(0, Math.cos(fw)) * 0.07 * amount * walk + Math.max(0, Math.cos(fi)) * 0.07 * m.feetAmp * d + 0.05 * air, 0.30, seated),
         THREE.MathUtils.lerp(0.12 + Math.sin(fw) * 0.14 * amount * walk + Math.sin(fi) * 0.14 * m.feetAmp * d, 0.55, seated),
       );
+      if (boots[i]) boots[i].position.copy(feet[i].position);
     });
-    // in an outfit of her own she has legs, not a gown: they follow her feet
+    // In her own outfit, or the birthday tights and boots, her legs follow the animated feet.
     if (outfit) poseHerLegs(outfit.her, feet, seated);
+    else if (gothicLegs) poseHerLegs(gothicLegs, feet, seated);
     // Her arm on his side: hangs by default, reaches for his hand when holding, and takes the dance pose. With
     // nobody there it turns in a little, holding the rose out in front of her instead of out to one side.
     arms[0].rotation.x = Math.sin(phase) * 0.04 * amount * walk + armX * d + 0.16 * (alone ? 1 : 0);
@@ -1463,6 +1721,8 @@ const TURN_ACCEL = 60; // radians/second squared: the ramp at the start and the 
       t.userData.noMerge = true;
     });
     braidParts.forEach(markDynamic);
+    boots.forEach(markDynamic);
+    if (gothicLegs) markDynamic(gothicLegs.group);
     mergeStaticMeshes(head, weld);
     mergeStaticMeshes(boyHead, weld);
     mergeStaticMeshes(skirtPose, weld);

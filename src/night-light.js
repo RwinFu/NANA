@@ -14,6 +14,8 @@
 // Kept as plain numbers so tests/night-light.test.js can hold the balance: shadowed faces must get
 // a real fraction of what lit faces get, and no direction may dominate to the point of flattening.
 
+import { worldPaletteForEdition } from './palette.js';
+
 export const skyLight = {
   // ambient dome: warm from above, warm stone from below
   color: '#ffe6d2',
@@ -28,6 +30,20 @@ export const skyLight = {
   bounceColor: '#ffcf9e',
   bounceIntensity: 0.18,
 };
+
+// The nocturnal birthday edition uses a cooler moon and violet sky fill. This is an opt-in profile:
+// the original, sale and NAZI editions continue to use the established shared `skyLight` above.
+const MOONLIT_GOTHIC_LIGHT = Object.freeze({
+  color: '#d6dcf4', groundColor: '#665c76', intensity: 1.32,
+  keyColor: '#d1d9ff', keyIntensity: 1.08,
+  fillColor: '#a69bd8', fillIntensity: 0.48,
+  bounceColor: '#e6c09c', bounceIntensity: 0.14,
+});
+
+export function skyLightForEdition(editionId) {
+  return editionId === 'nocturnal-think' ? MOONLIT_GOTHIC_LIGHT : skyLight;
+}
+
 
 // What a surface receives, 0..1 per channel, for a given world-ish normal. This is the model the
 // shader uses (Lambert, hemisphere for the dome), written out so the balance can be reasoned about
@@ -68,5 +84,8 @@ export function faceLuma(normal, cfg = skyLight) {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
 
-// The horizon colour the sky and the fog share.
+// The horizon colour the sky and the fog share. Keep the shared default intact and opt the birthday edition into its own midnight blue.
 export const horizonColor = '#372a58';
+export function horizonColorForEdition(editionId) {
+  return worldPaletteForEdition(editionId).sky.horizon;
+}

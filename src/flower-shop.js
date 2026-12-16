@@ -2,6 +2,10 @@ import * as THREE from 'three';
 import { surfaceNormal } from './surface.js';
 import { outdoorNormal } from './outdoor-textures.js';
 import { markDynamic } from './merge-static.js';
+import { worldPalette } from './palette.js';
+import { edition } from './memories.js';
+
+const shopPalette = worldPalette.flowerShop;
 
 // The flower shop at the far end of the paved walk: the square in front of the town gate, on its
 // west (left) side as you come down the lane.
@@ -16,13 +20,7 @@ import { markDynamic } from './merge-static.js';
 // never blocked, and the couple step aside to the counter.
 
 // One rose per colour, so the bunch she ends up with is mixed rather than five pinks.
-export const ROSE_COLOURS = [
-  { petal: '#e0384f', ribbon: '#ffe0e6' }, // red
-  { petal: '#ffc93c', ribbon: '#fff2c9' }, // yellow
-  { petal: '#fbf1f4', ribbon: '#ffd9e6' }, // white
-  { petal: '#a97cf0', ribbon: '#ece0ff' }, // lilac
-  { petal: '#ff9a5c', ribbon: '#ffe3d2' }, // coral
-];
+export const ROSE_COLOURS = shopPalette.roses;
 
 export const AWNING_TILT = 0.18; // the awning's own lean, used by both the build and the sway
 
@@ -111,8 +109,8 @@ export function buyRose(sold) {
   return { index, sold: next };
 }
 
-export const SHOP_EMPTY_LINE = 'همه‌ی گل‌ها فروش رفت؛ فردا صبح گل تازه می‌آید 🌷';
-export const SHOP_BUY_LINES = [
+export const SHOP_EMPTY_LINE = edition.flowerShopCopy?.empty ?? 'همه‌ی گل‌ها فروش رفت؛ فردا صبح گل تازه می‌آید 🌷';
+export const SHOP_BUY_LINES = edition.flowerShopCopy?.buy ?? [
   'این یکی مالِ توست 🌹',
   'گلِ دوم هم برداشتی، دستت پرِ گل شد 🌹',
   'سه‌تا شد؛ عطرش کل میدان را برداشته 🌹',
@@ -131,17 +129,17 @@ export function buyLine(count) {
 
 // One rose: a bud, a few petals, a stem, a leaf and a ribbon. Built around the origin, standing up
 // the +y axis, so the group can be tipped into her hand.
-function makeRose({ petalColor = '#ff5f8f', leafColor = '#2f7a4a', ribbon = '#ffe6f0', scale = 1 } = {}) {
+function makeRose({ petalColor = shopPalette.roseDefaultPetal, leafColor = shopPalette.roseLeaf, ribbon = shopPalette.roseDefaultRibbon, scale = 1 } = {}) {
   const group = new THREE.Group();
   // satin, so a physical material: `sheen` does not exist on MeshStandardMaterial, and it warned
   // (and drew nothing) every time a rose was built
   const petalMat = new THREE.MeshPhysicalMaterial({
-    color: petalColor, roughness: 0.42, sheen: 0.4, sheenColor: new THREE.Color('#ffd6e6'),
+    color: petalColor, roughness: 0.42, sheen: 0.4, sheenColor: new THREE.Color(shopPalette.roseSheen),
     sheenRoughness: 0.4, normalMap: surfaceNormal('satin', 2), normalScale: new THREE.Vector2(0.15, 0.15),
   });
   const leafMat = new THREE.MeshStandardMaterial({ color: leafColor, roughness: 0.75, side: THREE.DoubleSide });
   const ribbonMat = new THREE.MeshStandardMaterial({ color: ribbon, roughness: 0.5 });
-  const stemMat = new THREE.MeshStandardMaterial({ color: '#356b45', roughness: 0.8 });
+  const stemMat = new THREE.MeshStandardMaterial({ color: shopPalette.roseStem, roughness: 0.8 });
 
   const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.013, 0.42, 6), stemMat);
   stem.position.y = 0.21;
@@ -233,7 +231,7 @@ export function bouquetSlot(i, count) {
 // The stall itself
 // ---------------------------------------------------------------------------
 
-function stripeCanvas(a = '#ffd9e6', b = '#ff9dbd') {
+function stripeCanvas(a = shopPalette.awningLight, b = shopPalette.awningDark) {
   const size = 128;
   const canvas = document.createElement('canvas');
   canvas.width = size;
@@ -271,34 +269,35 @@ function labelCanvas() {
 function drawLabel(ctx, w, h) {
   ctx.clearRect(0, 0, w, h);
   const g = ctx.createLinearGradient(0, 0, 0, h);
-  g.addColorStop(0, '#fff6fa');
-  g.addColorStop(1, '#ffd3e4');
+  g.addColorStop(0, shopPalette.signLight);
+  g.addColorStop(1, shopPalette.signDark);
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, w, h);
   // a little scallop of roses along the bottom of the sign
-  ctx.fillStyle = '#ffb6cf';
+  ctx.fillStyle = shopPalette.signFlower;
   for (let i = 0; i < 9; i += 1) {
     ctx.beginPath();
     ctx.arc(18 + i * 28, h - 14, 7, 0, Math.PI * 2);
     ctx.fill();
   }
-  ctx.strokeStyle = '#d9a441';
+  ctx.strokeStyle = shopPalette.signMetal;
   ctx.lineWidth = 5;
   ctx.strokeRect(6, 6, w - 12, h - 12);
-  ctx.fillStyle = '#6b2d5c';
+  ctx.fillStyle = shopPalette.signInk;
   ctx.font = '600 42px "Lalezar", "Vazirmatn Variable", sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText('گل‌فروشی', w / 2, h / 2 - 8);
+  ctx.direction = 'rtl';
+  ctx.fillText(edition.flowerShopCopy?.sign ?? 'گل‌فروشی', w / 2, h / 2 - 8);
 }
 
 // A small shopkeeper behind the counter: a body, a head, an apron and a straw hat.
 function makeSeller(track) {
   const group = new THREE.Group();
-  const dress = track(new THREE.MeshStandardMaterial({ color: '#6f8f6a', roughness: 0.85 }));
-  const apron = track(new THREE.MeshStandardMaterial({ color: '#f6eee2', roughness: 0.9 }));
+  const dress = track(new THREE.MeshStandardMaterial({ color: shopPalette.sellerDress, roughness: 0.85 }));
+  const apron = track(new THREE.MeshStandardMaterial({ color: shopPalette.sellerApron, roughness: 0.9 }));
   const skin = track(new THREE.MeshStandardMaterial({ color: '#f0c9a8', roughness: 0.6 }));
-  const straw = track(new THREE.MeshStandardMaterial({ color: '#e8cf9a', roughness: 0.85 }));
+  const straw = track(new THREE.MeshStandardMaterial({ color: shopPalette.sellerHat, roughness: 0.85 }));
 
   const skirt = new THREE.Mesh(track(new THREE.CylinderGeometry(0.2, 0.34, 0.95, 14)), dress);
   skirt.position.y = 0.48;
@@ -335,7 +334,7 @@ function makeSeller(track) {
   crown.position.y = 1.8;
   group.add(crown);
   // a rose on the hat, because it is a flower shop
-  const hatRose = makeRose({ petalColor: '#ff7fa8', scale: 0.9 });
+  const hatRose = makeRose({ petalColor: shopPalette.sellerRose, scale: 0.9 });
   hatRose.position.set(0.2, 1.74, 0.1);
   hatRose.rotation.z = 1.2;
   group.add(hatRose);
@@ -353,16 +352,16 @@ export function buildFlowerShop(scene, track) {
   scene.add(group);
 
   const wood = track(new THREE.MeshStandardMaterial({
-    color: '#6b4630', roughness: 0.8, normalMap: outdoorNormal('bark', 2, 1), normalScale: new THREE.Vector2(0.4, 0.4),
+    color: shopPalette.wood, roughness: 0.8, normalMap: outdoorNormal('bark', 2, 1), normalScale: new THREE.Vector2(0.4, 0.4),
   }));
-  const woodDark = track(new THREE.MeshStandardMaterial({ color: '#4a3021', roughness: 0.85 }));
+  const woodDark = track(new THREE.MeshStandardMaterial({ color: shopPalette.woodDark, roughness: 0.85 }));
   const counterTop = track(new THREE.MeshStandardMaterial({
-    color: '#8a5a3c', roughness: 0.55, normalMap: outdoorNormal('bark', 3, 1), normalScale: new THREE.Vector2(0.5, 0.5),
+    color: shopPalette.counter, roughness: 0.55, normalMap: outdoorNormal('bark', 3, 1), normalScale: new THREE.Vector2(0.5, 0.5),
   }));
-  const gold = track(new THREE.MeshStandardMaterial({ color: '#e9b96a', metalness: 0.7, roughness: 0.3 }));
-  const awningMat = track(new THREE.MeshStandardMaterial({ map: stripeCanvas(), roughness: 0.7, side: THREE.DoubleSide }));
-  const leafMat = track(new THREE.MeshStandardMaterial({ color: '#3f7a55', roughness: 0.85, side: THREE.DoubleSide }));
-  const bucketMat = track(new THREE.MeshStandardMaterial({ color: '#9aa6b2', metalness: 0.4, roughness: 0.45 }));
+  const gold = track(new THREE.MeshStandardMaterial({ color: shopPalette.metal, metalness: 0.7, roughness: 0.3 }));
+  const awningMat = track(new THREE.MeshStandardMaterial({ map: stripeCanvas(shopPalette.awningLight, shopPalette.awningDark), roughness: 0.7, side: THREE.DoubleSide }));
+  const leafMat = track(new THREE.MeshStandardMaterial({ color: shopPalette.leaves, roughness: 0.85, side: THREE.DoubleSide }));
+  const bucketMat = track(new THREE.MeshStandardMaterial({ color: shopPalette.bucket, metalness: 0.4, roughness: 0.45 }));
 
   const half = SHOP.halfWidth;
 
@@ -427,7 +426,7 @@ export function buildFlowerShop(scene, track) {
   });
 
   // a lantern on each post, so the stall reads as an open, lit shop on a dark square
-  const lanternGlow = track(new THREE.MeshBasicMaterial({ color: '#ffd79a', toneMapped: false }));
+  const lanternGlow = track(new THREE.MeshBasicMaterial({ color: shopPalette.lantern, toneMapped: false }));
   const lanterns = [];
   [-1, 1].forEach((side) => {
     const lantern = new THREE.Mesh(new THREE.SphereGeometry(0.1, 12, 10), lanternGlow);
@@ -447,7 +446,7 @@ export function buildFlowerShop(scene, track) {
   // people walk to, so it gets a small, short-reach light rather than being a dark silhouette
   // Kept low and gentle, and in front of the counter rather than over the shopkeeper's face: at head
   // height and full strength the light blew her face out to white.
-  const shopLight = track(new THREE.PointLight('#ffc48a', 5.5, 7.5, 2));
+  const shopLight = track(new THREE.PointLight(shopPalette.lanternLight, 5.5, 7.5, 2));
   shopLight.position.set(0, 1.95, 0.85);
   group.add(shopLight);
   // a soft warm halo, so the shop reads from the far end of the lane as a lit island on a dark square
@@ -456,9 +455,9 @@ export function buildFlowerShop(scene, track) {
   {
     const ctx = haloCanvas.getContext('2d');
     const g = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
-    g.addColorStop(0, 'rgba(255,206,150,0.85)');
-    g.addColorStop(0.45, 'rgba(255,186,120,0.22)');
-    g.addColorStop(1, 'rgba(255,186,120,0)');
+    g.addColorStop(0, shopPalette.haloCore);
+    g.addColorStop(0.45, shopPalette.haloMid);
+    g.addColorStop(1, shopPalette.haloEdge);
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, 128, 128);
   }
@@ -466,7 +465,7 @@ export function buildFlowerShop(scene, track) {
   haloTex.colorSpace = THREE.NoColorSpace;
   track(haloTex);
   const halo = new THREE.Sprite(track(new THREE.SpriteMaterial({
-    map: haloTex, color: '#ffcf96', transparent: true, opacity: 0.8,
+    map: haloTex, color: shopPalette.halo, transparent: true, opacity: 0.8,
     depthWrite: false, blending: THREE.AdditiveBlending, fog: false,
   })));
   halo.scale.set(4.6, 3.2, 1);
@@ -474,9 +473,9 @@ export function buildFlowerShop(scene, track) {
   group.add(halo);
 
   // two pots of pink blossom either side of the counter: the shop's own flowers, spilling out
-  const potMat = track(new THREE.MeshStandardMaterial({ color: '#7a4b3c', roughness: 0.9 }));
-  const blossomMat = track(new THREE.MeshStandardMaterial({ color: '#f19bbd', roughness: 0.85, flatShading: true }));
-  const potLeafMat = track(new THREE.MeshStandardMaterial({ color: '#3f7a55', roughness: 0.9, flatShading: true }));
+  const potMat = track(new THREE.MeshStandardMaterial({ color: shopPalette.pot, roughness: 0.9 }));
+  const blossomMat = track(new THREE.MeshStandardMaterial({ color: shopPalette.blossom, roughness: 0.85, flatShading: true }));
+  const potLeafMat = track(new THREE.MeshStandardMaterial({ color: shopPalette.leaves, roughness: 0.9, flatShading: true }));
   [-1, 1].forEach((side) => {
     const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.16, 0.38, 12), potMat);
     pot.position.set(side * (half + 0.34), 0.19, 0.5);
@@ -503,7 +502,7 @@ export function buildFlowerShop(scene, track) {
   group.add(barrelBand);
 
   // a string of little beads along the awning's front edge, catching that light
-  const beadMat = track(new THREE.MeshBasicMaterial({ color: '#ffe6b0', toneMapped: false }));
+  const beadMat = track(new THREE.MeshBasicMaterial({ color: shopPalette.bead, toneMapped: false }));
   const beadGeo = track(new THREE.SphereGeometry(0.028, 8, 6));
   for (let i = 0; i < 9; i += 1) {
     const bead = new THREE.Mesh(beadGeo, beadMat);
@@ -514,7 +513,7 @@ export function buildFlowerShop(scene, track) {
   // five roses on the counter, each with a small vase and a price tag
   const counterRoses = SHOP.roses.map((spot, i) => {
     const colour = ROSE_COLOURS[spot.colour];
-    const vase = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.035, 0.1, 10), track(new THREE.MeshStandardMaterial({ color: '#f7e6ee', roughness: 0.3 })));
+    const vase = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.035, 0.1, 10), track(new THREE.MeshStandardMaterial({ color: shopPalette.vase, roughness: 0.3 })));
     vase.position.set(spot.x, SHOP.counterY + 0.06, 0.02);
     group.add(vase);
     // one of each colour, all five sold out before the shop says it is empty
@@ -628,8 +627,8 @@ export function createBouquet(handGroup) {
     });
   }
 
-  function add({ petalColor = '#ff5f8f' } = {}) {
-    const rose = makeRose({ petalColor, ribbon: '#fff1f7', scale: 1.15 });
+  function add({ petalColor = shopPalette.roseDefaultPetal } = {}) {
+    const rose = makeRose({ petalColor, ribbon: shopPalette.bouquetRibbon, scale: 1.15 });
     group.add(rose);
     roses.push(rose);
     layout();
