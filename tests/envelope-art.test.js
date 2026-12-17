@@ -79,6 +79,26 @@ test('setBreak opens the cracks first and then parts the halves', () => {
   shell.dispose();
 });
 
+test('the moonlit birthday edition gets a gothic envelope, crescent wax and twin candle stamp', () => {
+  const storybook = createEnvelopeShell(3.4, 2.2, null, null);
+  const birthday = createEnvelopeShell(3.4, 2.2, null, null, 'moonlit-birthday');
+
+  assert.notEqual(birthday.body.material.color.getHexString(), storybook.body.material.color.getHexString());
+  assert.ok(storybook.group.getObjectByName('wax-heart-emblem'), 'other editions keep the original heart seal');
+  assert.equal(storybook.group.getObjectByName('birthday-postage-stamp'), undefined);
+  assert.ok(birthday.group.getObjectByName('wax-moon-emblem'), 'the birthday wax seal uses the moonlit motif');
+  assert.ok(birthday.group.getObjectByName('wax-star-emblem'));
+  assert.ok(birthday.group.getObjectByName('birthday-postage-stamp'));
+  assert.ok(birthday.group.getObjectByName('birthday-stamp-moon'));
+  assert.ok(birthday.group.getObjectByName('birthday-candle-1'));
+  assert.ok(birthday.group.getObjectByName('birthday-candle-2'));
+  assert.ok(birthday.group.getObjectByName('birthday-candle-flame-1'));
+  assert.ok(birthday.group.getObjectByName('birthday-candle-flame-2'));
+
+  storybook.dispose();
+  birthday.dispose();
+});
+
 test('the anniversary letter is the letter the owner wrote', () => {
   const source = readFileSync(new URL('../src/memories.js', import.meta.url), 'utf8');
   const match = source.match(/export const letterParagraphs = \[([\s\S]*?)\];/);

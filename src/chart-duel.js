@@ -27,11 +27,23 @@ export const DUEL = Object.freeze({
   seed: 0x2f6e2b1, // the deterministic market seed, also used to keep tests reproducible
 });
 
+export const MINI_GAME_SKIP_CODE = 'mfa';
+const MINI_GAME_SKIP_WINDOW_MS = 2500;
+const MINI_GAME_SKIP_KEY_CODES = Object.freeze({ KeyM: 'm', KeyF: 'f', KeyA: 'a' });
+
+export function advanceMiniGameSkipSequence(buffer, key) {
+  const normalized = String(key ?? '').toLowerCase();
+  if (!/^[a-z]$/.test(normalized)) return '';
+  const candidate = `${buffer}${normalized}`.slice(-MINI_GAME_SKIP_CODE.length);
+  if (MINI_GAME_SKIP_CODE.startsWith(candidate)) return candidate;
+  return normalized === MINI_GAME_SKIP_CODE[0] ? normalized : '';
+}
+
 export const PHISHING_EVENT = Object.freeze({
   atSeconds: 22, // the story interrupts just into Fatemeh's second ten-second turn
   chartAnomalyAtSeconds: Object.freeze([17.7, 20.2]), // two tiny cues before the message arrives
   chartAnomalyDurationSeconds: 0.38,
-  offerNudgeSeconds: 7, // the lure stays on screen until they choose it; no skip route
+  offerNudgeSeconds: 7, // the in-game lure stays up until they choose it; only the secret MFA code skips the mini-game
   chartGlitchSeconds: 0.26, // a brief chart-only tear comes before the full-screen colour shift
   glitchIntroSeconds: 0.86,
   terminalSceneSeconds: 10, // code-only visual reel; story text stays hidden until it ends
@@ -870,6 +882,9 @@ export function createChartDuel({ onDone = () => {}, onDeparture = () => {}, see
   let departureTimer = 0;
   let departureLocked = false;
   let stopped = false;
+  let skipCodeBuffer = '';
+  let skipCodeLastKeyAt = 0;
+  let skipTriggered = false;
 
   const traderOf = (id) => traders.find((t) => t.id === id);
   const price = () => market.price;
@@ -1304,6 +1319,23 @@ export function createChartDuel({ onDone = () => {}, onDeparture = () => {}, see
     syncCards();
   }
 
+  function skipToMainGame() {
+    if (skipTriggered || stopped || phase === 'done' || phase === 'departure') return;
+    skipTriggered = true;
+    skipCodeBuffer = '';
+    departureLocked = true;
+    window.clearTimeout(departureTimer);
+    departureTimer = 0;
+    phase = 'departure';
+    phishingState = 'departing';
+    root.classList.add('is-departing', 'is-castle-entering');
+    incidentRoute.classList.add('is-entering');
+    incidentCastleButton.disabled = true;
+    sfx.play('chime');
+    onDeparture();
+    onDone(true);
+  }
+
   function beginCastleEntry() {
     if (departureLocked || phishingState !== 'recovered') return;
     departureLocked = true;
@@ -1376,8 +1408,29 @@ export function createChartDuel({ onDone = () => {}, onDeparture = () => {}, see
   }
 
   function onKey(event) {
-    // the countdown still takes the leverage key (the hands are already on the keys); nothing else
-    if (event.repeat || (phase !== 'live' && phase !== 'count')) return;
+    if (event.repeat || skipTriggered || stopped || phase === 'done' || phase === 'departure') return;
+    const target = event.target;
+    const typing = target?.isContentEditable
+      || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target?.tagName)
+      || target?.closest?.('[contenteditable="true"], [role="textbox"]');
+    if (typing) {
+      skipCodeBuffer = '';
+      skipCodeLastKeyAt = 0;
+    } else {
+      const now = performance.now();
+      if (now - skipCodeLastKeyAt > MINI_GAME_SKIP_WINDOW_MS) skipCodeBuffer = '';
+      skipCodeLastKeyAt = now;
+      const key = MINI_GAME_SKIP_KEY_CODES[event.code] ?? event.key;
+      skipCodeBuffer = advanceMiniGameSkipSequence(skipCodeBuffer, key);
+      if (skipCodeBuffer === MINI_GAME_SKIP_CODE) {
+        event.preventDefault();
+        skipToMainGame();
+        return;
+      }
+    }
+
+    // The secret sequence works on every mini-game screen; normal trading keys only work during the chart.
+    if (phase !== 'live' && phase !== 'count') return;
     for (const s of seats) {
       const what = Object.keys(s.keys).find((k) => s.keys[k] === event.code);
       if (!what) continue;

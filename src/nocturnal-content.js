@@ -11,7 +11,7 @@ export const edition = {
   hudSubtitle: 'جشن تولد فاطمه و مهشید',
   songUrl: null, music: { bpm: 76 }, fairyLines: ['تولدتـون مبارک، فاطمه و مهشید!', 'آرزوهای قشنگتون توی این قلعه جا دارن ✨'],
   finaleTitle: 'فاطمه و مهشید، تولدتون مبارک!', postcardSubtitle: 'یادگاریِ جشن تولد · فاطمه و مهشید', postcardFile: 'birthday-card.png',
-  postcardNames: 'فاطمه و مهشید', letterSignPrefix: 'با مهر،', townGreeting: birthdayTownGreeting,
+  postcardNames: 'فاطمه و مهشید', letterSignPrefix: 'با مهر،', envelopeTheme: 'moonlit-birthday', townGreeting: birthdayTownGreeting,
   interactionCopy: {
     bench: 'یه مکثِ دوستانه زیر نورهای باغ ✨',
     holdLabel: 'دست بگیر',

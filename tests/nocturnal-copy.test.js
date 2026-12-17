@@ -47,6 +47,7 @@ test('birthday-facing copy names Fatemeh and Mahshid without romantic or unrelat
   assert.doesNotMatch(birthdayCopy, /با عشق|عاشق|پرنسسِ من|عزیزترینم|فقط برای ما دوتا/);
   assert.equal(defaults.fromName, 'یه دوست');
   assert.equal(defaults.toName, 'فاطمه و مهشید');
+  assert.equal(edition.envelopeTheme, 'moonlit-birthday');
 });
 
 test('the birthday page offers friendly hand and dance interactions with birthday-specific copy', () => {
