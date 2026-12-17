@@ -43,7 +43,7 @@ function assetBase() {
   const env = import.meta.env?.BASE_URL;
   if (env && String(env).startsWith('/')) return env;
   try {
-    return new URL('../', import.meta.url).href;
+    return new URL(/* @vite-ignore */ '../', import.meta.url).href;
   } catch {
     return './';
   }
