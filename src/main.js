@@ -43,6 +43,7 @@ import { house, GUEST_AS, GUEST_AS_DEFAULT, GUEST_AS_LABEL } from './guest.js';
 import { createQuality } from './quality.js';
 import { createCats } from './cats.js';
 import { addGothicNight, ringBells } from './gothic-night.js';
+import { createCandleShow } from './candle-show.js';
 import { buildDecor, GARDEN_BENCH } from './decor.js';
 import { createBouquet, buyLine, SHOP_EMPTY_LINE, flowerArmPose, ROSE_COLOURS } from './flower-shop.js';
 import { createGardenLantern, crateSpot } from './garden-lantern.js';
@@ -266,6 +267,7 @@ let world = null;
 let zoneCull = null; // src/zone-cull.js
 let hero = null;
 let cats = null;
+let candleShow = null; // «هزار شمع»: the candle show in the hall, once the front door opens (src/candle-show.js)
 let gothicNight = null; // the nocturnal birthday house's storm, snow, torches and trees (src/gothic-night.js)
 let birds = null; // Joli and Boomer (edition.birds, src/birds.js)
 let trips = null; // the frames she can walk into (edition.trips, src/memory-trips.js)
@@ -427,6 +429,7 @@ if (renderer) {
 
   world = buildWorld(scene, camera);
   gothicNight = edition.id === 'nocturnal-think' ? addGothicNight(scene) : null;
+  candleShow = edition.id === 'nocturnal-think' ? createCandleShow(scene) : null;
   // what is on the other side of the front doorway is drawn only when it can be seen through it (src/zone-cull.js)
   zoneCull = createZoneCull({
     camera,
@@ -2188,8 +2191,10 @@ function frame() {
     // through. When the reader closes, the follow camera takes the view back with the same ease.
     // The present's camera. While the film owns the view, the follow camera still updates underneath it
     // (so its own easing never jumps when the film hands back) but the camera is placed by the film.
-    if (!letterView || letterView.phase === 'out') controls.update(dt);
-    else releaseLook(); // controls.update lets go of the mouse itself; while the letter has the camera it is not run
+    // the candle show has the camera too: while it runs, the follow camera is only kept up to date
+    if ((!letterView || letterView.phase === 'out') && !candleShow?.active) controls.update(dt);
+    else releaseLook();
+    if (candleShow && started && !candleShow.done && !candleShow.active && world.frontDoorOpen) candleShow.start(camera, t); // controls.update lets go of the mouse itself; while the letter has the camera it is not run
     updateBike(dt);
     if (gift) recordWalkPose();
     placeGiftCamera(dt);
@@ -2223,6 +2228,11 @@ function frame() {
         camera.position.lerpVectors(v.fromPos, camera.position.clone(), e);
         camera.lookAt(new THREE.Vector3().lerpVectors(v.fromLook, controls.focus, e));
         if (k >= 1) { letterView = null; birds?.event('letter'); }
+      }
+    }
+    if (candleShow?.active) {
+      if (candleShow.updateCamera(dt, t, camera)) {
+        transition = { from: camera.position.clone(), lookFrom: candleShow.lastLook.clone(), elapsed: 0, duration: 1.6 };
       }
     }
     if (transition && !letterView) {
