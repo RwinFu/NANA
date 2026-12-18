@@ -1,18 +1,22 @@
-// A small night café on the birthday garden's south-west side, built in code only (no model or image files).
-// Warm brick walls, arched windows that glow low, string lights, a terrace with two tables, potted plants and a
-// stage. On the stage a performer in a cream lace blouse, a beige skirt and black mary janes plays a blue electric
-// guitar through a little amp. When the couple comes near, a soft synth loop plays and a warm spot rises gently.
+// A night café on the birthday garden's south-west side, built in code only (no model or image files).
+// A larger brick house with four arched windows and a glowing sign, string lights, a striped awning over a
+// terrace of four tables, potted plants, and a stage where a performer in a cream lace blouse, a beige skirt
+// and black mary janes plays a blue electric guitar through a little amp. The loop plays once the player has
+// touched the game once (browsers need that for sound), and only while the couple is near the stage.
 //
-// Nocturnal birthday edition only: src/main.js creates it there and nowhere else. It reads no guest look or face table,
-// and no character file, so Fatemeh and Mahshid are unaffected.
+// Nocturnal birthday edition only: src/main.js creates it there and nowhere else. It reads no guest look or
+// face table, and no character file, so Fatemeh and Mahshid are unaffected.
 import * as THREE from 'three';
 
-// The café's own spot in the garden: south-west of the fountain, clear of the lane to the gate.
-// rotY turns its front (local +z) to face the fountain.
-export const CAFE = Object.freeze({ x: -17.6, z: 20.5, rotY: 2.74 });
-// The stage's centre and the performer's audience spot, in café-local coordinates (front = +z).
-const STAGE = Object.freeze({ x: -1.5, z: 4.1, w: 2.2, d: 1.5, h: 0.2 });
-const LISTEN_RADIUS = 6.5; // the music starts when the couple is this near the stage (metres)
+// The café's spot in the garden. rotY turns its front (local +z) to face the fountain.
+export const CAFE = Object.freeze({ x: -15.2, z: 21.2, rotY: 2.74 });
+// Café-local layout: the house is W wide, H tall and D deep, its front at z = D/2.
+const HOUSE = Object.freeze({ W: 10, H: 4.4, D: 7.4 });
+const STAGE = Object.freeze({ x: -2.8, z: 6.2, w: 3.2, d: 2.0, h: 0.22 });
+// The terrace's tables (x, z) and the plants at the corners.
+const TABLES = Object.freeze([[-1.0, 5.2], [1.9, 5.2], [-1.0, 8.0], [1.9, 8.0]]);
+const PLANTS = Object.freeze([[-4.6, 3.9], [4.6, 3.9], [-4.7, -3.2], [4.7, -3.2], [-4.7, 9.6]]);
+const LISTEN_RADIUS = 9; // metres from the stage at which the loop starts
 
 const BPM = 84;
 const CHORDS = [
@@ -29,16 +33,16 @@ function toWorld(lx, lz) {
   return { x: CAFE.x + lx * c + lz * s, z: CAFE.z - lx * s + lz * c };
 }
 
-// The props the couple walks round (world coordinates, for addSolidProp in src/main.js).
+// The props the couple walks round, in world coordinates (for addSolidProp in src/main.js).
 export function cafeSolids() {
   const out = [];
   const st = toWorld(STAGE.x, STAGE.z);
-  out.push({ x: st.x, z: st.z, r: 1.45, h: 1.2 });
-  [[1.1, 3.4], [2.7, 2.5]].forEach(([x, z]) => {
+  out.push({ x: st.x, z: st.z, r: 1.7, h: 1.2 });
+  TABLES.forEach(([x, z]) => {
     const p = toWorld(x, z);
     out.push({ x: p.x, z: p.z, r: 0.55, h: 1.1 });
   });
-  [[-2.7, 2.3], [2.8, 2.3], [-2.8, -2.2]].forEach(([x, z]) => {
+  PLANTS.forEach(([x, z]) => {
     const p = toWorld(x, z);
     out.push({ x: p.x, z: p.z, r: 0.4, h: 1.2 });
   });
@@ -132,7 +136,6 @@ function add(mesh, parent, x = 0, y = 0, z = 0) {
   return mesh;
 }
 
-// The performer and her guitar, standing on the stage. Built from primitives, like the couple.
 function buildPerformer(parent, mats) {
   const body = new THREE.Group();
   body.name = 'cafe-performer';
@@ -221,11 +224,12 @@ export function addCafe(scene) {
     disposables.push(o);
     return o;
   };
+  const { W, H, D } = HOUSE;
 
   // ---- materials ------------------------------------------------------------------------------
   const brick = track(brickTexture());
   brick.wrapS = brick.wrapT = THREE.RepeatWrapping;
-  brick.repeat.set(2, 2);
+  brick.repeat.set(3, 2);
   const wallMat = new THREE.MeshStandardMaterial({ map: brick, roughness: 0.9, color: '#d7b9a6' });
   const roofMat = new THREE.MeshStandardMaterial({ color: '#2a2c3a', roughness: 0.7 });
   const trimMat = new THREE.MeshStandardMaterial({ color: '#3a2a22', roughness: 0.6 });
@@ -240,60 +244,64 @@ export function addCafe(scene) {
   const chairMat = new THREE.MeshStandardMaterial({ color: '#2b2230', roughness: 0.5 });
   const potMat = new THREE.MeshStandardMaterial({ color: '#8a4a33', roughness: 0.8 });
   const leafMat = new THREE.MeshStandardMaterial({ color: '#3e6b4a', roughness: 0.8 });
+  const awningMat = new THREE.MeshStandardMaterial({ color: '#5a2237', roughness: 0.8 });
+  const awningStripe = new THREE.MeshStandardMaterial({ color: '#e9dccb', roughness: 0.8 });
   const ampMat = new THREE.MeshStandardMaterial({ color: '#15151a', roughness: 0.6 });
   const ledMat = new THREE.MeshBasicMaterial({ color: '#7dff9a' });
   const hazeTex = track(hazeTexture());
-  const hazeMat = new THREE.MeshBasicMaterial({ map: hazeTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.6 });
+  const hazeMat = new THREE.MeshBasicMaterial({ map: hazeTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.22 });
 
-  // ---- building: walls, gable roof, trim, arched windows, a door, the sign --------------------
-  const W = 6;
-  const H = 3.9;
-  const D = 5.2;
+  // ---- house: walls, gable roof, trim, four arched windows, the door and the sign -----------------
   add(new THREE.Mesh(new THREE.BoxGeometry(W, H, D), wallMat), root, 0, H / 2, 0);
-  // gable roof: a triangular prism along the depth, with a little overhang at each end
   const gable = new THREE.Shape();
-  gable.moveTo(-W / 2 - 0.25, 0);
-  gable.lineTo(W / 2 + 0.25, 0);
-  gable.lineTo(0, 1.25);
+  gable.moveTo(-W / 2 - 0.3, 0);
+  gable.lineTo(W / 2 + 0.3, 0);
+  gable.lineTo(0, 1.6);
   gable.closePath();
-  const roofGeo = new THREE.ExtrudeGeometry(gable, { depth: D + 0.5, bevelEnabled: false });
+  const roofGeo = track(new THREE.ExtrudeGeometry(gable, { depth: D + 0.5, bevelEnabled: false }));
   roofGeo.translate(0, 0, -(D + 0.5) / 2);
-  track(roofGeo);
   add(new THREE.Mesh(roofGeo, roofMat), root, 0, H, 0);
-  add(new THREE.Mesh(new THREE.BoxGeometry(W + 0.5, 0.12, 0.2), trimMat), root, 0, H + 0.02, D / 2 + 0.05);
-  // front: two tall arched windows and a central door (arched, glass)
+  add(new THREE.Mesh(new THREE.BoxGeometry(W + 0.6, 0.14, 0.24), trimMat), root, 0, H + 0.02, D / 2 + 0.08);
   const frontZ = D / 2 + 0.01;
-  [-1.7, 1.7].forEach((x) => {
-    add(new THREE.Mesh(new THREE.ShapeGeometry(archShape(1.5, 2.6)), trimMat), root, x, 0.9, frontZ);
-    add(new THREE.Mesh(new THREE.ShapeGeometry(archShape(1.3, 2.4)), windowMat), root, x, 1.0, frontZ + 0.01);
+  [-3.9, -1.9, 1.9, 3.9].forEach((x) => {
+    add(new THREE.Mesh(new THREE.ShapeGeometry(archShape(1.5, 2.8)), trimMat), root, x, 0.9, frontZ);
+    add(new THREE.Mesh(new THREE.ShapeGeometry(archShape(1.3, 2.6)), windowMat), root, x, 1.0, frontZ + 0.01);
   });
-  add(new THREE.Mesh(new THREE.ShapeGeometry(archShape(1.2, 2.7)), trimMat), root, 0, 0.0, frontZ);
-  add(new THREE.Mesh(new THREE.ShapeGeometry(archShape(1.02, 2.5)), windowMat), root, 0, 0.0, frontZ + 0.01);
-  // the sign above the door
-  add(new THREE.Mesh(new THREE.PlaneGeometry(2.8, 0.7), signMat), root, 0, 3.25, frontZ + 0.03);
-  // string lights, a shallow sag between two side posts, with a warm bulb every step
-  const wireA = new THREE.Vector3(-W / 2 + 0.2, 3.5, frontZ + 0.2);
-  const wireB = new THREE.Vector3(W / 2 - 0.2, 3.5, frontZ + 0.2);
+  // the door, a little taller, between the two middle windows
+  add(new THREE.Mesh(new THREE.ShapeGeometry(archShape(1.3, 3.0)), trimMat), root, 0, 0.0, frontZ);
+  add(new THREE.Mesh(new THREE.ShapeGeometry(archShape(1.1, 2.7)), windowMat), root, 0, 0.0, frontZ + 0.01);
+  add(new THREE.Mesh(new THREE.PlaneGeometry(4.8, 0.82), signMat), root, 0, 3.55, frontZ + 0.03);
+  // string lights: a long sag from one side post to the other, a bulb every other step
+  const wireA = new THREE.Vector3(-W / 2 + 0.2, 3.9, frontZ + 0.2);
+  const wireB = new THREE.Vector3(W / 2 - 0.2, 3.9, frontZ + 0.2);
   const pts = [];
-  for (let i = 0; i <= 24; i++) {
-    const t = i / 24;
+  for (let i = 0; i <= 40; i++) {
+    const t = i / 40;
     const p = wireA.clone().lerp(wireB, t);
-    p.y -= 0.45 * Math.sin(Math.PI * t);
+    p.y -= 0.6 * Math.sin(Math.PI * t);
     pts.push(p);
   }
   add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), wireMat), root, 0, 0, 0);
-  for (let i = 1; i < 24; i += 2) {
+  for (let i = 1; i < 40; i += 2) {
     const p = pts[i];
     add(new THREE.Mesh(new THREE.SphereGeometry(0.06, 10, 8), bulbMat), root, p.x, p.y, p.z);
   }
 
-  // ---- terrace: two tables with two chairs each ---------------------------------------------------
-  const tableSpots = [[1.1, 3.4], [2.7, 2.5]];
-  tableSpots.forEach(([x, z]) => {
+  // ---- the awning over the terrace: a striped canopy on two posts --------------------------------
+  const awningZ = D / 2 + 3.0;
+  const awning = add(new THREE.Mesh(new THREE.BoxGeometry(W - 1.2, 0.1, 3.4), awningMat), root, 0, 3.0, awningZ);
+  awning.rotation.x = 0.12;
+  for (let i = -4; i <= 4; i += 2) {
+    const stripe = add(new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.11, 3.4), awningStripe), root, i * 0.5 + 0.25, 3.02, awningZ);
+    stripe.rotation.x = 0.12;
+  }
+  [-(W / 2 - 0.6), W / 2 - 0.6].forEach((x) => add(new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 3.0, 8), trimMat), root, x, 1.5, D / 2 + 4.6));
+
+  // ---- terrace: four tables with two chairs each ------------------------------------------------
+  TABLES.forEach(([x, z]) => {
     add(new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.8, 8), woodMat), root, x, 0.4, z);
     add(new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.04, 28), tableMat), root, x, 0.82, z);
     add(new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.22, 0.04, 16), woodMat), root, x, 0.02, z);
-    // a small candle on each table, warm and low
     add(new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.08, 10), tableMat), root, x, 0.88, z);
     add(new THREE.Mesh(new THREE.SphereGeometry(0.025, 8, 6), bulbMat), root, x, 0.96, z);
     [-1, 1].forEach((s) => {
@@ -304,25 +312,25 @@ export function addCafe(scene) {
     });
   });
 
-  // ---- potted plants at the corners --------------------------------------------------------
-  [[-2.7, 2.3], [2.8, 2.3], [-2.8, -2.2]].forEach(([x, z]) => {
+  // ---- potted plants ---------------------------------------------------------------------------
+  PLANTS.forEach(([x, z]) => {
     add(new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.17, 0.4, 14), potMat), root, x, 0.2, z);
     [[0, 0.5, 0], [0.16, 0.8, 0.05], [-0.14, 0.78, -0.05], [0.04, 1.0, -0.1], [-0.08, 0.92, 0.12]].forEach(([dx, y, dz]) => {
       add(new THREE.Mesh(new THREE.IcosahedronGeometry(0.22, 1), leafMat), root, x + dx, y, z + dz);
     });
   });
 
-  // ---- the stage: a wooden platform with a warm spot, a mic, the amp, and the performer -------------
+  // ---- the stage, the mic, the amp and the performer ------------------------------------------------
   const stage = add(new THREE.Mesh(new THREE.BoxGeometry(STAGE.w, STAGE.h, STAGE.d), woodMat), root, STAGE.x, STAGE.h / 2, STAGE.z);
   stage.name = 'cafe-stage';
   const mic = new THREE.Group();
-  mic.position.set(STAGE.x + 0.55, STAGE.h, STAGE.z + 0.1);
+  mic.position.set(STAGE.x + 0.6, STAGE.h, STAGE.z + 0.1);
   root.add(mic);
   add(new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.01, 1.3, 6), trimMat), mic, 0, 0.65, 0);
   add(new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.06, 10), trimMat), mic, 0, 1.3, 0);
-  const amp = add(new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.4, 0.3), ampMat), root, STAGE.x - 0.85, STAGE.h + 0.2, STAGE.z + 0.2);
+  const amp = add(new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.4, 0.3), ampMat), root, STAGE.x - 1.1, STAGE.h + 0.2, STAGE.z + 0.2);
   amp.name = 'cafe-amp';
-  add(new THREE.Mesh(new THREE.SphereGeometry(0.02, 8, 6), ledMat), root, STAGE.x - 0.85, STAGE.h + 0.12, STAGE.z + 0.36);
+  add(new THREE.Mesh(new THREE.SphereGeometry(0.02, 8, 6), ledMat), root, STAGE.x - 1.1, STAGE.h + 0.12, STAGE.z + 0.36);
 
   const performerMats = {
     skin: new THREE.MeshStandardMaterial({ color: '#f1c6ab', roughness: 0.6 }),
@@ -338,30 +346,58 @@ export function addCafe(scene) {
     inlay: new THREE.MeshStandardMaterial({ color: '#f4f4f4', roughness: 0.3 }),
   };
   const performer = buildPerformer(root, performerMats);
-  // her spot on the stage: the centre-left of the platform, facing the front of the café
   performer.body.position.set(STAGE.x, STAGE.h, STAGE.z);
   Object.values(performerMats).forEach((m) => disposables.push(m));
 
-  // a warm spot from above and in front, and a soft haze cone for the light. Low intensity: not a harsh beam.
-  const spot = new THREE.SpotLight('#ffcf8f', 0, 9, 0.55, 0.9, 1.6);
-  spot.position.set(STAGE.x + 0.3, 3.4, STAGE.z + 1.6);
+  // a warm spot from above and in front, and a soft haze cone for the light
+  const spot = new THREE.SpotLight('#ffcf8f', 0, 10, 0.5, 0.9, 1.6);
+  spot.position.set(STAGE.x + 0.3, 4.0, STAGE.z + 2.0);
   spot.target.position.set(STAGE.x, 1.0, STAGE.z);
   root.add(spot);
   root.add(spot.target);
-  const hazeGeo = new THREE.CylinderGeometry(0.2, 1.1, 2.8, 24, 1, true);
-  const haze = add(new THREE.Mesh(hazeGeo, hazeMat), root, STAGE.x + 0.3, 1.9, STAGE.z + 1.6);
-  haze.rotation.x = 0.0;
+  const hazeGeo = track(new THREE.CylinderGeometry(0.25, 1.4, 3.2, 24, 1, true));
+  const haze = add(new THREE.Mesh(hazeGeo, hazeMat), root, STAGE.x + 0.3, 2.0, STAGE.z + 2.0);
   haze.visible = false;
-  track(hazeGeo);
 
-  // ---- music: a soft synth loop that plays while the couple is near the stage ------------------------
+  // ---- sound: a soft synth loop. The browser only lets sound start after a click or key press, so the
+  // context is opened on the player's first press; the loop then plays while the couple is near the stage.
   let ctx = null;
   let master = null;
   let nextTime = 0;
   let step = 0;
   let playing = false;
   let fade = 0; // 0 = silent, 1 = full
+  let t0 = 0;
   const beat = 60 / BPM;
+  function openSound() {
+    if (ctx) {
+      if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+      return;
+    }
+    const Ctor = window.AudioContext || window.webkitAudioContext;
+    if (!Ctor) return;
+    ctx = new Ctor();
+    master = ctx.createGain();
+    master.gain.value = 0;
+    master.connect(ctx.destination);
+  }
+  const unlock = () => {
+    openSound();
+    if (ctx && ctx.state === 'running') {
+      window.removeEventListener('pointerdown', unlock);
+      window.removeEventListener('keydown', unlock);
+      window.removeEventListener('touchstart', unlock);
+    }
+  };
+  window.addEventListener('pointerdown', unlock);
+  window.addEventListener('keydown', unlock);
+  window.addEventListener('touchstart', unlock);
+  disposables.push({ dispose: () => {
+    window.removeEventListener('pointerdown', unlock);
+    window.removeEventListener('keydown', unlock);
+    window.removeEventListener('touchstart', unlock);
+  } });
+
   function note(freq, when, dur, gain) {
     const o = ctx.createOscillator();
     const g = ctx.createGain();
@@ -380,54 +416,43 @@ export function addCafe(scene) {
       const chord = CHORDS[bar];
       const i = ARP[step % ARP.length];
       note(chord[i], nextTime, 0.9, 0.09);
-      if (step % 4 === 0) note(chord[0] / 2, nextTime, 1.4, 0.07); // a low root on each beat group
+      if (step % 4 === 0) note(chord[0] / 2, nextTime, 1.4, 0.07);
       nextTime += beat / 2;
       step += 1;
     }
   }
 
-  let t0 = 0;
-  // updated each frame: camera position, time and dt. The performer strums and sways while the loop plays.
+  // Each frame: camera position, time and dt. The light and the loop rise with nearness; the performer strums.
   function update(dt, t, camPos) {
     const st = toWorld(STAGE.x, STAGE.z);
     const near = camPos ? Math.hypot(camPos.x - st.x, camPos.z - st.z) < LISTEN_RADIUS : false;
-    const target = near ? 1 : 0;
-    fade += (target - fade) * Math.min(1, dt * 2.2);
-    spot.intensity = 5.5 * fade * (0.92 + 0.08 * Math.sin(t * 0.9));
+    fade += ((near ? 1 : 0) - fade) * Math.min(1, dt * 2.2);
+    spot.intensity = 6.5 * fade * (0.92 + 0.08 * Math.sin(t * 0.9));
     haze.visible = fade > 0.02;
     hazeMat.opacity = 0.22 * fade;
     windowMat.emissiveIntensity = 0.32 + 0.03 * Math.sin(t * 0.7) + 0.05 * fade;
-    if (near && !playing) {
-      try {
-        if (!ctx) {
-          ctx = new (window.AudioContext || window.webkitAudioContext)();
-          master = ctx.createGain();
-          master.gain.value = 0.22;
-          master.connect(ctx.destination);
-        }
-        if (ctx.state === 'suspended') ctx.resume().catch(() => {});
-        nextTime = ctx.currentTime + 0.1;
+    if (ctx && ctx.state === 'running') {
+      if (near && !playing) {
         playing = true;
+        nextTime = ctx.currentTime + 0.1;
         t0 = t;
-      } catch (e) {
-        playing = false;
+      }
+      if (!near && playing) playing = false;
+      if (playing) {
+        master.gain.setTargetAtTime(0.2 * fade, ctx.currentTime, 0.1);
+        scheduleAhead();
+      } else {
+        master.gain.setTargetAtTime(0, ctx.currentTime, 0.2);
       }
     }
-    if (!near && playing) playing = false;
-    if (playing && ctx) {
-      master.gain.setTargetAtTime(0.22 * fade, ctx.currentTime, 0.1);
-      scheduleAhead();
-    }
-    // the performer: strum with the beat, sway a little, and slide the fretting hand
     const beatPhase = ((t - t0) / beat) * Math.PI * 2;
-    const playingNow = playing ? fade : 0.25;
-    performer.forearmR.rotation.x = -0.4 + Math.sin(beatPhase) * 0.22 * playingNow;
-    performer.forearmL.rotation.x = -0.3 + Math.sin(beatPhase / 4) * 0.12 * playingNow;
+    const live = playing ? fade : 0.25;
+    performer.forearmR.rotation.x = -0.4 + Math.sin(beatPhase) * 0.22 * live;
+    performer.forearmL.rotation.x = -0.3 + Math.sin(beatPhase / 4) * 0.12 * live;
     performer.armL.rotation.z = 0.25 + Math.sin(beatPhase / 4) * 0.05;
-    performer.head.rotation.y = Math.sin(t * 0.7) * 0.06 * playingNow;
-    performer.body.rotation.z = Math.sin(beatPhase / 2) * 0.012 * playingNow;
-    performer.guitar.position.y = 0.95 + Math.sin(beatPhase) * 0.005 * playingNow;
-    // the amp's light breathes with the music
+    performer.head.rotation.y = Math.sin(t * 0.7) * 0.06 * live;
+    performer.body.rotation.z = Math.sin(beatPhase / 2) * 0.012 * live;
+    performer.guitar.position.y = 0.95 + Math.sin(beatPhase) * 0.005 * live;
     ledMat.color.setRGB(0.5 + 0.3 * fade, 1.0, 0.6 + 0.2 * fade);
   }
 
