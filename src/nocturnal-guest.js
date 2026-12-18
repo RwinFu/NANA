@@ -95,19 +95,21 @@ export const GUEST_LOOK = {
     hair: '#0b090e',
   },
   him: {
-    // Mahshid's look: a black leather bomber jacket, a white shirt, a maroon tie, faded wide-leg denim,
+
     // white sneakers and a maroon shoulder bag. Her face and her own hair are her likeness, not this table.
-    suit: '#141318',
-    suitLight: '#2a2730',
-    shirt: '#f4f2ee',
-    tie: '#6e2a3a', // the maroon tie; the vest below takes the leather's own colour
-    vest: '#141318',
-    trousers: '#56708f', // faded denim, a little lighter at the knee
+    // the blocky reference avatar (src/mahshid-blocky.js): the values there are the source of truth
+    blocky: true,
+    suit: '#15141a',
+    suitLight: '#17161c', // the jacket's trim: lapels and seams, the same black
+    shirt: '#f7f4ef',
+    tie: '#c02a44', // red, with white bands (characters.js)
+    vest: '#15141a',
+    trousers: '#a9d6f0', // pale blue jeans
     denim: true, // wide legs, a matte cloth instead of the leather's sheen
-    bag: '#6e2a3a',
+    bag: '#8e1f3a',
     feminine: true,
     leather: true,
-    shoe: '#efe9e2', // white sneakers
+    shoe: '#1b1a1f', // black sneakers with white soles
     hair: '#241a17',
   },
 };

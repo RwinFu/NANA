@@ -43,7 +43,7 @@ test('Fatemeh keeps a curved sternum tattoo and Mahshid wears a black leather su
   assert.match(characters, /const bodiceMat = birthdayTattoo \? dressMat : skinMat/);
   assert.match(characters, /leatherGuest \? 0\.24/);
   assert.match(guest, /leather:\s*true/);
-  assert.match(guest, /suit:\s*'#141318'/);
+  assert.match(guest, /suit:\s*'#15141a'/);
 });
 
 test('Fatemeh alone gets the gothic face, a closed sweetheart bodice with a tattoo peek, and leather boots', async () => {
@@ -72,4 +72,18 @@ test('Fatemeh alone gets the gothic face, a closed sweetheart bodice with a tatt
   assert.match(characters, /GOTHIC_SKIRT_SCALE|gothicSkirtScale/);
   assert.match(likeness, /if \(L\.glasses\) addRoundGlasses\(head, R, L\)/);
   assert.match(likeness, /L\.eyeliner/);
+});
+
+test('Mahshid has the blocky reference look, and only she does', async () => {
+  const { GUEST_LOOK } = await import('../src/nocturnal-guest.js');
+  const blocky = readFileSync(new URL('../src/mahshid-blocky.js', import.meta.url), 'utf8');
+  assert.equal(GUEST_LOOK.him.blocky, true);
+  assert.equal(GUEST_LOOK.him.shoe, '#1b1a1f');
+  assert.equal(GUEST_LOOK.him.trousers, '#a9d6f0');
+  assert.match(blocky, /export function buildBlockyHead\(/);
+  assert.match(blocky, /export function buildBlockyGift\(/);
+  assert.match(characters, /const blocky = !!\(guest && GUEST_LOOK\.him\.blocky\)/);
+  assert.match(characters, /if \(blocky\) \{\n\s+boyBlinks = buildBlockyHead\(boyHead, 0\.23\);/);
+  assert.match(characters, /if \(blocky\) buildBlockyGift\(innerHand\)/);
+  assert.equal(GUEST_LOOK.her.blocky, undefined, 'Fatemeh keeps her own look');
 });

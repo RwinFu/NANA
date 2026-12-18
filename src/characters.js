@@ -12,6 +12,7 @@ import { buildHerOutfit, buildHisOutfit, poseHerLegs, placeLimb } from './outfit
 import { mergeStaticMeshes, markDynamic } from './merge-static.js';
 import { createRideHelmet } from './ride-helmet.js';
 import { perf } from './perf.js';
+import { buildBlockyHead, blockyTorsoGeometry, buildBlockyGift, blockyJeansMaterial, blockyTieMaterials } from './mahshid-blocky.js';
 
 // An edition made for two real people describes their faces and hair (edition.likeness, see src/likeness.js).
 const HER_LIKE = LIKENESS.her ?? null;
@@ -818,8 +819,10 @@ export function createCouple(dressColor) {
   const coatMat = physMat(guest
     ? { color: GUEST_LOOK.him.suit, roughness: leatherGuest ? 0.24 : 0.52, clearcoat: leatherGuest ? 0.92 : 0.5, clearcoatRoughness: leatherGuest ? 0.16 : 0.3, sheen: 0.55, sheenColor: new THREE.Color(GUEST_LOOK.him.suitLight), sheenRoughness: 0.28 }
     : { color: COAT, roughness: 0.54, sheen: 0.85, sheenColor: new THREE.Color(CHAR.coatLight), sheenRoughness: 0.42, map: clothWeave('tweed', 5), normalMap: surfaceNormal('tweed', 4), normalScale: new THREE.Vector2(0.5, 0.5) });
+  // the birthday guest's blocky look (src/mahshid-blocky.js): a rounded jacket, a bowl cut, dot eyes
+  const blocky = !!(guest && GUEST_LOOK.him.blocky);
   const denimGuest = guest && GUEST_LOOK.him.denim;
-  const pantsMat = physMat(denimGuest
+  const pantsMat = blocky ? blockyJeansMaterial() : physMat(denimGuest
     ? { color: GUEST_LOOK.him.trousers, roughness: 0.82, sheen: 0.35, sheenColor: new THREE.Color('#9fb6cf'), sheenRoughness: 0.6 }
     : guest
     ? { color: GUEST_LOOK.him.suit, roughness: leatherGuest ? 0.27 : 0.58, clearcoat: leatherGuest ? 0.82 : 0.4, clearcoatRoughness: 0.18, sheen: 0.5, sheenColor: new THREE.Color(GUEST_LOOK.him.suitLight), sheenRoughness: 0.3 }
@@ -828,10 +831,12 @@ export function createCouple(dressColor) {
   const boyHairLightMat = physMat({ color: guest ? '#3a2a22' : CHAR.boyHairLight, roughness: 0.42, clearcoat: 0.35, clearcoatRoughness: 0.3, sheen: 0.45, sheenColor: new THREE.Color('#c08464'), sheenRoughness: 0.5, normalMap: surfaceNormal('curl', 1), normalScale: new THREE.Vector2(0.42, 0.42) });
   const boyBody = new THREE.Group();
   boy.add(boyBody);
-  const torso = part(new THREE.Mesh(new THREE.CapsuleGeometry(0.27, 0.55, 12, 32), coatMat), boyBody, 0, 1.05, 0);
+  const torso = part(new THREE.Mesh(blocky ? blockyTorsoGeometry() : new THREE.CapsuleGeometry(0.27, 0.55, 12, 32), coatMat), boyBody, 0, 1.05, 0);
   const boyHead = part(new THREE.Mesh(new THREE.SphereGeometry(0.23, 40, 28), skinMat), boyBody, 0, 1.75, 0);
   let boyBlinks;
-  if (HIS_LIKE?.feminine) {
+  if (blocky) {
+    boyBlinks = buildBlockyHead(boyHead, 0.23);
+  } else if (HIS_LIKE?.feminine) {
     // Some guest editions have two female protagonists; use the same illustrated face and long-hair treatment
     // for the second character while preserving the shared movement rig.
     addHerHair(boyHead, HIS_LIKE, 0.23);
@@ -877,6 +882,13 @@ export function createCouple(dressColor) {
     knot.rotation.x = 0.1;
     const blade = part(new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.34, 0.02), tieMat), boyBody, 0, 1.26, 0.265);
     blade.rotation.x = 0.04;
+    if (blocky) {
+      // the reference tie: red with white bands across the blade
+      const { white } = blockyTieMaterials();
+      [1.36, 1.29, 1.22, 1.15, 1.08].forEach((y) => {
+        part(new THREE.Mesh(new THREE.BoxGeometry(0.058, 0.018, 0.012), white), boyBody, 0, y, 0.277).rotation.x = 0.04;
+      });
+    }
   } else {
     [-1, 1].forEach((side) => {
       const wing = part(new THREE.Mesh(new THREE.ConeGeometry(0.04, 0.09, 10), bowTieMat), boyBody, side * 0.045, 1.43, 0.25);
@@ -909,7 +921,7 @@ export function createCouple(dressColor) {
     hip.position.set(x, 0.62, 0);
     boyBody.add(hip);
     // wide-leg denim flares out from the hip; the sneakers are white
-    const flare = denimGuest ? 1.32 : 1;
+    const flare = denimGuest ? 1.12 : 1;
     const thigh = part(new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.08, 0.31, 18), pantsMat), hip, 0, -0.155, 0);
     thigh.scale.set(flare, 1, flare);
     const knee = new THREE.Group();
@@ -976,6 +988,8 @@ export function createCouple(dressColor) {
   boy.add(innerArm);
   const innerHand = new THREE.Mesh(new THREE.SphereGeometry(0.085, 18, 14), skinMat);
   boy.add(innerHand);
+  // the gift box she carries, in the hand that is free to hold it
+  if (blocky) buildBlockyGift(innerHand);
 
   const innerSleeve = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 12), coatMat);
   innerSleeve.visible = false;
