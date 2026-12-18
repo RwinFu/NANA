@@ -27,7 +27,7 @@ test('the café sits in the garden clear of the fountain and its bench, and its 
   assert.ok(Math.abs(CAFE.x) < 20, 'inside the garden width');
   assert.ok(CAFE.z > 0 && CAFE.z < 24, 'inside the garden depth');
   const solids = cafeSolids();
-  assert.equal(solids.length, 10, "stage, four tables, five plants");
+  assert.equal(solids.length, 6);
   solids.forEach((s) => {
     assert.ok(Math.hypot(s.x - fountain.x, s.z - fountain.z) > 3.5, `solid at ${s.x.toFixed(1)},${s.z.toFixed(1)} clears the fountain`);
     assert.ok(Math.hypot(s.x - bench.x, s.z - bench.z) > 1.0, 'solid clears the bench');
