@@ -75,3 +75,22 @@ test('the birthday game loads the GLB only for the nocturnal feminine guest and 
   assert.match(source, /applyReferenceMahshidHandIK\(holdAmount\)/);
   assert.ok(build.includes("'models/reference-character.glb'"), 'the nocturnal build must fail if the GLB is not copied');
 });
+
+test('the reference-inspired jacket, blouse, bag and striped ribbon stay edition-local and within a small draw-call budget', async () => {
+  const builder = await readFile(new URL('../tools/nocturnal-media/build-reference-character.mjs', import.meta.url), 'utf8');
+  for (const detail of [
+    'Mahshid_Leather_Front_Panel_', 'Mahshid_Ruffled_Collar_', 'Mahshid_Black_Sneaker_',
+    'Mahshid_Bag_Body', 'Mahshid_Long_Burgundy_Ribbon', 'Mahshid_Ribbon_Stripe_',
+    'Mahshid_Caramel_Face_Frame_', 'Mahshid_Center_Hair_Part',
+  ]) assert.ok(builder.includes(detail), `the procedural reference model should build ${detail}`);
+
+  const meshes = [];
+  gltf.scene.traverse((node) => { if (node.isMesh) meshes.push(node); });
+  assert.ok(meshes.length <= 70, `rigid detail should merge without excessive draw calls (${meshes.length})`);
+  assert.ok(meshes.some((node) => node.name === 'MahshidMerged_Chest_Mahshid_jacket'));
+  assert.ok(meshes.some((node) => node.name === 'MahshidMerged_Chest_Mahshid_blouse'));
+  assert.ok(meshes.some((node) => node.name === 'MahshidMerged_Hips_Mahshid_burgundy'));
+  const ribbon = nodes.get('Mahshid_Long_Burgundy_Ribbon');
+  assert.equal(ribbon.parent, nodes.get('Hips'), 'the ribbon follows the pelvis rather than floating in world space');
+  assert.ok(ribbon.position.x > 0.1 && ribbon.position.y < 0, 'the accessory hangs from her left waistband');
+});

@@ -97,7 +97,7 @@ export const GUEST_LOOK = {
   him: {
 
     // white sneakers and a maroon shoulder bag. Her face and her own hair are her likeness, not this table.
-    // the blocky reference avatar (src/mahshid-blocky.js): the values there are the source of truth
+    // used only as the lightweight loading fallback while the photo-inspired GLB is fetched
     blocky: true,
     suit: '#15141a',
     suitLight: '#17161c', // the jacket's trim: lapels and seams, the same black
