@@ -17,7 +17,7 @@ export const CANDLE_TIMING = Object.freeze({
   cakeLit: 8.0, // the cake's candle
   starsEnd: 10.4, // the star ring has settled round the cake
   reveal: 9.4, // the words appear
-  veilOut: 10.2, // the dark veil lifts
+  veilOut: 10.2, // the words have had their moment
   end: 13.0, // the camera hands back to the follow camera
 });
 
@@ -43,6 +43,22 @@ function flameTexture() {
   g.addColorStop(1, 'rgba(0,0,0,0)');
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, 64, 64);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+// a wide, warm pool of light: what a real candle throws on the stone around it
+function haloTexture() {
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const ctx = c.getContext('2d');
+  const g = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
+  g.addColorStop(0, 'rgba(255,214,150,0.9)');
+  g.addColorStop(0.3, 'rgba(255,170,110,0.35)');
+  g.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 128, 128);
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
@@ -95,6 +111,11 @@ export function createCandleShow(scene) {
   };
   const flameTex = track(flameTexture());
   const starTex = track(starTexture());
+  const haloTex = track(haloTexture());
+  const haloMat = track(new THREE.SpriteMaterial({
+    map: haloTex, color: '#ffc98a', transparent: true, opacity: 0.55, depthWrite: false,
+    blending: THREE.AdditiveBlending, fog: false,
+  }));
 
   // ---- the wall candles ------------------------------------------------------------------------
   const candleGeo = track(new THREE.CylinderGeometry(0.04, 0.045, 0.3, 8));
@@ -126,30 +147,97 @@ export function createCandleShow(scene) {
     flame.position.set(-side * 0.02, 0.45, 0);
     flame.scale.setScalar(0);
     flame.visible = false;
-    group.add(holder, stick, flame);
+    const halo = new THREE.Sprite(haloMat);
+    halo.position.copy(flame.position);
+    halo.scale.setScalar(0);
+    halo.visible = false;
+    group.add(holder, stick, flame, halo);
     scene.add(group);
-    candles.push({ flame, lit: false, litAt: candleLitAt(i), freq: 1320 + (i % 5) * 110 });
+    candles.push({ flame, halo, lit: false, litAt: candleLitAt(i), freq: 1320 + (i % 5) * 110 });
   });
 
   // ---- the cake candle and its star ring ---------------------------------------------------------
-  const cakeFlame = new THREE.Sprite(track(new THREE.SpriteMaterial({
-    map: flameTex, color: '#ffd77a', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false,
-  })));
-  cakeFlame.position.set(CAKE_AT.x, 1.85, CAKE_AT.z);
-  cakeFlame.scale.setScalar(0);
-  cakeFlame.visible = false;
-  scene.add(cakeFlame);
   const cakeLitAt = CANDLE_TIMING.cakeLit;
-  // the cake on a stone table in the middle of the hall
-  const table = new THREE.Mesh(track(new THREE.CylinderGeometry(0.62, 0.7, 0.9, 16)), track(new THREE.MeshStandardMaterial({ color: '#4d4659', roughness: 0.9 })));
-  table.position.set(CAKE_AT.x, 0.45, CAKE_AT.z);
-  const cakeLower = new THREE.Mesh(track(new THREE.CylinderGeometry(0.44, 0.44, 0.3, 20)), track(new THREE.MeshStandardMaterial({ color: '#f3e2e8', roughness: 0.6 })));
-  cakeLower.position.set(CAKE_AT.x, 1.05, CAKE_AT.z);
-  const cakeUpper = new THREE.Mesh(track(new THREE.CylinderGeometry(0.28, 0.28, 0.24, 20)), track(new THREE.MeshStandardMaterial({ color: '#b86a8b', roughness: 0.6 })));
-  cakeUpper.position.set(CAKE_AT.x, 1.42, CAKE_AT.z);
-  const cakeCandle = new THREE.Mesh(track(new THREE.CylinderGeometry(0.02, 0.02, 0.2, 6)), track(new THREE.MeshStandardMaterial({ color: '#edc77d', metalness: 0.6, roughness: 0.3 })));
-  cakeCandle.position.set(CAKE_AT.x, 1.66, CAKE_AT.z);
-  scene.add(table, cakeLower, cakeUpper, cakeCandle);
+  // The cake, the one thing in the hall meant to be looked at: a dark plum stand with a gold rim, three tiers
+  // of ivory, rose and plum sponge with piped rims and berries, a gold band and five candles.
+  const cakeGroup = new THREE.Group();
+  cakeGroup.position.set(CAKE_AT.x, 0, CAKE_AT.z);
+  scene.add(cakeGroup);
+  const mat = (color, rough = 0.6, metal = 0) => track(new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal }));
+  const cyl = (rTop, rBot, h, seg = 24) => track(new THREE.CylinderGeometry(rTop, rBot, h, seg));
+  const add = (geo, m, x, y, z) => {
+    const o = new THREE.Mesh(geo, m);
+    o.position.set(x, y, z);
+    cakeGroup.add(o);
+    return o;
+  };
+  // stand and plate
+  add(cyl(0.7, 0.42, 0.9, 32), mat('#3b2f4a', 0.5, 0.2), 0, 0.45, 0);
+  add(cyl(0.95, 0.95, 0.04, 40), mat('#d9b25f', 0.25, 0.9), 0, 0.92, 0);
+  // bottom tier: ivory, piped rim as a ring of small spheres
+  const ivory = mat('#f6ece4', 0.55);
+  const rose = mat('#c77b98', 0.5);
+  const plum = mat('#6e3f5c', 0.5);
+  add(cyl(0.6, 0.6, 0.36, 40), ivory, 0, 1.12, 0);
+  // middle tier: rose
+  add(cyl(0.44, 0.44, 0.3, 36), rose, 0, 1.45, 0);
+  // top tier: plum
+  add(cyl(0.28, 0.28, 0.24, 32), plum, 0, 1.69, 0);
+  // gold bands between tiers
+  const gold = mat('#e7c57f', 0.2, 0.9);
+  const band = track(new THREE.TorusGeometry(0.6, 0.02, 8, 48));
+  const band2 = track(new THREE.TorusGeometry(0.44, 0.018, 8, 40));
+  add(band, gold, 0, 1.3, 0).rotation.x = Math.PI / 2;
+  add(band2, gold, 0, 1.6, 0).rotation.x = Math.PI / 2;
+  // piped rims: small spheres round each tier's top edge
+  const bead = track(new THREE.SphereGeometry(0.045, 10, 8));
+  const beadRing = (r, y, count, m) => {
+    for (let i = 0; i < count; i += 1) {
+      const a = (i / count) * Math.PI * 2;
+      add(bead, m, Math.cos(a) * r, y, Math.sin(a) * r);
+    }
+  };
+  beadRing(0.58, 1.31, 22, ivory);
+  beadRing(0.42, 1.62, 18, rose);
+  beadRing(0.26, 1.82, 14, plum);
+  // berries and roses on the middle tier
+  const berry = track(new THREE.SphereGeometry(0.07, 10, 8));
+  const berryMat = mat('#8c1d3a', 0.35);
+  const rosePiece = track(new THREE.SphereGeometry(0.075, 10, 8));
+  const roseMat = mat('#f4b9c8', 0.5);
+  for (let i = 0; i < 9; i += 1) {
+    const a = (i / 9) * Math.PI * 2 + 0.2;
+    add(berry, berryMat, Math.cos(a) * 0.45, 1.55, Math.sin(a) * 0.45);
+  }
+  for (let i = 0; i < 6; i += 1) {
+    const a = (i / 6) * Math.PI * 2;
+    add(rosePiece, roseMat, Math.cos(a) * 0.25, 1.85, Math.sin(a) * 0.25);
+  }
+  // five candles on the top tier
+  const topCandleGeo = cyl(0.018, 0.02, 0.2, 6);
+  const topCandleMat = mat('#f2e9dc', 0.7);
+  const cakeFlames = [];
+  for (let i = 0; i < 5; i += 1) {
+    const a = (i / 5) * Math.PI * 2;
+    const x = Math.cos(a) * 0.14;
+    const z = Math.sin(a) * 0.14;
+    add(topCandleGeo, topCandleMat, x, 1.99, z);
+    const f = new THREE.Sprite(track(new THREE.SpriteMaterial({
+      map: flameTex, color: '#ffd77a', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false,
+    })));
+    f.position.set(x, 2.14, z);
+    f.scale.setScalar(0);
+    f.visible = false;
+    cakeGroup.add(f);
+    cakeFlames.push(f);
+  }
+  const cakeHalo = new THREE.Sprite(track(new THREE.SpriteMaterial({
+    map: haloTex, color: '#ffc98a', transparent: true, opacity: 0.7, depthWrite: false, blending: THREE.AdditiveBlending, fog: false,
+  })));
+  cakeHalo.position.set(CAKE_AT.x, 2.1, CAKE_AT.z);
+  cakeHalo.scale.setScalar(0);
+  cakeHalo.visible = false;
+  scene.add(cakeHalo);
 
   const stars = [];
   const STAR_COUNT = 14;
@@ -166,9 +254,11 @@ export function createCandleShow(scene) {
   // ---- the words and the veil (DOM, so the text is crisp and in the house's own font) -----------
   const veil = document.createElement('div');
   veil.setAttribute('aria-hidden', 'true');
+  // The veil only dims the first beat (the hall is still dark). It lifts before the first candle is lit,
+  // so the candles are seen against the hall, not against a black screen.
   Object.assign(veil.style, {
-    position: 'fixed', inset: '0', background: '#05040a', opacity: '0', pointerEvents: 'none',
-    transition: 'opacity 0.6s ease', zIndex: '40',
+    position: 'fixed', inset: '0', background: 'radial-gradient(ellipse at 50% 60%, rgba(10,8,18,0.35), rgba(5,4,10,0.85))',
+    opacity: '0', pointerEvents: 'none', transition: 'opacity 0.9s ease', zIndex: '40',
   });
   const banner = document.createElement('div');
   banner.textContent = 'تولدتون مبارک!';
@@ -180,8 +270,8 @@ export function createCandleShow(scene) {
 
   // ---- state -------------------------------------------------------------------------------------
   const state = { active: false, done: false, local: 0, lastLook: new THREE.Vector3(), start: null, startLook: null };
-  const target = new THREE.Vector3(0, 2.3, -7);
-  const targetLook = new THREE.Vector3(CAKE_AT.x, 1.25, CAKE_AT.z);
+  const target = new THREE.Vector3(0, 2.1, -9);
+  const targetLook = new THREE.Vector3(CAKE_AT.x, 1.35, CAKE_AT.z);
   const pos = new THREE.Vector3();
   const look = new THREE.Vector3();
 
@@ -194,7 +284,7 @@ export function createCandleShow(scene) {
     document.body.appendChild(veil);
     document.body.appendChild(banner);
     requestAnimationFrame(() => {
-      veil.style.opacity = '1';
+      veil.style.opacity = '0.9';
     });
     state.t0 = t;
   }
@@ -210,24 +300,31 @@ export function createCandleShow(scene) {
       if (!c.lit && L >= c.litAt) {
         c.lit = true;
         c.flame.visible = true;
+        c.halo.visible = true;
         chime(c.freq);
       }
       if (c.lit) {
-        const k = Math.min(1, (L - c.litAt) / 0.25);
+        const k = Math.min(1, (L - c.litAt) / 0.35);
         const grow = 1 - Math.pow(1 - k, 3);
-        const f = 1 + 0.1 * Math.sin(t * 9 + c.litAt * 13);
-        c.flame.scale.setScalar(0.5 * grow * f);
+        const f = 1 + 0.12 * Math.sin(t * 9 + c.litAt * 13) + 0.05 * Math.sin(t * 23 + c.litAt);
+        c.flame.scale.setScalar(0.85 * grow * f);
+        c.halo.scale.setScalar(2.6 * grow * (1 + 0.04 * Math.sin(t * 5 + c.litAt)));
       }
     }
 
-    // the cake candle
-    if (L >= cakeLitAt && !cakeFlame.visible) {
-      cakeFlame.visible = true;
+    // the cake's five candles, lit together with one chime
+    if (L >= cakeLitAt && !cakeFlames[0].visible) {
+      cakeFlames.forEach((f) => { f.visible = true; });
+      cakeHalo.visible = true;
       chime(1760);
     }
-    if (cakeFlame.visible) {
+    if (cakeFlames[0].visible) {
       const k = Math.min(1, (L - cakeLitAt) / 0.4);
-      cakeFlame.scale.setScalar(0.4 * (1 - Math.pow(1 - k, 3)) * (1 + 0.1 * Math.sin(t * 11)));
+      const grow = 1 - Math.pow(1 - k, 3);
+      cakeFlames.forEach((f, i) => {
+        f.scale.setScalar(0.3 * grow * (1 + 0.12 * Math.sin(t * 11 + i * 2)));
+      });
+      cakeHalo.scale.setScalar(2.2 * grow * (1 + 0.05 * Math.sin(t * 4)));
     }
 
     // the star ring comes down from above and turns slowly round the cake
@@ -244,7 +341,7 @@ export function createCandleShow(scene) {
 
     // the veil and the words
     if (L >= CANDLE_TIMING.reveal) banner.style.opacity = '1';
-    if (L >= CANDLE_TIMING.veilOut) veil.style.opacity = '0';
+    if (L >= CANDLE_TIMING.darkEnd) veil.style.opacity = '0';
 
     // the camera: from where the guests stood to a view of the cake, then a slow drift
     const k = Math.min(1, L / 2.0);
