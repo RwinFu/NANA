@@ -5,7 +5,7 @@ import { buildCastleOuter } from './castle-outer.js';
 import { buildFlowerShop } from './flower-shop.js';
 import { stoneMaterial, boxUV } from './castle-stone.js';
 import { createRugGlint, createStoneGlint } from './rugglint.js';
-import { stoneNormal, doorNormal, giltNormal, ribbonNormal, heartGlass } from './architecture.js';
+import { stoneNormal, doorNormal, giltNormal, ribbonNormal, heartGlass, leadedGlass } from './architecture.js';
 import { buildTown } from './town.js';
 import { advanceHallProgress } from './house-reactivity.js';
 import { outdoorNormal } from './outdoor-textures.js';
@@ -137,7 +137,8 @@ function buildDoorPair({ scene, track, centre, rotY, halfWidth, spring, swing = 
   }));
   const panelMat = track(new THREE.MeshStandardMaterial({ color: doorTheme.panel, roughness: 0.4 }));
   const goldMat = track(new THREE.MeshStandardMaterial({ color: theme.doorMetal, metalness: 0.7, roughness: 0.3, normalMap: giltNormal(4, 1), normalScale: new THREE.Vector2(0.8, 0.8) }));
-  const hg = heartGlass(1.5, 1.5);
+  // The gothic door has leaded lancet glass; the storybook door keeps its heart-shaped panes.
+  const hg = theme.style === 'moonlit-gothic' ? leadedGlass(1.5, 1.5) : heartGlass(1.5, 1.5);
   const glassMat = track(
     new THREE.MeshStandardMaterial({
       color: doorTheme.glass,
