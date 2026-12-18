@@ -42,6 +42,7 @@ import { createStoryBridge } from './story-bridge.js';
 import { house, GUEST_AS, GUEST_AS_DEFAULT, GUEST_AS_LABEL } from './guest.js';
 import { createQuality } from './quality.js';
 import { createCats } from './cats.js';
+import { addGothicNight, ringBells } from './gothic-night.js';
 import { buildDecor, GARDEN_BENCH } from './decor.js';
 import { createBouquet, buyLine, SHOP_EMPTY_LINE, flowerArmPose, ROSE_COLOURS } from './flower-shop.js';
 import { createGardenLantern, crateSpot } from './garden-lantern.js';
@@ -265,6 +266,7 @@ let world = null;
 let zoneCull = null; // src/zone-cull.js
 let hero = null;
 let cats = null;
+let gothicNight = null; // the nocturnal birthday house's storm, snow, torches and trees (src/gothic-night.js)
 let birds = null; // Joli and Boomer (edition.birds, src/birds.js)
 let trips = null; // the frames she can walk into (edition.trips, src/memory-trips.js)
 let lantern = null; // the wish lantern on the square round the fountain (edition.lantern, src/garden-lantern.js)
@@ -395,6 +397,7 @@ function openIntro() {
 
 function finishRescue(quick, handoff = null) {
   rescueActive = false;
+  if (edition.id === 'nocturnal-think') ringBells(); // the couple reaches the castle
   introStoryBridge?.dispose();
   introStoryBridge = handoff?.origin ? createStoryBridge(handoff) : null;
   introPlaying = true;
@@ -423,6 +426,7 @@ if (renderer) {
   renderer.sortObjects = false;
 
   world = buildWorld(scene, camera);
+  gothicNight = edition.id === 'nocturnal-think' ? addGothicNight(scene) : null;
   // what is on the other side of the front doorway is drawn only when it can be seen through it (src/zone-cull.js)
   zoneCull = createZoneCull({
     camera,
@@ -2176,6 +2180,7 @@ function frame() {
   if (frameCost) frameCost.end(realDt * 1000);
   if (!renderer) return;
   if (rescueActive) return; // the rescue game is on screen
+  gothicNight?.update(dt, t);
 
   if (started) {
     // The letter's camera. While it is moving, or while the letter is open, the follow camera is not
