@@ -50,21 +50,35 @@ export function buildBlockyHead(head, R = 0.23) {
   add(new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.075, 0.07), hairMat), head, 0, 0.1, 0.205).rotation.x = -0.25;
   // two long side strands down to the shoulders, lighter at the ends
   [-1, 1].forEach((s) => {
-    add(new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.38, 0.08), hairMat), head, s * 0.2, -0.1, -0.02);
-    add(new THREE.Mesh(new THREE.BoxGeometry(0.078, 0.12, 0.082), hairLightMat), head, s * 0.2, -0.27, -0.02);
+    add(new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.36, 0.08), hairMat), head, s * 0.2, -0.16, -0.02);
+    add(new THREE.Mesh(new THREE.BoxGeometry(0.078, 0.12, 0.082), hairLightMat), head, s * 0.2, -0.33, -0.02);
   });
   // ears
   const skin = m(BLOCKY_LOOK.skin, { roughness: 0.6, sheen: 0.4, sheenColor: new THREE.Color('#ffd9c4') });
   [-1, 1].forEach((s) => add(new THREE.Mesh(new THREE.SphereGeometry(0.04, 14, 10), skin), head, s * R * 0.98, -0.03, 0));
-  // eyes: dark dots with a white glint, each one squashes in a blink
-  const eyeMat = m(BLOCKY_LOOK.eye, { roughness: 0.25, clearcoat: 0.8, clearcoatRoughness: 0.1 });
+  // eyes: a white sclera with a dark iris and a glint, set on the skin's surface (the head is a sphere of
+  // radius R, so an eye at x sits at z = sqrt(R^2 - x^2 - y^2)). Each eye is one group, so a blink squashes it whole.
+  const sclera = m('#fbf8f5', { roughness: 0.2, clearcoat: 0.6, clearcoatRoughness: 0.15 });
+  const irisMat = m(BLOCKY_LOOK.eye, { roughness: 0.2, clearcoat: 0.8, clearcoatRoughness: 0.1 });
   const glintMat = new THREE.MeshBasicMaterial({ color: '#ffffff' });
+  const browMat = m(BLOCKY_LOOK.hair, { roughness: 0.6 });
   const blinks = [];
   [-1, 1].forEach((s) => {
-    const eye = add(new THREE.Mesh(new THREE.SphereGeometry(0.028, 16, 12), eyeMat), head, s * 0.085, -0.01, 0.205);
-    eye.scale.set(0.85, 1.25, 0.45);
-    add(new THREE.Mesh(new THREE.SphereGeometry(0.008, 8, 6), glintMat), eye, 0.3, 0.35, 0.8);
-    blinks.push({ mesh: eye, base: 1.25 });
+    const x = s * 0.085;
+    const y = -0.005;
+    const z = Math.sqrt(R * R - x * x - y * y) - 0.006;
+    const eye = new THREE.Group();
+    eye.name = s < 0 ? 'mahshid-eye-r' : 'mahshid-eye-l';
+    add(eye, head, x, y, z);
+    const white = add(new THREE.Mesh(new THREE.SphereGeometry(0.036, 18, 14), sclera), eye, 0, 0, 0);
+    white.scale.set(1.05, 1.2, 0.3);
+    const iris = add(new THREE.Mesh(new THREE.SphereGeometry(0.02, 14, 12), irisMat), eye, 0, -0.002, 0.012);
+    iris.scale.set(1, 1.05, 0.5);
+    add(new THREE.Mesh(new THREE.SphereGeometry(0.0065, 8, 6), glintMat), eye, 0.007, 0.008, 0.02);
+    // a brow above the eye, a little tilted toward the nose
+    const brow = add(new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.012, 0.012), browMat), head, x, 0.052, Math.sqrt(R * R - x * x - 0.052 * 0.052) - 0.004);
+    brow.rotation.z = -s * 0.12;
+    blinks.push({ mesh: eye, base: 1 });
   });
   // cheeks and a small smile
   const cheekMat = new THREE.MeshBasicMaterial({ color: BLOCKY_LOOK.cheek, transparent: true, opacity: 0.55 });
