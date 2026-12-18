@@ -3,8 +3,8 @@
 // stage. On the stage a performer in a cream lace blouse, a beige skirt and black mary janes plays a blue electric
 // guitar through a little amp. When the couple comes near, a soft synth loop plays and a warm spot rises gently.
 //
-// Nocturnal birthday edition only: src/main.js creates it there and nowhere else. It does not read GUEST_LOOK,
-// LIKENESS or the character files, so Fatemeh and Mahshid are unaffected.
+// Nocturnal birthday edition only: src/main.js creates it there and nowhere else. It reads no guest look or face table,
+// and no character file, so Fatemeh and Mahshid are unaffected.
 import * as THREE from 'three';
 
 // The café's own spot in the garden: south-west of the fountain, clear of the lane to the gate.
