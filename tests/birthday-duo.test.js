@@ -43,7 +43,7 @@ test('Fatemeh keeps a curved sternum tattoo and Mahshid wears a black leather su
   assert.match(characters, /const bodiceMat = birthdayTattoo \? dressMat : skinMat/);
   assert.match(characters, /leatherGuest \? 0\.24/);
   assert.match(guest, /leather:\s*true/);
-  assert.match(guest, /suit:\s*'#101014'/);
+  assert.match(guest, /suit:\s*'#141318'/);
 });
 
 test('Fatemeh alone gets the gothic face, a closed sweetheart bodice with a tattoo peek, and leather boots', async () => {

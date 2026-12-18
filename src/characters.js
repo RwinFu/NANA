@@ -818,7 +818,10 @@ export function createCouple(dressColor) {
   const coatMat = physMat(guest
     ? { color: GUEST_LOOK.him.suit, roughness: leatherGuest ? 0.24 : 0.52, clearcoat: leatherGuest ? 0.92 : 0.5, clearcoatRoughness: leatherGuest ? 0.16 : 0.3, sheen: 0.55, sheenColor: new THREE.Color(GUEST_LOOK.him.suitLight), sheenRoughness: 0.28 }
     : { color: COAT, roughness: 0.54, sheen: 0.85, sheenColor: new THREE.Color(CHAR.coatLight), sheenRoughness: 0.42, map: clothWeave('tweed', 5), normalMap: surfaceNormal('tweed', 4), normalScale: new THREE.Vector2(0.5, 0.5) });
-  const pantsMat = physMat(guest
+  const denimGuest = guest && GUEST_LOOK.him.denim;
+  const pantsMat = physMat(denimGuest
+    ? { color: GUEST_LOOK.him.trousers, roughness: 0.82, sheen: 0.35, sheenColor: new THREE.Color('#9fb6cf'), sheenRoughness: 0.6 }
+    : guest
     ? { color: GUEST_LOOK.him.suit, roughness: leatherGuest ? 0.27 : 0.58, clearcoat: leatherGuest ? 0.82 : 0.4, clearcoatRoughness: 0.18, sheen: 0.5, sheenColor: new THREE.Color(GUEST_LOOK.him.suitLight), sheenRoughness: 0.3 }
     : { color: PANTS, roughness: 0.62, sheen: 0.5, sheenColor: new THREE.Color('#55608c'), sheenRoughness: 0.5, map: clothWeave('tweed', 9), normalMap: surfaceNormal('tweed', 8), normalScale: new THREE.Vector2(0.35, 0.35) });
   const boyHairMat = physMat({ color: guest ? GUEST_LOOK.him.hair : CHAR.boyHair, roughness: 0.42, clearcoat: 0.35, clearcoatRoughness: 0.3, sheen: 0.4, sheenColor: new THREE.Color('#8a5a44'), sheenRoughness: 0.5, normalMap: surfaceNormal('curl', 1), normalScale: new THREE.Vector2(0.42, 0.42) });
@@ -849,7 +852,7 @@ export function createCouple(dressColor) {
   }
   // Neck, a white collar with a pink bow tie, a dark vest with gold buttons, lapels and a belt
   const boyShirtMat = physMat({ color: guest ? GUEST_LOOK.him.shirt : CHAR.shirt, roughness: 0.48, sheen: 0.4, sheenColor: new THREE.Color('#ffffff'), map: guest ? null : clothWeave('tweed', 8) });
-  const vestMat = physMat({ color: guest ? GUEST_LOOK.him.tie : CHAR.vest, roughness: 0.55, sheen: 0.7, sheenColor: new THREE.Color(CHAR.coatLight), sheenRoughness: 0.45, map: guest ? null : clothWeave('tweed', 6), normalMap: guest ? null : surfaceNormal('tweed', 5), normalScale: new THREE.Vector2(0.45, 0.45) });
+  const vestMat = physMat({ color: guest ? (GUEST_LOOK.him.vest ?? GUEST_LOOK.him.tie) : CHAR.vest, roughness: 0.55, sheen: 0.7, sheenColor: new THREE.Color(CHAR.coatLight), sheenRoughness: 0.45, map: guest ? null : clothWeave('tweed', 6), normalMap: guest ? null : surfaceNormal('tweed', 5), normalScale: new THREE.Vector2(0.45, 0.45) });
   const lapelMat = physMat({ color: guest ? GUEST_LOOK.him.suitLight : '#232a49', roughness: leatherGuest ? 0.25 : 0.65, clearcoat: leatherGuest ? 0.9 : 0.2, clearcoatRoughness: 0.17, sheen: 0.5, sheenColor: new THREE.Color(guest ? GUEST_LOOK.him.suitLight : '#5d6b9e'), map: guest ? null : clothWeave('tweed', 10) });
   const goldBtnMat = physMat({ color: CHAR.gold, metalness: 1, roughness: 0.2, clearcoat: 0.4 });
   const beltMat = physMat({ color: CHAR.belt, roughness: 0.45, clearcoat: 0.35, clearcoatRoughness: 0.4, normalMap: surfaceNormal('tweed', 12), normalScale: new THREE.Vector2(0.3, 0.3) });
@@ -859,6 +862,14 @@ export function createCouple(dressColor) {
     const collar = part(new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.035, 0.02), boyShirtMat), boyBody, side * 0.065, 1.48, 0.2);
     collar.rotation.z = side * -0.5;
   });
+  if (guest && GUEST_LOOK.him.bag) {
+    // A small maroon shoulder bag at her hip, with its strap running up across the chest to the far shoulder
+    const bagMat = physMat({ color: GUEST_LOOK.him.bag, roughness: 0.38, clearcoat: 0.7, clearcoatRoughness: 0.2 });
+    const bag = part(new THREE.Mesh(new THREE.CapsuleGeometry(0.065, 0.13, 6, 14), bagMat), boyBody, 0.27, 0.9, -0.06);
+    bag.rotation.set(0.15, 0, 1.1);
+    const strap = part(new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.96, 0.02), bagMat), boyBody, -0.05, 1.2, 0.16);
+    strap.rotation.z = 0.42;
+  }
   if (guest) {
     // A tie: one flat blade down the front of the shirt, from the collar to the belt.
     const tieMat = physMat({ color: GUEST_LOOK.him.tie, roughness: 0.4, sheen: 0.6, sheenColor: new THREE.Color('#5b6478') });
@@ -897,12 +908,16 @@ export function createCouple(dressColor) {
     const hip = new THREE.Group();
     hip.position.set(x, 0.62, 0);
     boyBody.add(hip);
-    part(new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.08, 0.31, 18), pantsMat), hip, 0, -0.155, 0);
+    // wide-leg denim flares out from the hip; the sneakers are white
+    const flare = denimGuest ? 1.32 : 1;
+    const thigh = part(new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.08, 0.31, 18), pantsMat), hip, 0, -0.155, 0);
+    thigh.scale.set(flare, 1, flare);
     const knee = new THREE.Group();
     knee.position.set(0, -0.31, 0);
     hip.add(knee);
-    part(new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.07, 0.31, 18), pantsMat), knee, 0, -0.155, 0);
-    part(new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.1, 0.26), physMat({ color: SHOE, roughness: 0.35, clearcoat: 0.9, clearcoatRoughness: 0.1 })), knee, 0, -0.335, 0.05);
+    const shin = part(new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.07, 0.31, 18), pantsMat), knee, 0, -0.155, 0);
+    shin.scale.set(flare, 1, flare);
+    part(new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.1, 0.26), physMat({ color: guest ? GUEST_LOOK.him.shoe : SHOE, roughness: 0.35, clearcoat: 0.9, clearcoatRoughness: 0.1 })), knee, 0, -0.335, 0.05);
     part(new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.03, 0.28), soleMat), knee, 0, -0.39, 0.05);
     part(new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.014, 0.03), shoeLaceMat), knee, 0, -0.282, 0.12);
     legs.push(hip);

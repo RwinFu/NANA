@@ -95,14 +95,19 @@ export const GUEST_LOOK = {
     hair: '#0b090e',
   },
   him: {
-    // Mahshid's existing black leather jacket and matching trousers, with a dark shirt and tie.
-    suit: '#101014',
-    suitLight: '#29272e',
-    shirt: '#17161b',
-    tie: '#101015',
+    // Mahshid's look: a black leather bomber jacket, a white shirt, a maroon tie, faded wide-leg denim,
+    // white sneakers and a maroon shoulder bag. Her face and her own hair are her likeness, not this table.
+    suit: '#141318',
+    suitLight: '#2a2730',
+    shirt: '#f4f2ee',
+    tie: '#6e2a3a', // the maroon tie; the vest below takes the leather's own colour
+    vest: '#141318',
+    trousers: '#56708f', // faded denim, a little lighter at the knee
+    denim: true, // wide legs, a matte cloth instead of the leather's sheen
+    bag: '#6e2a3a',
     feminine: true,
     leather: true,
-    shoe: '#111116',
+    shoe: '#efe9e2', // white sneakers
     hair: '#241a17',
   },
 };
