@@ -2,7 +2,9 @@
 //
 // Only the nocturnal edition calls `addGothicNight` (see src/main.js). It adds, in one place:
 //   - a storm that flashes now and then (a short cold lightning bloom over the whole scene),
-//   - falling snow over the garden and the front of the castle,
+//   - a deep snowfall in three layers (far flakes, near flakes that gust, and frost glints on the ground),
+//   - white snow caps on the bare branches,
+//   - a faint aurora behind the castle, moving slowly through violet and teal,
 //   - violet-blue torches with flickering flames beside the garden path,
 //   - bare, gnarled trees along the garden edges,
 //   - a birthday touch at the fountain square: black and gold balloons and a small cake on a stone stand,
@@ -14,7 +16,8 @@
 import * as THREE from 'three';
 import { LAYOUT } from './world.js';
 
-const SNOW_COUNT = 1400;
+// Budget for the whole snowfall. Kept as numbers so tests/gothic-night.test.js can hold them.
+export const SNOW_LAYERS = Object.freeze({ far: 2600, near: 240, glints: 520 });
 const SNOW_BOX = { x: 26, yTop: 18, zNear: 28, zFar: -30 };
 
 function glowTexture(inner, outer) {
@@ -33,7 +36,7 @@ function glowTexture(inner, outer) {
 }
 
 // A gnarled tree with no leaves: a tapered trunk and branches that split, shorter each time.
-function bareTree(seed) {
+function bareTree(seed, snowCapGeo, snowCapMat) {
   const group = new THREE.Group();
   const bark = new THREE.MeshStandardMaterial({ color: '#2b2330', roughness: 0.95 });
   let s = seed;
@@ -46,7 +49,14 @@ function bareTree(seed) {
     geo.translate(0, len / 2, 0);
     const m = new THREE.Mesh(geo, bark);
     parent.add(m);
-    if (depth <= 0) return;
+    if (depth <= 0) {
+      // a soft cap of snow on the last twig
+      const cap = new THREE.Mesh(snowCapGeo, snowCapMat);
+      cap.position.y = len;
+      cap.scale.set(1.5 + radius * 6, 0.45, 1.5 + radius * 6);
+      parent.add(cap);
+      return;
+    }
     for (let i = 0; i < 2 + (depth > 2 ? 1 : 0); i += 1) {
       const branch = new THREE.Group();
       branch.position.y = len * (0.7 + 0.25 * rnd());
@@ -56,6 +66,11 @@ function bareTree(seed) {
     }
   };
   limb(group, 3.2, 0.2, 3);
+  // a crown of snow along the trunk's top
+  const crown = new THREE.Mesh(snowCapGeo, snowCapMat);
+  crown.position.y = 3.2;
+  crown.scale.set(0.9, 0.35, 0.9);
+  group.add(crown);
   return group;
 }
 
@@ -73,24 +88,86 @@ export function addGothicNight(scene) {
   let flashLevel = 0;
   let flashTime = 0;
 
-  // ---- 4. snow ---------------------------------------------------------------------------------
-  const snowPos = new Float32Array(SNOW_COUNT * 3);
-  const snowSpeed = new Float32Array(SNOW_COUNT);
-  for (let i = 0; i < SNOW_COUNT; i += 1) {
-    snowPos[i * 3] = (Math.random() * 2 - 1) * SNOW_BOX.x;
-    snowPos[i * 3 + 1] = Math.random() * SNOW_BOX.yTop;
-    snowPos[i * 3 + 2] = SNOW_BOX.zFar + Math.random() * (SNOW_BOX.zNear - SNOW_BOX.zFar);
-    snowSpeed[i] = 0.9 + Math.random() * 1.1;
+  // ---- 4. snow: far flakes, near gusting flakes, and frost glints on the ground ----------------
+  const flakeTex = track(glowTexture('rgba(255,255,255,1)', 'rgba(232,238,255,0.55)'));
+  const makeFlakes = (count, minSpeed, spread) => {
+    const pos = new Float32Array(count * 3);
+    const speed = new Float32Array(count);
+    for (let i = 0; i < count; i += 1) {
+      pos[i * 3] = (Math.random() * 2 - 1) * SNOW_BOX.x;
+      pos[i * 3 + 1] = Math.random() * SNOW_BOX.yTop;
+      pos[i * 3 + 2] = SNOW_BOX.zFar + Math.random() * (SNOW_BOX.zNear - SNOW_BOX.zFar);
+      speed[i] = minSpeed + Math.random() * spread;
+    }
+    return { pos, speed, count };
+  };
+  const far = makeFlakes(SNOW_LAYERS.far, 0.8, 0.5);
+  const near = makeFlakes(SNOW_LAYERS.near, 1.9, 0.9);
+  const flakeLayer = (layer, size, opacity) => {
+    const geo = track(new THREE.BufferGeometry());
+    geo.setAttribute('position', new THREE.BufferAttribute(layer.pos, 3));
+    const mat = track(new THREE.PointsMaterial({
+      color: '#f4f6ff', size, map: flakeTex, transparent: true, opacity, depthWrite: false, sizeAttenuation: true,
+    }));
+    const points = new THREE.Points(geo, mat);
+    points.frustumCulled = false;
+    scene.add(points);
+    return { geo, mat, layer };
+  };
+  const farLayer = flakeLayer(far, 0.07, 0.75);
+  const nearLayer = flakeLayer(near, 0.22, 0.9);
+
+  // frost glints: small bright points lying on the garden ground, twinkling through their colour
+  const glintPos = new Float32Array(SNOW_LAYERS.glints * 3);
+  const glintPhase = new Float32Array(SNOW_LAYERS.glints);
+  const glintColor = new Float32Array(SNOW_LAYERS.glints * 3);
+  for (let i = 0; i < SNOW_LAYERS.glints; i += 1) {
+    glintPos[i * 3] = (Math.random() * 2 - 1) * LAYOUT.gardenHalfWidth;
+    glintPos[i * 3 + 1] = 0.04;
+    glintPos[i * 3 + 2] = Math.random() * LAYOUT.gardenDepth;
+    glintPhase[i] = Math.random() * Math.PI * 2;
   }
-  const snowGeo = track(new THREE.BufferGeometry());
-  snowGeo.setAttribute('position', new THREE.BufferAttribute(snowPos, 3));
-  const snowMat = track(new THREE.PointsMaterial({
-    color: '#f2f4ff', size: 0.085, transparent: true, opacity: 0.85, depthWrite: false,
-    map: glowTexture('rgba(255,255,255,1)', 'rgba(230,236,255,0.6)'),
+  const glintGeo = track(new THREE.BufferGeometry());
+  glintGeo.setAttribute('position', new THREE.BufferAttribute(glintPos, 3));
+  glintGeo.setAttribute('color', new THREE.BufferAttribute(glintColor, 3));
+  const glintMat = track(new THREE.PointsMaterial({
+    size: 0.12, vertexColors: true, map: flakeTex, transparent: true, opacity: 0.9, depthWrite: false,
+    blending: THREE.AdditiveBlending,
   }));
-  const snow = new THREE.Points(snowGeo, snowMat);
-  snow.frustumCulled = false;
-  scene.add(snow);
+  const glints = new THREE.Points(glintGeo, glintMat);
+  glints.frustumCulled = false;
+  scene.add(glints);
+
+  // a faint aurora far behind the castle: a shaded curtain that drifts through violet and teal
+  const auroraMat = track(new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+    uniforms: { uTime: { value: 0 } },
+    vertexShader: `
+      varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }`,
+    fragmentShader: `
+      uniform float uTime;
+      varying vec2 vUv;
+      float wave(float x, float t) {
+        return sin(x * 3.1 + t) * 0.5 + sin(x * 7.3 - t * 1.7) * 0.25 + sin(x * 13.1 + t * 0.6) * 0.125;
+      }
+      void main() {
+        float ridge = 0.55 + wave(vUv.x * 6.283, uTime * 0.35) * 0.35;
+        float band = smoothstep(ridge - 0.28, ridge, vUv.y) * (1.0 - smoothstep(ridge, ridge + 0.32, vUv.y));
+        float shimmer = 0.6 + 0.4 * sin(vUv.x * 40.0 + uTime * 2.0 + vUv.y * 9.0);
+        vec3 violet = vec3(0.45, 0.30, 0.85);
+        vec3 teal = vec3(0.25, 0.85, 0.80);
+        vec3 col = mix(violet, teal, smoothstep(0.2, 0.8, vUv.x + 0.15 * sin(uTime * 0.4)));
+        float fadeEdges = smoothstep(0.0, 0.15, vUv.x) * (1.0 - smoothstep(0.85, 1.0, vUv.x));
+        gl_FragColor = vec4(col * band * shimmer * fadeEdges * 0.55, band * fadeEdges * 0.5);
+      }`,
+  }));
+  const aurora = new THREE.Mesh(track(new THREE.PlaneGeometry(340, 90, 1, 1)), auroraMat);
+  aurora.position.set(0, 60, -170);
+  scene.add(aurora);
 
   // ---- 3. violet-blue torches along the garden path ------------------------------------------
   const flameTex = track(glowTexture('rgba(255,255,255,1)', 'rgba(150,120,255,0.55)'));
@@ -119,8 +196,10 @@ export function addGothicNight(scene) {
 
   // ---- 5. bare trees along the garden edges --------------------------------------------------
   const treeSpots = [[-LAYOUT.gardenHalfWidth + 2.2, 20], [LAYOUT.gardenHalfWidth - 2.2, 22], [-LAYOUT.gardenHalfWidth + 2.6, 4], [LAYOUT.gardenHalfWidth - 2.8, 6]];
+  const capGeo = track(new THREE.SphereGeometry(0.22, 12, 8));
+  const capMat = track(new THREE.MeshStandardMaterial({ color: '#eef2ff', roughness: 0.85 }));
   treeSpots.forEach(([x, z], i) => {
-    const tree = bareTree(31 + i * 97);
+    const tree = bareTree(31 + i * 97, capGeo, capMat);
     tree.position.set(x, 0, z);
     tree.rotation.y = i * 1.3;
     tree.scale.setScalar(1.1 + (i % 2) * 0.25);
@@ -169,7 +248,6 @@ export function addGothicNight(scene) {
     // storm: a double flicker, then a long dark wait
     if (t >= nextFlash) {
       flashTime = t;
-      flashLevel = 1;
       nextFlash = t + 8 + Math.random() * 9;
     }
     const since = t - flashTime;
@@ -181,14 +259,35 @@ export function addGothicNight(scene) {
     flash.intensity = level * 1.4;
     flashLevel = level;
 
-    // snow: fall, drift, wrap to the top
-    for (let i = 0; i < SNOW_COUNT; i += 1) {
+    // wind: a slow base with occasional gusts that push the near flakes sideways
+    const gust = Math.max(0, Math.sin(t * 0.23) * 0.5 + Math.sin(t * 0.61) * 0.3 + 0.2);
+    const drift = (layer, wind) => {
+      const { pos, speed, count } = layer;
+      for (let i = 0; i < count; i += 1) {
+        const k = i * 3;
+        pos[k + 1] -= speed[i] * dt;
+        pos[k] += (wind + Math.sin(t * 0.7 + i) * 0.12) * dt;
+        if (pos[k + 1] < 0) pos[k + 1] = SNOW_BOX.yTop;
+        if (pos[k] > SNOW_BOX.x) pos[k] -= SNOW_BOX.x * 2;
+        else if (pos[k] < -SNOW_BOX.x) pos[k] += SNOW_BOX.x * 2;
+      }
+    };
+    drift(far, 0.3 + gust * 0.4);
+    drift(near, 0.6 + gust * 1.6);
+    farLayer.geo.attributes.position.needsUpdate = true;
+    nearLayer.geo.attributes.position.needsUpdate = true;
+
+    // glints: each one twinkles on its own phase, the same white-blue as frost in the moon
+    for (let i = 0; i < SNOW_LAYERS.glints; i += 1) {
+      const b = Math.pow(Math.max(0, Math.sin(t * 2.2 + glintPhase[i])), 6);
       const k = i * 3;
-      snowPos[k + 1] -= snowSpeed[i] * dt;
-      snowPos[k] += Math.sin(t * 0.7 + i) * 0.12 * dt;
-      if (snowPos[k + 1] < 0) snowPos[k + 1] = SNOW_BOX.yTop;
+      glintColor[k] = 0.35 + 0.65 * b;
+      glintColor[k + 1] = 0.45 + 0.55 * b;
+      glintColor[k + 2] = 0.7 + 0.3 * b;
     }
-    snowGeo.attributes.position.needsUpdate = true;
+    glintGeo.attributes.color.needsUpdate = true;
+
+    auroraMat.uniforms.uTime.value = t;
 
     // torches: each flame breathes at its own rhythm
     for (const { flame, phase } of torches) {
@@ -196,13 +295,13 @@ export function addGothicNight(scene) {
       flame.scale.set(1.6 * f, 1.6 * f * (1 + 0.1 * Math.sin(t * 6 + phase)), 1);
     }
     cakeFlame.scale.setScalar(0.35 * (1 + 0.1 * Math.sin(t * 11)));
-    snowMat.opacity = 0.8 + flashLevel * 0.15;
+    farLayer.mat.opacity = 0.7 + flashLevel * 0.2;
   }
 
   return {
     update,
     dispose() {
-      scene.remove(flash, snow);
+      scene.remove(flash, ...scene.children.filter((o) => disposables.includes(o.geometry)));
       disposables.forEach((o) => o.dispose?.());
     },
   };
