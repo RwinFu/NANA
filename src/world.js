@@ -161,8 +161,11 @@ function buildDoorPair({ scene, track, centre, rotY, halfWidth, spring, swing = 
   // In a leaf's frame, s is the distance from its hinge (0 at the hinge, R at the centre) and v is the height.
   // The leaf's local x is -side * s, so it runs from its hinge towards the centre.
   const at = (side, s, v, z) => new THREE.Vector3(-side * s, v, z);
-  // Height of the round top at distance s from the hinge: a half circle centred on the springline
-  const archTop = (s) => spring + Math.sqrt(Math.max(0, R * R - (R - s) * (R - s)));
+  // Height of the top at distance s from the hinge. Storybook: a half circle centred on the springline.
+  // Moonlit gothic: a pointed (equilateral) arch, whose two arcs are struck from the far springline.
+  const archTop = theme.style === 'moonlit-gothic'
+    ? (s) => spring + Math.sqrt(Math.max(0, 4 * R * R - (2 * R - s) * (2 * R - s)))
+    : (s) => spring + Math.sqrt(Math.max(0, R * R - (R - s) * (R - s)));
 
   // One edition-specific crest, shared by both leaves.
   let ornamentShape;
@@ -944,15 +947,24 @@ export function buildWorld(scene, camera) {
     scene.add(part);
   });
 
-  // Round-topped doorway: the solid facade above the door is cut with a half circle
+  // The solid facade above the door is cut to the doorway's top: a half circle in the storybook house,
+  // a pointed arch in the moonlit gothic one (its apex is √3 × half-width above the springline, 7.5 m here).
   const facadeTop = new THREE.Shape();
   facadeTop.moveTo(-dw, dh);
   facadeTop.lineTo(-dw, facadeHeight);
   facadeTop.lineTo(dw, facadeHeight);
   facadeTop.lineTo(dw, dh);
-  for (let i = 0; i <= 24; i += 1) {
-    const a = (i / 24) * Math.PI;
-    facadeTop.lineTo(Math.cos(a) * dw, dh + Math.sin(a) * dw);
+  if (castleTheme.style === 'moonlit-gothic') {
+    for (let i = 0; i <= 48; i += 1) {
+      const x = dw - (i / 48) * 2 * dw;
+      const e = dw - Math.abs(x); // distance in from the nearer jamb
+      facadeTop.lineTo(x, dh + Math.sqrt(Math.max(0, 4 * dw * dw - (2 * dw - e) * (2 * dw - e))));
+    }
+  } else {
+    for (let i = 0; i <= 24; i += 1) {
+      const a = (i / 24) * Math.PI;
+      facadeTop.lineTo(Math.cos(a) * dw, dh + Math.sin(a) * dw);
+    }
   }
   const archGeo = track(new THREE.ExtrudeGeometry(facadeTop, { depth: 0.6, bevelEnabled: false }));
   // ExtrudeGeometry's UVs are in metres already; bring them to the stone map's tile size

@@ -446,7 +446,8 @@ if (renderer) {
     doors: [
       // the front doorway (round-topped: its rectangle holds the arch), and the slot above the front wall, where
       // the vault runs on past it to the roof
-      { x0: -LAYOUT.doorHalfWidth - 0.05, x1: LAYOUT.doorHalfWidth + 0.05, y0: -0.1, y1: LAYOUT.doorHeight + LAYOUT.doorHalfWidth + 0.1, z: 0 },
+      // the gothic door's pointed top reaches higher than the round one: its apex is √3 × half-width above the springline
+      { x0: -LAYOUT.doorHalfWidth - 0.05, x1: LAYOUT.doorHalfWidth + 0.05, y0: -0.1, y1: LAYOUT.doorHeight + (edition.id === 'nocturnal-think' ? Math.sqrt(3) : 1) * LAYOUT.doorHalfWidth + 0.1, z: 0 },
       { x0: -LAYOUT.hallHalfWidth - 0.4, x1: LAYOUT.hallHalfWidth + 0.4, y0: 7.9, y1: LAYOUT.hallHeight + 0.8, z: 0 },
     ],
   });
