@@ -14,6 +14,10 @@ export const CAT_SPECS = {
     ...CAT_APPEARANCE.ani, leader: 'boy',
     maxSpeed: 3.8, legRate: 1.3, bob: 1.8, sway: 0.0, tailRate: 2.2,
   },
+  barfi: {
+    ...CAT_APPEARANCE.barfi, leader: 'princess',
+    maxSpeed: 3.1, legRate: 1.0, bob: 1.0, sway: 0.03, tailRate: 1.5,
+  },
 };
 
 function mesh(geo, mat, x, y, z) {

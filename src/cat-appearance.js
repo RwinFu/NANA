@@ -2,7 +2,7 @@ import { edition } from './memories.js';
 
 // Shared palette and proportions; each edition supplies its own fictional cats.
 // DSH describes Pastil's short coat, not a single prescribed body or colour.
-export const CAT_APPEARANCE = edition.catAppearance ?? {
+const DEFAULT_CAT_APPEARANCE = {
   pastil: {
     base: '#a7a098', stripe: '#5b5249', eye: '#e8b64c',
     muzzle: '#e6d6c4', folded: false, collar: true,
@@ -13,7 +13,15 @@ export const CAT_APPEARANCE = edition.catAppearance ?? {
     muzzle: '#d6c8b8', folded: true, collar: false,
     headWidth: 1.11, headHeight: 1.02, cheek: 0.058, bodyWidth: 1.09,
   },
+  // A white, fluffy cat for the birthday house: soft cream stripes, pink nose, golden-brown eyes.
+  barfi: {
+    base: '#f6f2ec', stripe: '#e6ddd3', eye: '#c9a062', tail: '#efe6dc',
+    muzzle: '#fffaf4', folded: false, collar: false,
+    headWidth: 1.04, headHeight: 1, cheek: 0.056, bodyWidth: 1.06,
+  },
 };
+// Editions may override any cat (e.g. the nazi and sale editions); the defaults fill in the rest.
+export const CAT_APPEARANCE = { ...DEFAULT_CAT_APPEARANCE, ...(edition.catAppearance ?? {}) };
 
 // Preserve Ani's relaxed forward fold even during listening and ear twitches.
 export function catEarPose(appearance, side, twitch = 0, attentive = false) {
