@@ -30,6 +30,27 @@ export function candleLitAt(i) {
 }
 
 const CAKE_AT = { x: 0, z: -24 };
+// The camera's orbit round the cake: a radius and a height in the cake's own frame (0 = straight towards the door).
+const ORBIT = Object.freeze({
+  fromAngle: 0.38, toAngle: -0.3, startRadius: 5.4, endRadius: 4.5, startHeight: 2.7, endHeight: 2.2,
+});
+const MIN_CLEARANCE = 3.4; // the camera never comes closer than this, in the floor plane, to the cake
+
+// Push a point out of the cake's clearance circle, if it has come inside it (used on the way in and out).
+export function keepClear(p) {
+  const dx = p.x - CAKE_AT.x;
+  const dz = p.z - CAKE_AT.z;
+  const d = Math.hypot(dx, dz);
+  if (d >= MIN_CLEARANCE) return p;
+  if (d < 1e-4) {
+    p.z = CAKE_AT.z + MIN_CLEARANCE;
+    return p;
+  }
+  const k = MIN_CLEARANCE / d;
+  p.x = CAKE_AT.x + dx * k;
+  p.z = CAKE_AT.z + dz * k;
+  return p;
+}
 const WALL_X = LAYOUT.hallHalfWidth - 0.42;
 const WALL_Y = 1.45;
 
@@ -270,7 +291,6 @@ export function createCandleShow(scene) {
 
   // ---- state -------------------------------------------------------------------------------------
   const state = { active: false, done: false, local: 0, lastLook: new THREE.Vector3(), start: null, startLook: null };
-  const target = new THREE.Vector3(0, 2.1, -9);
   const targetLook = new THREE.Vector3(CAKE_AT.x, 1.35, CAKE_AT.z);
   const pos = new THREE.Vector3();
   const look = new THREE.Vector3();
@@ -343,12 +363,19 @@ export function createCandleShow(scene) {
     if (L >= CANDLE_TIMING.reveal) banner.style.opacity = '1';
     if (L >= CANDLE_TIMING.darkEnd) veil.style.opacity = '0';
 
-    // the camera: from where the guests stood to a view of the cake, then a slow drift
-    const k = Math.min(1, L / 2.0);
-    const e = k * k * (3 - 2 * k);
-    pos.lerpVectors(state.start, target, e);
-    pos.z += (L / CANDLE_TIMING.end) * 0.5 * e;
-    look.lerpVectors(state.startLook, targetLook, e);
+    // the camera: a glide from the door to a point beside the cake, then a slow arc round it while it dollies in.
+    // It always stays on a circle round the cake, so it never passes through the cake or the stand.
+    const glide = Math.min(1, L / 3.5);
+    const ge = glide * glide * (3 - 2 * glide);
+    const orbitK = Math.min(1, Math.max(0, (L - 3.5) / (CANDLE_TIMING.end - 3.5)));
+    const oe = orbitK * orbitK * (3 - 2 * orbitK);
+    const angle = THREE.MathUtils.lerp(ORBIT.fromAngle, ORBIT.toAngle, oe);
+    const radius = THREE.MathUtils.lerp(ORBIT.startRadius, ORBIT.endRadius, oe);
+    const height = THREE.MathUtils.lerp(ORBIT.startHeight, ORBIT.endHeight, oe);
+    const onArc = new THREE.Vector3(CAKE_AT.x + Math.sin(angle) * radius, height, CAKE_AT.z + Math.cos(angle) * radius);
+    pos.lerpVectors(state.start, onArc, ge);
+    look.lerpVectors(state.startLook, targetLook, ge);
+    keepClear(pos);
     camera.position.copy(pos);
     camera.lookAt(look);
     state.lastLook.copy(look);
@@ -375,6 +402,7 @@ export function createCandleShow(scene) {
   return {
     start,
     updateCamera,
+    keepClear,
     get active() { return state.active; },
     get done() { return state.done; },
     get lastLook() { return state.lastLook; },

@@ -2243,6 +2243,8 @@ function frame() {
       const follow = camera.position.clone();
       camera.position.lerpVectors(transition.from, follow, e);
       camera.lookAt(new THREE.Vector3().lerpVectors(transition.lookFrom, controls.focus, e));
+      // after the candle show, the hand-back never cuts across the cake
+      if (candleShow?.done) candleShow.keepClear(camera.position);
       if (k >= 1) transition = null;
     }
     if (birds) placeBirds(dt);

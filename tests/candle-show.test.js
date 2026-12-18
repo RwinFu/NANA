@@ -30,3 +30,15 @@ test('the show is started only for the nocturnal edition, once the front door ha
   assert.match(main, /candleShow\.start\(camera, t\)/);
   assert.match(main, /world\.frontDoorOpen\) candleShow\.start/);
 });
+
+test('the camera is never pushed through the cake: points inside the clearance are moved out to it', async () => {
+  const { keepClear } = await import('../src/candle-show.js');
+  const { Vector3 } = await import('three');
+  const inside = keepClear(new Vector3(0.5, 1.5, -24.5));
+  assert.ok(Math.hypot(inside.x - 0, inside.z - -24) >= 3.39, 'a point near the cake is pushed out');
+  const far = new Vector3(1.2, 2.2, -19);
+  keepClear(far);
+  assert.deepEqual([far.x, far.y, far.z], [1.2, 2.2, -19], 'a point already clear of the cake is left alone');
+  const centre = keepClear(new Vector3(0, 1, -24));
+  assert.ok(Math.hypot(centre.x, centre.z + 24) >= 3.39, 'a point at the very centre is still pushed out');
+});
