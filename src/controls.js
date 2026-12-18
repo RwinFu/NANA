@@ -88,7 +88,16 @@ let props = [];
 export function setGardenProps(list) {
   props = Array.isArray(list) ? list.filter((p) => p && Number.isFinite(p.x) && Number.isFinite(p.z)) : [];
 }
+// Extra solid footprints that an edition adds on its own (the birthday cake, the cake stand by the fountain).
+// They are kept apart from `props`, so the wish lantern's crate and these never overwrite each other.
+const extraProps = [];
+export function addSolidProp(p) {
+  if (p && Number.isFinite(p.x) && Number.isFinite(p.z)) extraProps.push(p);
+}
 function inProp(x, y, z, margin) {
+  for (const p of extraProps) {
+    if (y < (p.h ?? 1) && Math.hypot(x - p.x, z - p.z) < p.r + margin) return true;
+  }
   for (const p of props) {
     if (y < (p.h ?? 1) && Math.hypot(x - p.x, z - p.z) < p.r + margin) return true;
   }
@@ -101,7 +110,7 @@ export function isSolid(x, y, z, margin = PLAYER_RADIUS) {
   if (solidOverride) return solidOverride(x, y, z, margin);
   if (isCastleSolid(x, y, z, margin)) return true;
   if (inParkedBike(x, y, z, margin)) return true;
-  if (props.length && inProp(x, y, z, margin)) return true;
+  if ((props.length || extraProps.length) && inProp(x, y, z, margin)) return true;
   if (track && track.solid(x, y, z, margin)) return true;
   const hall = LAYOUT.hallHalfWidth;
   const len = LAYOUT.hallLength;

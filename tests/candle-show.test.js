@@ -78,3 +78,10 @@ test('the wall candles stay clear of the photo frames and of the photo room door
     assert.ok(z <= -5.5 && z >= -33, 'candles stay inside the hall, away from the front door and the far end');
   }
 });
+
+test('the cake is a solid footprint, so the couple walks round it instead of through it', () => {
+  const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
+  assert.match(main, /addSolidProp\(\{ x: 0, z: -24, r: 0\.78, h: 1\.2 \}\)/);
+  const controls = readFileSync(new URL('../src/controls.js', import.meta.url), 'utf8');
+  assert.match(controls, /for \(const p of extraProps\)/);
+});

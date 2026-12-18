@@ -13,7 +13,7 @@ import { createFrameCost } from './frame-cost.js';
 import { buildWorld, LAYOUT } from './world.js';
 import { createCouple } from './characters.js';
 import { createEnvelope } from './envelope.js';
-import { createControls, isSolid, setGardenProps, setParkedBike, setSolidOverride, setTrack } from './controls.js';
+import { addSolidProp, createControls, isSolid, setGardenProps, setParkedBike, setSolidOverride, setTrack } from './controls.js';
 import { createTrips } from './memory-trips.js';
 import { createZoneCull } from './zone-cull.js';
 import { TRACK, buildMotoTrack, trackWalkable, trackSolid, rideable, trackInfo, createLapTimer } from './moto-track.js';
@@ -42,7 +42,7 @@ import { createStoryBridge } from './story-bridge.js';
 import { house, GUEST_AS, GUEST_AS_DEFAULT, GUEST_AS_LABEL } from './guest.js';
 import { createQuality } from './quality.js';
 import { createCats } from './cats.js';
-import { addGothicNight, ringBells } from './gothic-night.js';
+import { addGothicNight, GARDEN_SOLIDS, ringBells } from './gothic-night.js';
 import { createCandleShow } from './candle-show.js';
 import { buildDecor, GARDEN_BENCH } from './decor.js';
 import { createBouquet, buyLine, SHOP_EMPTY_LINE, flowerArmPose, ROSE_COLOURS } from './flower-shop.js';
@@ -430,6 +430,11 @@ if (renderer) {
   world = buildWorld(scene, camera);
   gothicNight = edition.id === 'nocturnal-think' ? addGothicNight(scene) : null;
   candleShow = edition.id === 'nocturnal-think' ? createCandleShow(scene) : null;
+  if (edition.id === 'nocturnal-think') {
+    // the cake on its stand in the hall, and the cake stand by the fountain: the couple walks round them
+    addSolidProp({ x: 0, z: -24, r: 0.78, h: 1.2 });
+    GARDEN_SOLIDS.forEach(addSolidProp);
+  }
   // what is on the other side of the front doorway is drawn only when it can be seen through it (src/zone-cull.js)
   zoneCull = createZoneCull({
     camera,

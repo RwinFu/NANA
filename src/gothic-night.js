@@ -74,6 +74,11 @@ function bareTree(seed, snowCapGeo, snowCapMat) {
   return group;
 }
 
+// Footprints of the things that stand in the garden, so the couple walks round them: the cake stand by the fountain.
+export const GARDEN_SOLIDS = Object.freeze([
+  { x: LAYOUT.fountainSquare.x + 2.1, z: LAYOUT.fountainSquare.z + 0.6, r: 0.6, h: 1.4 },
+]);
+
 export function addGothicNight(scene) {
   const disposables = [];
   const track = (o) => {
