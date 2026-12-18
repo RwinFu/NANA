@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { CANDLE_TIMING, WALL_CANDLE_COUNT, candleLitAt, hallLightAt, HALL_LIGHT } from '../src/candle-show.js';
+import {
+  CANDLE_TIMING, WALL_CANDLE_COUNT, candleLitAt, hallLightAt, HALL_LIGHT, wallCandleSpots,
+} from '../src/candle-show.js';
 
 // «هزار شمع» is the birthday hall's show: the order of its beats is the whole idea, so it is held here.
 
@@ -54,4 +56,25 @@ test('the hall starts dark when the door opens and comes up as the candles are l
   }
   assert.ok(HALL_LIGHT.from < candleLitAt(0) + 1, 'the light starts to rise as the first candle is lit');
   assert.ok(HALL_LIGHT.to <= CANDLE_TIMING.cakeLit + 0.5, 'the hall is lit by the time the cake is lit');
+});
+
+test('the wall candles stay clear of the photo frames and of the photo room doorway', () => {
+  const spots = wallCandleSpots();
+  assert.ok(spots.length >= 12, 'there are still plenty of candles');
+  const eastFrames = [];
+  const westFrames = [];
+  for (let k = 0; k < 12; k += 1) {
+    eastFrames.push(-8.5 - k * 3.6);
+    westFrames.push(-4.9 - k * 3.6);
+  }
+  for (const { side, z } of spots) {
+    const frames = side > 0 ? eastFrames : westFrames;
+    for (const fz of frames) {
+      assert.ok(Math.abs(z - fz) >= 1.6, `a ${side > 0 ? 'east' : 'west'} candle at z=${z} is too close to the frame at z=${fz}`);
+    }
+    if (side < 0) {
+      assert.ok(!(z <= -17 + 1.2 && z >= -23 - 1.2), `a west candle at z=${z} is beside the doorway`);
+    }
+    assert.ok(z <= -5.5 && z >= -33, 'candles stay inside the hall, away from the front door and the far end');
+  }
 });

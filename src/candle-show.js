@@ -31,8 +31,36 @@ export const CANDLE_TIMING = Object.freeze({
   end: 13.0, // the camera hands back to the follow camera
 });
 
-// Wall candles: `count` candles on both walls, numbered from the nearest to the door to the farthest.
-export const WALL_CANDLE_COUNT = 18;
+// Wall candles sit low, in the gaps between the photo frames, and never beside the photo room's doorway.
+// The frames hang on a 3.6 m rhythm (east wall from z = -8.5, west wall from z = -4.9); the candles take the
+// midpoint of each gap, so they stand well clear of every frame's edge.
+const FRAME_STEP = 3.6;
+const EAST_FRAME_Z = -8.5;
+const WEST_FRAME_Z = -4.9;
+const DOORWAY = { z0: -23.0, z1: -17.0 }; // the photo room's doorway in the west wall, with its margin
+const DOORWAY_MARGIN = 1.2;
+const NEAREST_Z = -5.5; // nothing this close to the front door
+const FARTHEST_Z = -33; // nothing near the far window and the envelope
+
+export function wallCandleSpots() {
+  const spots = [];
+  for (let k = -1; k < 12; k += 1) {
+    const z = EAST_FRAME_Z + FRAME_STEP / 2 - k * FRAME_STEP;
+    if (z > NEAREST_Z || z < FARTHEST_Z) continue;
+    spots.push({ side: 1, z, nearest: 0 });
+  }
+  for (let k = -1; k < 12; k += 1) {
+    const z = WEST_FRAME_Z + FRAME_STEP / 2 - k * FRAME_STEP;
+    if (z > NEAREST_Z || z < FARTHEST_Z) continue;
+    if (z <= DOORWAY.z1 + DOORWAY_MARGIN && z >= DOORWAY.z0 - DOORWAY_MARGIN) continue;
+    spots.push({ side: -1, z, nearest: 0 });
+  }
+  // nearest to the door first, alternating walls so the light builds on both sides at once
+  spots.sort((a, b) => b.z - a.z);
+  return spots.map((spot, i) => ({ ...spot, nearest: i }));
+}
+
+export const WALL_CANDLE_COUNT = wallCandleSpots().length;
 
 // When candle `i` (0-based, nearest first) is lit, in seconds from the start of the show.
 export function candleLitAt(i) {
@@ -62,7 +90,7 @@ export function keepClear(p) {
   return p;
 }
 const WALL_X = LAYOUT.hallHalfWidth - 0.42;
-const WALL_Y = 1.45;
+const WALL_Y = 1.25; // under the frames, which hang from 1.75 m
 
 function flameTexture() {
   const c = document.createElement('canvas');
@@ -154,15 +182,7 @@ export function createCandleShow(scene) {
   const holderMat = track(new THREE.MeshStandardMaterial({ color: '#2a2433', roughness: 0.6, metalness: 0.5 }));
   const holderGeo = track(new THREE.CylinderGeometry(0.09, 0.07, 0.06, 10));
   const candles = [];
-  const perSide = WALL_CANDLE_COUNT / 2;
-  // nearest to the door first: the door is at z = 0 and the hall runs towards -z
-  const zFor = (k) => -3 - (k / (perSide - 1)) * 31;
-  const order = [];
-  for (let k = 0; k < perSide; k += 1) {
-    order.push({ side: -1, z: zFor(k) });
-    order.push({ side: 1, z: zFor(k) });
-  }
-  order.forEach(({ side, z }, i) => {
+  wallCandleSpots().forEach(({ side, z }, i) => {
     const group = new THREE.Group();
     group.position.set(side * WALL_X, WALL_Y, z);
     const holder = new THREE.Mesh(holderGeo, holderMat);
