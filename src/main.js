@@ -44,7 +44,6 @@ import { createQuality } from './quality.js';
 import { createCats } from './cats.js';
 import { addGothicNight, GARDEN_SOLIDS, ringBells } from './gothic-night.js';
 import { createCandleShow } from './candle-show.js';
-import { addCafe, cafeSolids } from './cafe.js';
 import { buildDecor, GARDEN_BENCH } from './decor.js';
 import { createBouquet, buyLine, SHOP_EMPTY_LINE, flowerArmPose, ROSE_COLOURS } from './flower-shop.js';
 import { createGardenLantern, crateSpot } from './garden-lantern.js';
@@ -269,7 +268,6 @@ let zoneCull = null; // src/zone-cull.js
 let hero = null;
 let cats = null;
 let candleShow = null; // «هزار شمع»: the candle show in the hall, once the front door opens (src/candle-show.js)
-let cafe = null; // the night café with the guitarist in the garden (src/cafe.js), nocturnal birthday edition only
 let gothicNight = null; // the nocturnal birthday house's storm, snow, torches and trees (src/gothic-night.js)
 let birds = null; // Joli and Boomer (edition.birds, src/birds.js)
 let trips = null; // the frames she can walk into (edition.trips, src/memory-trips.js)
@@ -432,9 +430,6 @@ if (renderer) {
   world = buildWorld(scene, camera);
   gothicNight = edition.id === 'nocturnal-think' ? addGothicNight(scene) : null;
   candleShow = edition.id === 'nocturnal-think' ? createCandleShow(scene) : null;
-  // the night café on the garden's south-west side (src/cafe.js): nocturnal birthday edition only
-  cafe = edition.id === 'nocturnal-think' ? addCafe(scene) : null;
-  if (cafe) cafeSolids().forEach(addSolidProp);
   if (edition.id === 'nocturnal-think') {
     // the cake on its stand in the hall, and the cake stand by the fountain: the couple walks round them
     addSolidProp({ x: 0, z: -24, r: 0.78, h: 1.2 });
@@ -2263,8 +2258,6 @@ function frame() {
     if (trips) trips.update(dt, t);
     // a wish lantern in the air has the camera after that (it never flies while she is in a memory)
     if (lantern) lantern.update(dt, t);
-    // the café's light and music follow how near the couple is to its stage
-    if (cafe) cafe.update(dt, t, camera.position);
   } else if (introPlaying) {
     updateIntro(t - introT0, dt);
   } else {
