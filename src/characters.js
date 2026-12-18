@@ -819,7 +819,8 @@ export function createCouple(dressColor) {
   const coatMat = physMat(guest
     ? { color: GUEST_LOOK.him.suit, roughness: leatherGuest ? 0.24 : 0.52, clearcoat: leatherGuest ? 0.92 : 0.5, clearcoatRoughness: leatherGuest ? 0.16 : 0.3, sheen: 0.55, sheenColor: new THREE.Color(GUEST_LOOK.him.suitLight), sheenRoughness: 0.28 }
     : { color: COAT, roughness: 0.54, sheen: 0.85, sheenColor: new THREE.Color(CHAR.coatLight), sheenRoughness: 0.42, map: clothWeave('tweed', 5), normalMap: surfaceNormal('tweed', 4), normalScale: new THREE.Vector2(0.5, 0.5) });
-  // the birthday guest's blocky look (src/mahshid-blocky.js): a rounded jacket, a bowl cut, dot eyes
+  // Keep a lightweight rig-safe fallback while Mahshid's reference GLB loads; the GLB replaces this body only
+  // in the nocturnal birthday edition (see loadReferenceMahshid below).
   const blocky = !!(guest && GUEST_LOOK.him.blocky);
   const denimGuest = guest && GUEST_LOOK.him.denim;
   const pantsMat = blocky ? blockyJeansMaterial() : physMat(denimGuest

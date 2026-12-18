@@ -1,11 +1,10 @@
-// Mahshid's blocky look for the birthday edition (nocturnal-think only), after the reference avatar:
-// a round head under a flat bowl cut, two long side strands, dot eyes with a small smile and pink
-// cheeks, a black jacket over a white shirt with a red-and-white striped tie, pale straight jeans,
-// black sneakers with white soles, a burgundy strap, and a red gift box in her hand.
+// Lightweight procedural fallback for Mahshid while the nocturnal edition's photo-inspired GLB loads.
+// It keeps the essential black jacket, pale denim and burgundy shoulder-bag palette; the finished likeness,
+// detailed clothes and long striped ribbon are authored in tools/nocturnal-media/build-reference-character.mjs.
 //
 // Only the meshes inside her existing rig groups are rebuilt here. The groups (boy, boyBody, boyHead,
-// hips, knees, freeArm, innerHand) and their names stay where characters.js put them, so the walk,
-// the pose, the blink and the outfit code keep working on the same objects.
+// hips, knees, freeArm, innerHand) and their names stay where characters.js put them, so movement,
+// blinking, outfit state and hand interactions remain usable if the asset request fails.
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { physMat } from './charmats.js';

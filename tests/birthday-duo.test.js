@@ -74,7 +74,7 @@ test('Fatemeh alone gets the gothic face, a closed sweetheart bodice with a tatt
   assert.match(likeness, /L\.eyeliner/);
 });
 
-test('Mahshid has the blocky reference look, and only she does', async () => {
+test('the loading fallback stays scoped to Mahshid, and the reference GLB replaces it only for her', async () => {
   const { GUEST_LOOK } = await import('../src/nocturnal-guest.js');
   const blocky = readFileSync(new URL('../src/mahshid-blocky.js', import.meta.url), 'utf8');
   assert.equal(GUEST_LOOK.him.blocky, true);
