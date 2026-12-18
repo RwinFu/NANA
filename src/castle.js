@@ -113,6 +113,9 @@ function makeRoseWindowTexture(theme = castleTheme) {
 }
 
 export function buildCastle(scene, track) {
+  // The moonlit gothic house drops the storybook sweetness on the outside: no candy stripes, rose bushes,
+  // garlands, blossom wreaths, topiary hearts or balloons. Its stone, slate and crescent carry the look.
+  const gothic = castleTheme.style === 'moonlit-gothic';
   // The stone carries its map in metres (see castle-stone.js), so a tower and a wall show the same
   // size blocks. The tiled roofs reuse the town's roof map, tinted.
   const details = castleTheme.details;
@@ -153,10 +156,10 @@ export function buildCastle(scene, track) {
   };
   // A window: a glowing pane, a gold arch above it and a stone sill below it. The frame is built
   // around the origin and turned, so a window can also sit on the side of a round tower.
-  const addWindow = (w, h, x, y, z, rotY = 0) => {
+  const addWindow = (w, h, x, y, z, rotY = 0, glow = null) => {
     const glass = leadedGlass(2, 3);
     const mat = track(new THREE.MeshStandardMaterial({
-      color: '#120e0c', emissive: dimWin.clone(), emissiveIntensity: 1, emissiveMap: glass.emissiveMap,
+      color: '#120e0c', emissive: (glow ?? dimWin).clone(), emissiveIntensity: 1, emissiveMap: glass.emissiveMap,
       normalMap: glass.normalMap, normalScale: new THREE.Vector2(0.7, 0.7), roughness: 0.35, fog: false, side: THREE.DoubleSide,
     }));
     const group = new THREE.Group();
@@ -211,6 +214,7 @@ export function buildCastle(scene, track) {
 
   const pennants = [];
   const addPennant = (x, y, z, w = 0.75) => {
+    if (castleTheme.style === 'moonlit-gothic') return; // the pink pennants belong to the storybook house
     const pole = add(new THREE.CylinderGeometry(0.03, 0.03, 1.2, 6), gold, x, y + 0.6, z);
     pole.userData.skip = true;
     const flag = track(new THREE.Mesh(new THREE.PlaneGeometry(w, w * 0.45, 6, 1), flagMat));
@@ -265,7 +269,7 @@ export function buildCastle(scene, track) {
     const roofH = h * (castleTheme.style === 'moonlit-gothic' ? 0.62 : roofScale);
     add(cone(new THREE.ConeGeometry(r * 1.22, roofH, 32), r * 1.22, roofH), roof, x, h + roofH / 2, z);
     // a spiral of candy stripe wound round the spire: what makes it read as a storybook tower
-    {
+    if (!gothic) {
       const turns = 4.5;
       const steps = 60;
       const pts = [];
@@ -412,8 +416,11 @@ export function buildCastle(scene, track) {
     add(new THREE.CylinderGeometry(0.05, 0.05, 0.9, 8), gold, KEEP.x, KEEP.top + keepRoofH + 0.42, KEEP.z);
   }
   addPennant(KEEP.x, KEEP.top + keepRoofH, KEEP.z, 1.1);
-  [-1.0, 0, 1.0].forEach((x) => addWindow(0.5, 1.1, x, 11.6, KEEP.z + KEEP.r + 0.02));
-  [-1.0, 0, 1.0].forEach((x) => addWindow(0.5, 1.1, x, 15.6, KEEP.z + KEEP.r + 0.02));
+  // Moonlit gothic: the keep's middle column is the one lit window of each row, a candle in amber, so the
+  // tower reads from the garden as the one warm thing in the night (the candle column of the birthday show).
+  const CANDLE_GLOW = new THREE.Color('#ffb866');
+  [-1.0, 0, 1.0].forEach((x, i) => addWindow(0.5, 1.1, x, 11.6, KEEP.z + KEEP.r + 0.02, 0, gothic && i === 1 ? CANDLE_GLOW : null));
+  [-1.0, 0, 1.0].forEach((x, i) => addWindow(0.5, 1.1, x, 15.6, KEEP.z + KEEP.r + 0.02, 0, gothic && i === 1 ? CANDLE_GLOW : null));
   // Stained-glass rose window between the two rows of windows, framed in silver or warm metal
   const roseZ = KEEP.z + KEEP.r + 0.03;
   add(new THREE.CircleGeometry(0.6, 48), roseGlass, 0, 13.6, roseZ);
@@ -532,7 +539,7 @@ export function buildCastle(scene, track) {
     [-TOWERS[0].x + 1.6, 1.8], [TOWERS[0].x - 1.6, 1.8],
     [-6.5, 1.5], [6.5, 1.5], [-2.4, 2.0], [2.4, 2.0],
   ];
-  roseSpots.forEach(([x, z]) => {
+  if (!gothic) roseSpots.forEach(([x, z]) => {
     add(new THREE.SphereGeometry(0.55, 18, 14), leaf, x, 0.35, z);
     for (let i = 0; i < 9; i += 1) {
       const a = (i / 9) * Math.PI * 2;
@@ -541,7 +548,7 @@ export function buildCastle(scene, track) {
   });
 
   // A garland of foliage and roses round the door arch, tied at both ends with a gold ribbon bow
-  {
+  if (!gothic) {
     const archR = LAYOUT.doorHalfWidth + 0.2; // the pink arch's radius, from world.js
     const leafRand = seeded(29);
     for (let i = 0; i <= 26; i += 1) {
@@ -623,7 +630,7 @@ export function buildCastle(scene, track) {
   }
 
   // A wreath of blossom round the foot of every tower, and two topiary hearts either side of the path
-  {
+  if (!gothic) {
     const bloomGeo = new THREE.SphereGeometry(0.11, 8, 6);
     const blooms = [];
     TOWERS.forEach((tw) => {
@@ -651,13 +658,14 @@ export function buildCastle(scene, track) {
     });
   }
 
-  // Balloons tied to the front of the castle: a bunch either side of the door, bobbing
+  // Balloons tied to the front of the castle: a bunch either side of the door, bobbing (storybook only)
   const balloons = [];
   const balloonGeo = new THREE.SphereGeometry(0.28, 16, 14);
   [
     [-2.05, 2.0, 0.9, details.balloons[0]], [-2.25, 2.45, 0.85, details.balloons[1]], [-1.8, 2.6, 0.95, details.balloons[2]],
     [2.05, 2.0, 0.9, details.balloons[3]], [2.25, 2.45, 0.85, details.balloons[4]], [1.8, 2.6, 0.95, details.balloons[5]],
   ].forEach(([x, y, z, color], i) => {
+    if (gothic) return;
     const mat = track(new THREE.MeshStandardMaterial({ color, roughness: 0.35, metalness: 0.05 }));
     const balloon = new THREE.Mesh(balloonGeo, mat);
     balloon.scale.set(1, 1.18, 1);

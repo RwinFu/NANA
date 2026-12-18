@@ -28,7 +28,7 @@ test('the nocturnal birthday castle uses bright cool stone, silver, violet glass
   assert.notDeepEqual(moonlit.stone, STORYBOOK_STONE);
   assert.ok(Object.entries(moonlit.stone).every(([name, color]) => luminance(color) > 0.45), 'moonlit stone stays readable at night');
   assert.equal(moonlit.metal, '#d6d4e2');
-  assert.equal(moonlit.door.glass, '#9a83b5');
-  assert.equal(moonlit.door.glow, '#ffc88f');
+  assert.equal(moonlit.door.glass, '#8a78c2'); // the gothic door: violet lancet glass
+  assert.equal(moonlit.door.glow, '#ffb866'); // and the candle light behind it
   assert.equal(moonlit.details.windowBright, '#ffd3a1');
 });
