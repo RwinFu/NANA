@@ -11,6 +11,16 @@
 import * as THREE from 'three';
 import { LAYOUT } from './world.js';
 
+// The hall's own lights go down when the door opens, and come back up as the candles are lit.
+export const HALL_LIGHT = Object.freeze({ dark: 0.06, from: 0.9, to: 8.2 });
+
+// 0 at the door, 1 once the hall is fully lit. Pure, so the timing can be tested.
+export function hallLightAt(L) {
+  const k = Math.min(1, Math.max(0, (L - HALL_LIGHT.from) / (HALL_LIGHT.to - HALL_LIGHT.from)));
+  const e = k * k * (3 - 2 * k);
+  return HALL_LIGHT.dark + (1 - HALL_LIGHT.dark) * e;
+}
+
 export const CANDLE_TIMING = Object.freeze({
   darkEnd: 1.2, // the hall is dark, the candles start
   candleGap: 0.36, // seconds between two candles on the wall
@@ -272,15 +282,7 @@ export function createCandleShow(scene) {
     stars.push({ sprite: s, angle: (i / STAR_COUNT) * Math.PI * 2 });
   }
 
-  // ---- the words and the veil (DOM, so the text is crisp and in the house's own font) -----------
-  const veil = document.createElement('div');
-  veil.setAttribute('aria-hidden', 'true');
-  // The veil only dims the first beat (the hall is still dark). It lifts before the first candle is lit,
-  // so the candles are seen against the hall, not against a black screen.
-  Object.assign(veil.style, {
-    position: 'fixed', inset: '0', background: 'radial-gradient(ellipse at 50% 60%, rgba(10,8,18,0.35), rgba(5,4,10,0.85))',
-    opacity: '0', pointerEvents: 'none', transition: 'opacity 0.9s ease', zIndex: '40',
-  });
+  // ---- the words (DOM, so the text is crisp and in the house's own font) -------------------------
   const banner = document.createElement('div');
   banner.textContent = 'تولدتون مبارک!';
   Object.assign(banner.style, {
@@ -290,10 +292,15 @@ export function createCandleShow(scene) {
   });
 
   // ---- state -------------------------------------------------------------------------------------
-  const state = { active: false, done: false, local: 0, lastLook: new THREE.Vector3(), start: null, startLook: null };
+  const state = { active: false, done: false, local: 0, lastLook: new THREE.Vector3(), start: null, startLook: null, lights: [] };
   const targetLook = new THREE.Vector3(CAKE_AT.x, 1.35, CAKE_AT.z);
   const pos = new THREE.Vector3();
   const look = new THREE.Vector3();
+
+  function applyHallLight(L) {
+    const f = hallLightAt(L);
+    for (const { light, base } of state.lights) light.intensity = base * f;
+  }
 
   function start(camera, t) {
     if (state.active || state.done) return;
@@ -301,11 +308,13 @@ export function createCandleShow(scene) {
     state.local = 0;
     state.start = camera.position.clone();
     state.startLook = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion).add(camera.position);
-    document.body.appendChild(veil);
     document.body.appendChild(banner);
-    requestAnimationFrame(() => {
-      veil.style.opacity = '0.9';
+    // the hall's own lights: remember them, and bring them down for the door
+    state.lights = [];
+    scene.traverse((o) => {
+      if (o.isLight && !o.userData.noDim) state.lights.push({ light: o, base: o.intensity });
     });
+    applyHallLight(0);
     state.t0 = t;
   }
 
@@ -359,9 +368,9 @@ export function createCandleShow(scene) {
       s.sprite.scale.setScalar(0.32 * (0.85 + 0.15 * Math.sin(t * 3 + s.angle * 4)));
     }
 
-    // the veil and the words
+    // the hall comes up with the candles; the words come on after the cake
+    applyHallLight(L);
     if (L >= CANDLE_TIMING.reveal) banner.style.opacity = '1';
-    if (L >= CANDLE_TIMING.darkEnd) veil.style.opacity = '0';
 
     // the camera: a glide from the door to a point beside the cake, then a slow arc round it while it dollies in.
     // It always stays on a circle round the cake, so it never passes through the cake or the stand.
@@ -391,9 +400,8 @@ export function createCandleShow(scene) {
     state.active = false;
     state.done = true;
     banner.style.opacity = '0';
-    veil.style.opacity = '0';
+    for (const { light, base } of state.lights) light.intensity = base;
     setTimeout(() => {
-      veil.remove();
       banner.remove();
     }, 1300);
     for (const s of stars) s.sprite.visible = false;
@@ -407,7 +415,6 @@ export function createCandleShow(scene) {
     get done() { return state.done; },
     get lastLook() { return state.lastLook; },
     dispose() {
-      veil.remove();
       banner.remove();
       disposables.forEach((o) => o.dispose?.());
     },

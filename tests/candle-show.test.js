@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { CANDLE_TIMING, WALL_CANDLE_COUNT, candleLitAt } from '../src/candle-show.js';
+import { CANDLE_TIMING, WALL_CANDLE_COUNT, candleLitAt, hallLightAt, HALL_LIGHT } from '../src/candle-show.js';
 
 // «هزار شمع» is the birthday hall's show: the order of its beats is the whole idea, so it is held here.
 
@@ -41,4 +41,17 @@ test('the camera is never pushed through the cake: points inside the clearance a
   assert.deepEqual([far.x, far.y, far.z], [1.2, 2.2, -19], 'a point already clear of the cake is left alone');
   const centre = keepClear(new Vector3(0, 1, -24));
   assert.ok(Math.hypot(centre.x, centre.z + 24) >= 3.39, 'a point at the very centre is still pushed out');
+});
+
+test('the hall starts dark when the door opens and comes up as the candles are lit', () => {
+  assert.ok(hallLightAt(0) <= 0.1, 'the hall is dark at the door');
+  assert.equal(hallLightAt(HALL_LIGHT.to + 1), 1, 'the hall is fully lit once the cake is lit');
+  let prev = -Infinity;
+  for (let L = 0; L <= 10; L += 0.25) {
+    const v = hallLightAt(L);
+    assert.ok(v >= prev - 1e-9, `the light goes down at ${L}s`);
+    prev = v;
+  }
+  assert.ok(HALL_LIGHT.from < candleLitAt(0) + 1, 'the light starts to rise as the first candle is lit');
+  assert.ok(HALL_LIGHT.to <= CANDLE_TIMING.cakeLit + 0.5, 'the hall is lit by the time the cake is lit');
 });

@@ -83,6 +83,7 @@ export function addGothicNight(scene) {
 
   // ---- 1. storm: a cold ambient flash that blooms and fades ----------------------------------
   const flash = new THREE.AmbientLight('#dfe6ff', 0);
+  flash.userData.noDim = true; // the candle show's hall dimming leaves the storm alone
   scene.add(flash);
   let nextFlash = 6;
   let flashLevel = 0;
