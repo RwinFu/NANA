@@ -51,8 +51,10 @@ test('the opening chart is a short, unscored introduction with the trade mechani
   assert.equal(PHISHING_EVENT.atSeconds, 22);
   assert.ok(PHISHING_EVENT.atSeconds < DUEL.seconds, 'the story waits for a full chart round');
   assert.match(source, /چارت فقط مقدمه‌ی کوتاهِ قصه است، نه مسابقه/);
-  assert.match(source, /پیام رضا وسط چارت می‌رسد/);
-  assert.match(source, /دیگر به چارت برنمی‌گردید/);
+  const titleStart = source.indexOf('function showTitle()');
+  const titleEnd = source.indexOf('function currentTurn()', titleStart);
+  const titleCopy = source.slice(titleStart, titleEnd);
+  assert.doesNotMatch(titleCopy, /رضا|پیام|برنمی‌گردید/, 'the chart intro gives away the story interruption');
   assert.match(source, /شروع مقدمه‌ی چارت/);
   assert.match(source, /۱٬۰۰۰ دلار خیالی/, 'the starting balance is not explained');
   assert.match(source, /«خرید» یعنی پیش‌بینیِ بالا رفتن/);
@@ -93,7 +95,7 @@ test('the exchange-inspired screen stays fictional, responsive, and uses the sup
     'the market UI makes a real exchange link or request');
 });
 
-test('the in-game Teams lure uses Reza’s photo, staggered messages, and an ordered co-op portal', () => {
+test('the anonymous Teams alert keeps Reza hidden until his staggered chat appears, then opens the co-op portal', () => {
   assert.equal(PHISHING_EVENT.atSeconds, 22);
   assert.deepEqual([...PHISHING_EVENT.chartAnomalyAtSeconds], [17.7, 20.2]);
   assert.equal(PHISHING_EVENT.chartAnomalyDurationSeconds, 0.38);
@@ -132,12 +134,16 @@ test('the in-game Teams lure uses Reza’s photo, staggered messages, and an ord
   assert.equal(rezaImage.readUInt32BE(16), 640, 'the supplied 640px portrait was unexpectedly altered');
   assert.equal('autoRecoverySeconds' in PHISHING_EVENT, false, 'a timer can bypass the two safe actions');
   assert.match(source, /Microsoft Teams/);
-  assert.match(source, /Reza Pirghomi\s*<small>posted a new message<\/small>/);
+  assert.match(source, /Reza Pirghomi <small>\$\{\[/, 'Reza is not identified in the actual chat');
   const toastStart = source.indexOf('<section class="duel-phish-toast"');
   const toastEnd = source.indexOf('</section>', toastStart) + '</section>'.length;
   const toastMarkup = source.slice(toastStart, toastEnd);
   assert.ok(toastStart >= 0 && toastEnd > toastStart, 'the fake Teams prompt is missing');
   assert.match(toastMarkup, /aria-modal="true"/);
+  assert.match(toastMarkup, /اعلان شب‌چارت/);
+  assert.match(toastMarkup, /یک اعلان غیرمنتظره/);
+  assert.doesNotMatch(toastMarkup, /۲۰۰ دلار|واریزیِ اضافه/, 'the alert reveals the twist before the story message arrives');
+  assert.doesNotMatch(toastMarkup, /Reza|رضا|پیام رضا/, 'the sender is revealed before the actual chat arrives');
   assert.match(toastMarkup, /data-phish-action="claim"/, 'there is no required in-game lure button');
   assert.doesNotMatch(toastMarkup, /data-phish-action="(?:report|dismiss)"/, 'the lure can be skipped before the glitch');
 
@@ -183,6 +189,7 @@ test('the in-game Teams lure uses Reza’s photo, staggered messages, and an ord
   assert.match(phishingAdvanceSource, /if \(phishingElapsed >= PHISHING_EVENT\.terminalSceneSeconds && incidentCard\.hidden\) \{[\s\S]*incidentEl\.removeAttribute\('aria-hidden'\);\s*incidentCard\.hidden = false/);
   assert.match(phishingAdvanceSource, /if \(!incidentCard\.hidden\) \{[\s\S]*syncPhishingChat\(messageElapsed\)/);
   assert.match(phishingAdvanceSource, /messageElapsed = Math\.max\(0, phishingElapsed - PHISHING_EVENT\.terminalSceneSeconds\)/);
+  assert.match(phishingAdvanceSource, /یک پیام تازه در گفت‌وگو ظاهر شد/);
   assert.match(source, /phishingElapsed >= PHISHING_EVENT\.puzzlePromptSeconds/);
   assert.match(source, /function completeIncidentPuzzle\(button\)/);
   assert.match(source, /button\?\.dataset\.puzzleAnswer !== '1C'/);

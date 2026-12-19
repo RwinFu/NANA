@@ -2945,3 +2945,74 @@ dialog.lantern-sheet {
   .chart-duel .duel-puzzle-actions button.is-wrong { animation: none !important; }
   .chart-duel .duel-terminal-code-pattern { transition: none !important; }
 }
+
+
+/* Birthday character selector: illustrated portraits replace the poorly composed source-photo crops. */
+#person-row .person-nocturnal {
+  width: 128px;
+  min-height: 158px;
+  padding: 10px 9px 11px;
+  gap: 9px;
+  border-radius: 18px;
+  background: linear-gradient(155deg, rgba(38, 24, 50, .82), rgba(15, 17, 31, .82));
+  border-color: rgba(235, 220, 255, .2);
+}
+#person-row .person-nocturnal .person-art.person-illustration {
+  width: 92px;
+  height: 110px;
+  overflow: hidden;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 242, 228, .42);
+  background: #171320;
+  box-shadow: 0 7px 22px rgba(0, 0, 0, .38);
+}
+#person-row .person-nocturnal .person-art.person-illustration svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  fill: initial;
+  stroke: none;
+}
+#person-row .person-nocturnal .person-name {
+  font-size: 15px;
+  line-height: 1.5;
+}
+#person-row .person-nocturnal.person-her[aria-pressed='true'] {
+  border-color: #d7b6ff;
+  box-shadow: 0 0 0 1px #d7b6ff, 0 12px 30px rgba(142, 94, 195, .28);
+}
+#person-row .person-nocturnal.person-him[aria-pressed='true'] {
+  border-color: #e7bd7b;
+  box-shadow: 0 0 0 1px #e7bd7b, 0 12px 30px rgba(174, 123, 65, .25);
+}
+#person-row .person-nocturnal:focus-visible {
+  outline: 3px solid #fff0c8;
+  outline-offset: 3px;
+}
+@media (max-width: 760px) {
+  #person-row { gap: 11px; }
+  #person-row .person-nocturnal {
+    width: clamp(112px, 38vw, 128px);
+    min-height: 150px;
+    padding: 8px 7px 9px;
+  }
+  #person-row .person-nocturnal .person-art.person-illustration {
+    width: min(27vw, 92px);
+    height: min(32vw, 110px);
+  }
+}
+
+/* The pre-incident market alert is intentionally anonymous; Reza appears only when his actual chat arrives. */
+.chart-duel .duel-notice-avatar {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, .55);
+  color: #fff3d4;
+  background: radial-gradient(circle at 35% 25%, #7e7cbb, #35334f 72%);
+  box-shadow: 0 2px 8px rgba(14, 12, 35, .32);
+  font-size: 20px;
+}

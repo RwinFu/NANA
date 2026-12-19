@@ -115,13 +115,76 @@ const PERSON_ART = {
   her: '<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="12.6" r="6.2" /><path d="M24 20.4c-4.8 0-7.4 3.6-8.2 8.6L13.6 41.5h20.8l-2.2-12.5c-.8-5-3.4-8.6-8.2-8.6Z" /></svg>',
 };
 
+// Illustrated, character-specific portraits for the birthday selector. The source photographs stay in the
+// memory gallery; these portrait cards are composed for the small vertical selector rather than cropped from
+// unrelated photo moments.
+const NOCTURNAL_PERSON_ART = {
+  her: [
+    '<svg viewBox="0 0 120 144" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">',
+    '<defs>',
+    '<linearGradient id="fatemeh-bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#24152e"/><stop offset=".58" stop-color="#49304f"/><stop offset="1" stop-color="#111326"/></linearGradient>',
+    '<linearGradient id="fatemeh-skin" x1=".2" y1="0" x2=".8" y2="1"><stop stop-color="#f2d6d2"/><stop offset="1" stop-color="#c59b9c"/></linearGradient>',
+    '<linearGradient id="fatemeh-hair" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#050509"/><stop offset=".55" stop-color="#17141c"/><stop offset="1" stop-color="#30242e"/></linearGradient>',
+    '<pattern id="fatemeh-check" width="9" height="9" patternUnits="userSpaceOnUse"><path d="M0 0H9M0 0V9" stroke="#a99aa9" stroke-width=".8" opacity=".42"/></pattern>',
+    '</defs>',
+    '<rect width="120" height="144" rx="14" fill="url(#fatemeh-bg)"/>',
+    '<circle cx="94" cy="25" r="17" fill="#d9b8ec" opacity=".16"/><circle cx="99" cy="21" r="11" fill="#f3e5ff" opacity=".82"/>',
+    '<circle cx="18" cy="27" r="1.5" fill="#f4d9ff"/><circle cx="31" cy="14" r="1" fill="#f4d9ff"/>',
+    '<path d="M13 144C12 112 18 91 28 76C21 53 24 25 43 14C61 2 89 12 99 35C108 54 103 83 96 99C108 116 111 128 111 144Z" fill="url(#fatemeh-hair)"/>',
+    '<path d="M20 144C20 119 27 104 42 98H78C95 106 101 122 101 144Z" fill="#111016"/>',
+    '<path d="M20 144C20 119 27 104 42 98H78C95 106 101 122 101 144Z" fill="url(#fatemeh-check)" opacity=".8"/>',
+    '<path d="M43 91L41 109L60 123L79 108L76 91Z" fill="url(#fatemeh-skin)"/>',
+    '<path d="M29 52C31 29 44 20 61 20C82 20 92 37 89 62C87 85 75 101 59 101C42 100 28 79 29 52Z" fill="url(#fatemeh-skin)"/>',
+    '<path d="M25 57C22 30 39 11 62 12C88 13 99 34 94 58C89 45 84 39 76 34C63 42 46 43 31 39Z" fill="url(#fatemeh-hair)"/>',
+    '<path d="M30 43C21 57 23 84 31 104C20 98 15 79 18 59C19 40 27 23 40 15Z" fill="#09080d"/>',
+    '<path d="M84 37C100 53 99 88 88 109C103 102 108 79 103 57C100 38 90 23 77 17Z" fill="#0b0910"/>',
+    '<path d="M39 61Q47 56 54 61M67 61Q75 56 82 61" fill="none" stroke="#211820" stroke-width="2.4" stroke-linecap="round"/>',
+    '<ellipse cx="47" cy="66" rx="3.1" ry="2.2" fill="#17121a"/><ellipse cx="74" cy="66" rx="3.1" ry="2.2" fill="#17121a"/>',
+    '<circle cx="47" cy="66" r="9" fill="none" stroke="#bca7b7" stroke-width="1.2"/><circle cx="74" cy="66" r="9" fill="none" stroke="#bca7b7" stroke-width="1.2"/><path d="M56 65H65" stroke="#bca7b7" stroke-width="1.2"/>',
+    '<path d="M60 69L57 78L62 79" fill="none" stroke="#a87e82" stroke-width="1.4" stroke-linecap="round"/>',
+    '<path d="M53 87Q60 91 67 86" fill="none" stroke="#743e51" stroke-width="2.2" stroke-linecap="round"/>',
+    '<circle cx="77" cy="80" r="1.7" fill="#4a2837"/>',
+    '<path d="M27 109L37 101M93 109L83 101" stroke="#6b596c" stroke-width="1.2" opacity=".8"/>',
+    '<path d="M42 110L60 126L78 110" fill="none" stroke="#8e7c91" stroke-width="1.2" opacity=".65"/>',
+    '<circle cx="30" cy="94" r="2" fill="#d5b6d2"/><circle cx="90" cy="94" r="2" fill="#d5b6d2"/>',
+    '</svg>',
+  ].join(''),
+  him: [
+    '<svg viewBox="0 0 120 144" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">',
+    '<defs>',
+    '<linearGradient id="mahshid-bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#1b2926"/><stop offset=".55" stop-color="#465044"/><stop offset="1" stop-color="#171c24"/></linearGradient>',
+    '<linearGradient id="mahshid-skin" x1=".15" y1="0" x2=".8" y2="1"><stop stop-color="#d7a58f"/><stop offset="1" stop-color="#9d6d61"/></linearGradient>',
+    '<linearGradient id="mahshid-hair" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#171313"/><stop offset=".5" stop-color="#30221e"/><stop offset="1" stop-color="#554038"/></linearGradient>',
+    '<linearGradient id="mahshid-leather" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#08090c"/><stop offset=".5" stop-color="#24252a"/><stop offset="1" stop-color="#101116"/></linearGradient>',
+    '</defs>',
+    '<rect width="120" height="144" rx="14" fill="url(#mahshid-bg)"/>',
+    '<circle cx="93" cy="24" r="19" fill="#e9c27d" opacity=".13"/>',
+    '<path d="M15 144C14 116 19 96 35 88H85C102 98 107 119 106 144Z" fill="url(#mahshid-leather)"/>',
+    '<path d="M47 89L43 109L60 122L77 108L73 88Z" fill="url(#mahshid-skin)"/>',
+    '<path d="M27 49C29 25 45 14 64 16C88 18 96 37 91 66C88 91 75 105 59 103C42 101 27 79 27 49Z" fill="url(#mahshid-skin)"/>',
+    '<path d="M22 64C16 39 27 14 53 10C80 5 100 24 100 51C99 67 96 83 88 99C88 78 83 58 75 44C59 50 42 48 29 41C30 52 28 73 32 91C24 84 20 75 22 64Z" fill="url(#mahshid-hair)"/>',
+    '<path d="M29 36C41 17 61 12 78 21C64 18 51 24 42 34C36 41 33 51 32 61C28 54 27 44 29 36Z" fill="#120f10"/>',
+    '<path d="M39 61Q47 57 54 61M67 61Q75 57 82 61" fill="none" stroke="#49312b" stroke-width="2.5" stroke-linecap="round"/>',
+    '<ellipse cx="47" cy="66" rx="3" ry="2.2" fill="#211915"/><ellipse cx="74" cy="66" rx="3" ry="2.2" fill="#211915"/>',
+    '<path d="M60 69L57 78L62 80" fill="none" stroke="#98695f" stroke-width="1.5" stroke-linecap="round"/>',
+    '<path d="M53 88Q60 91 67 87" fill="none" stroke="#85494a" stroke-width="2" stroke-linecap="round"/>',
+    '<path d="M18 121L45 100L59 116L75 100L103 122" fill="none" stroke="#696a70" stroke-width="2" opacity=".75"/>',
+    '<path d="M44 103L60 120L77 103" fill="none" stroke="#9a8b7b" stroke-width="1.2" opacity=".7"/>',
+    '<path d="M60 120V143" stroke="#c1a477" stroke-width="1.2" opacity=".7"/>',
+    '<path d="M35 105L29 132M84 105L92 132" stroke="#4e4b4d" stroke-width="1.3"/>',
+    '<path d="M20 112L36 100M100 112L84 100" stroke="#8c7966" stroke-width="1.2" opacity=".7"/>',
+    '<circle cx="28" cy="92" r="2" fill="#d6b77d"/><circle cx="92" cy="92" r="2" fill="#d6b77d"/>',
+    '</svg>',
+  ].join(''),
+};
+
 if (house.person) {
   // The two cards. A ring on the one chosen, and the couple in front of the castle is told which way round it
   // stands before anyone walks (see setSwap in src/characters.js): the choice is visible while it is being made.
   GUEST_AS.forEach((who) => {
     const btn = document.createElement('button');
     btn.type = 'button';
-    btn.className = `person person-${who}`;
+    btn.className = `person person-${who}${edition.id === 'nocturnal-think' ? ' person-nocturnal' : ''}`;
     btn.dataset.who = who;
     btn.setAttribute('aria-pressed', String(who === selectedPerson));
     btn.setAttribute('aria-label', GUEST_AS_LABEL[who]);
@@ -129,7 +192,10 @@ if (house.person) {
     art.className = 'person-art';
     art.setAttribute('aria-hidden', 'true');
     const personImage = edition.personImages?.[who];
-    if (personImage) {
+    if (edition.id === 'nocturnal-think' && NOCTURNAL_PERSON_ART[who]) {
+      art.innerHTML = NOCTURNAL_PERSON_ART[who];
+      art.classList.add('person-illustration');
+    } else if (personImage) {
       const portrait = document.createElement('img');
       portrait.src = personImage;
       portrait.alt = '';

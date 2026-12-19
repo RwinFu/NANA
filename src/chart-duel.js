@@ -725,14 +725,14 @@ export function createChartDuel({ onDone = () => {}, onDeparture = () => {}, see
         <span class="duel-teams-more" aria-hidden="true">···</span>
       </header>
       <div class="duel-phish-body">
-        ${rezaAvatarMarkup()}
+        <span class="duel-notice-avatar" aria-hidden="true">✦</span>
         <div class="duel-phish-copy">
-          <strong id="duel-phish-sender">Reza Pirghomi <small>posted a new message</small></strong>
-          <p>واریزیِ اضافه‌ی ۲۰۰ دلاری برات آماده‌ست؛ برای دیدن جزئیات، دریافتش کن.</p>
+          <strong id="duel-phish-sender">اعلان شب‌چارت <small>اعلان جدید</small></strong>
+          <p>یک اعلان غیرمنتظره برای حساب نمایشی شما ثبت شده؛ برای دیدن جزئیات، انتخابش کنید.</p>
           <div class="duel-phish-actions">
-            <button type="button" data-phish-action="claim"><span>دریافت ۲۰۰ دلار</span><small>مشاهده‌ی واریزی</small></button>
+            <button type="button" data-phish-action="claim"><span>مشاهده‌ی اعلان</span><small>باز کردن جزئیات</small></button>
           </div>
-          <small class="duel-phish-footnote" id="duel-phish-hint" aria-live="polite">برای ادامه، روی دریافت واریزی بزن.</small>
+          <small class="duel-phish-footnote" id="duel-phish-hint" aria-live="polite">برای دیدن جزئیات، اعلان را انتخاب کنید.</small>
         </div>
       </div>
     </section>
@@ -950,7 +950,7 @@ export function createChartDuel({ onDone = () => {}, onDeparture = () => {}, see
       <p class="candle-kicker">پیدا کردن سیگنال</p>
       <div class="candle-emblem" aria-hidden="true">📈</div>
       <h1>چارتِ شب</h1>
-      <p class="candle-copy">چارت فقط مقدمه‌ی کوتاهِ قصه است، نه مسابقه؛ این بخش برنده و بازنده ندارد. با هم قیمت را دنبال کنید: «خرید» یعنی پیش‌بینیِ بالا رفتن و «فروش» یعنی پایین‌آمدن. پیام رضا وسط چارت می‌رسد و بعد از آن دیگر به چارت برنمی‌گردید.</p>
+      <p class="candle-copy">چارت فقط مقدمه‌ی کوتاهِ قصه است، نه مسابقه؛ این بخش برنده و بازنده ندارد. با هم قیمت را دنبال کنید: «خرید» یعنی پیش‌بینیِ بالا رفتن و «فروش» یعنی پایین‌آمدن.</p>
       <div class="duel-keys">
         ${seats.map((s) => `<div style="--seat:${s.colour}">${faceMarkup(s.id, s.name)}<strong>${s.name}</strong><span>${s.hint}</span></div>`).join('')}
       </div>
@@ -960,7 +960,7 @@ export function createChartDuel({ onDone = () => {}, onDeparture = () => {}, see
         <li>هر موقعیت با پایان نوبتِ صاحبش بسته می‌شود</li>
         <li>پس از لیکویید، ورود دوباره با ۲۰۰ دلار</li>
       </ul>
-      <p class="duel-hint">بعد از شمارشِ ۳ثانیه‌ای، هر ۱۰ ثانیه نوبت عوض می‌شود؛ فقط بازیکن فعال معامله می‌کند. پیام رضا وسط همین مقدمه می‌رسد و ادامه‌ی مسیر را با هم می‌روید.</p>
+      <p class="duel-hint">بعد از شمارشِ ۳ثانیه‌ای، هر ۱۰ ثانیه نوبت عوض می‌شود؛ فقط بازیکن فعال معامله می‌کند.</p>
       <button type="button" class="candle-primary" data-act="start">شروع مقدمه‌ی چارت ✦</button>`;
     panel.querySelector('[data-act="start"]').addEventListener('click', start);
     syncCards();
@@ -998,7 +998,7 @@ export function createChartDuel({ onDone = () => {}, onDeparture = () => {}, see
     phishingShadeEl.hidden = true;
     phishingToastEl.hidden = true;
     phishingToastEl.classList.remove('is-nudge');
-    phishingHint.textContent = 'برای ادامه، روی دریافت واریزی بزن.';
+    phishingHint.textContent = 'برای دیدن جزئیات، اعلان را انتخاب کنید.';
     incidentEl.hidden = true;
     incidentEl.removeAttribute('aria-hidden');
     incidentCard.hidden = true;
@@ -1235,7 +1235,7 @@ export function createChartDuel({ onDone = () => {}, onDeparture = () => {}, see
       if (!phishingOfferNudged && phishingElapsed >= PHISHING_EVENT.offerNudgeSeconds) {
         phishingOfferNudged = true;
         phishingToastEl.classList.add('is-nudge');
-        phishingHint.textContent = 'برای ادامه باید روی «دریافت ۲۰۰ دلار» بزنید.';
+        phishingHint.textContent = 'برای دیدن جزئیات، اعلان را انتخاب کنید.';
       }
       return;
     }
@@ -1257,8 +1257,8 @@ export function createChartDuel({ onDone = () => {}, onDeparture = () => {}, see
 
     if (phishingElapsed >= PHISHING_EVENT.terminalSceneSeconds && incidentCard.hidden) {
       incidentTitle.textContent = 'چارت از نویز بیرون آمد';
-      incidentCopy.textContent = 'ده ثانیه گذشت؛ پیام رضا رسید. چند لحظه به گفت‌وگوی او توجه کنید.';
-      appendIncidentLog('صحنه‌ی کدهای نمایشی تمام شد؛ پیام رضا رسید', phishingElapsed);
+      incidentCopy.textContent = 'یک پیام تازه در گفت‌وگو ظاهر شد. جزئیات را بخوانید.';
+      appendIncidentLog('یک پیام تازه در گفت‌وگو ظاهر شد', phishingElapsed);
       incidentEl.removeAttribute('aria-hidden');
       incidentCard.hidden = false;
       incidentTitle.focus({ preventScroll: true });

@@ -50,6 +50,20 @@ test('birthday-facing copy names Fatemeh and Mahshid without romantic or unrelat
   assert.equal(edition.envelopeTheme, 'moonlit-birthday');
 });
 
+
+test('the birthday character selector uses clear, illustrated portraits instead of the poorly framed source photos', () => {
+  assert.match(main, /const NOCTURNAL_PERSON_ART =/);
+  assert.match(main, /edition\.id === 'nocturnal-think' && NOCTURNAL_PERSON_ART\[who\]/);
+  assert.match(main, /person-illustration/);
+  assert.match(main, /person-nocturnal/);
+  assert.match(main, /fatemeh-check/);
+  assert.match(main, /mahshid-leather/);
+  const styles = read('src/style.css');
+  assert.match(styles, /#person-row \.person-nocturnal \.person-art\.person-illustration/);
+  assert.match(styles, /#person-row \.person-nocturnal\.person-her\[aria-pressed='true'\]/);
+  assert.match(styles, /#person-row \.person-nocturnal\.person-him\[aria-pressed='true'\]/);
+});
+
 test('the birthday page offers friendly hand and dance interactions with birthday-specific copy', () => {
   assert.equal(edition.trips, undefined, 'the memory-trip dialogue and its name fallbacks are not part of this build');
   assert.equal(edition.lantern.storageKey, 'fatemeh-mahshid-birthday-v2:wishes');
