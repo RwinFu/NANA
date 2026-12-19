@@ -119,7 +119,7 @@ function stage(scene) {
 }
 
 // The rockets climb, lose speed, then throw a shell of sparks under gravity.
-function firework(c, age, seed, w, h) {
+export function firework(c, age, seed, w, h) {
   if (age < 0 || age > 3.5) return;
   const x = w * ((seed % 2 ? 0.68 : 0.11) + (seed * 0.137 % 0.21)), y = h * (0.15 + (seed * 0.17 % 0.25));
   const size = Math.min(w * 0.23, h * 0.22);

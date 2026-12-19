@@ -930,6 +930,8 @@ export function buildWorld(scene, camera) {
 
   // Crystal chandeliers: a gold chain, two tiers of candle bulbs and pink crystal drops
   const chandBulbMaterials = [];
+  const candles=[];
+  let lighting=0;
   const chandBulbColor = new THREE.Color(environment.hall.bulb);
   const crystalMat = track(new THREE.MeshStandardMaterial({ color: environment.hall.crystal, emissive: environment.hall.crystalGlow, emissiveIntensity: environment.hall.crystalIntensity, roughness: 0.15, metalness: 0.1 }));
   const chainGeo = track(new THREE.CylinderGeometry(0.025, 0.025, 1, 6));
@@ -957,6 +959,28 @@ export function buildWorld(scene, camera) {
       { r: 1.15, y: -0.55, bulbs: 12 },
       { r: 0.75, y: -1.1, bulbs: 8 },
     ];
+    const royal=edition.id==='nocturnal-think' && z===-19;
+    if(royal){
+      tiers.unshift({r:1.75,y:.16,bulbs:16});
+      const dark=track(new THREE.MeshStandardMaterial({color:0x261726,metalness:.65,roughness:.36}));
+      const gem=track(new THREE.MeshStandardMaterial({color:0xbb87ff,emissive:0x582577,metalness:.3,roughness:.15}));
+      const cut=track(new THREE.OctahedronGeometry(.098));
+      const wax=track(new THREE.CylinderGeometry(.047,.06,.25,9));
+      const cord=points=>group.add(new THREE.Mesh(track(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points),12,.018,5,false)),hallGold));
+      for(const {r,y,bulbs} of tiers){
+        const trim=new THREE.Mesh(ringGeo,dark);
+        trim.position.y=y-.067;trim.rotation.x=Math.PI/2;trim.scale.setScalar(r);group.add(trim);
+        for(let i=0;i<bulbs;i++){
+          const a=2*Math.PI*i/bulbs,x=r*Math.cos(a),v=r*Math.sin(a);
+          const candle=new THREE.Mesh(wax,hallGold);candle.position.set(x,y+.135,v);group.add(candle);
+          const jewel=new THREE.Mesh(cut,i%2?gem:crystalMat);
+          jewel.position.set(x,y-.29,v);jewel.scale.y=i%2?2.45:1.6;group.add(jewel);
+          const b=a+Math.PI*2/bulbs;
+          cord([jewel.position.clone().setY(y),new THREE.Vector3(r*Math.cos((a+b)/2),y-.26,r*Math.sin((a+b)/2)),new THREE.Vector3(r*Math.cos(b),y,r*Math.sin(b))]);
+          if(i%4===0)cord([new THREE.Vector3(0,1.9,0),new THREE.Vector3(x*.42,y+.48,v*.42),new THREE.Vector3(x,y,v)]);
+        }
+      }
+    }
     tiers.forEach((tier) => {
       const ring = new THREE.Mesh(ringGeo, hallGold);
       ring.scale.setScalar(tier.r);
@@ -967,6 +991,11 @@ export function buildWorld(scene, camera) {
         const a = (k / tier.bulbs) * Math.PI * 2;
         const bulb = new THREE.Mesh(bulbGeo, chandBulbMat);
         bulb.position.set(Math.cos(a) * tier.r, tier.y + 0.08, Math.sin(a) * tier.r);
+        if(royal){
+          bulb.position.y=tier.y+.35;
+          bulb.material=track(chandBulbMat.clone());
+          candles.push(markDynamic(bulb));
+        }
         group.add(bulb);
         if (tier.bulbs === 12) {
           const crystal = new THREE.Mesh(dropGeo, crystalMat);
@@ -2170,6 +2199,13 @@ export function buildWorld(scene, camera) {
       accentFrameIndex = selectedFrame.index;
     }
 
+    if(hallProgress>=0)lighting+=dt;
+    candles.forEach((bulb,i)=>{
+      const power=THREE.MathUtils.smoothstep(lighting-i*.065,0,.32);
+      bulb.material.color.copy(chandBulbColor).multiplyScalar(.09+power*1.6);
+      bulb.scale.set(.64,.2+power*(1.55+.18*Math.sin(t*7+i)),.64);
+      bulb.rotation.z=.14*Math.sin(t*4+i);
+    });
     // Hall lights flicker very slightly, like candles
     // The lamp nearest the envelope is a little dimmer, so the envelope's own glow stands out
     hallLights.forEach((light, i) => {

@@ -172,19 +172,19 @@ function drawStoryBloom(ctx, center, width, height, state) {
 
 function drawStoryParticles(ctx, center, width, height, state, time) {
   if (state.bloomOpacity <= 0 || state.bloomProgress <= 0) return;
-  const spread = Math.min(width, height) * 0.22 * state.bloomProgress;
+  const spread = Math.min(width, height) * 0.62 * state.bloomProgress;
   const goldenAngle = Math.PI * (3 - Math.sqrt(5));
 
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
   ctx.shadowColor = '#fff0bf';
   ctx.shadowBlur = 8;
-  for (let i = 0; i < 22; i += 1) {
-    const angle = i * goldenAngle + Math.sin(time / 900 + i) * 0.08;
+  for (let i = 0; i < 66; i += 1) {
+    const angle = i * goldenAngle + Math.sin(time / 640 + i) * 0.08;
     const distance = spread * (0.18 + ((i * 7) % 11) / 11);
     const size = 0.8 + (i % 3) * 0.55;
-    ctx.globalAlpha = state.bloomOpacity * (0.2 + (i % 4) * 0.07);
-    ctx.fillStyle = i % 3 === 0 ? '#fff8df' : '#ffd98d';
+    ctx.globalAlpha = state.bloomOpacity * (0.37 + (i % 4) * 0.11);
+    ctx.fillStyle = i % 3 === 0 ? '#d5a5ff' : '#ffd98d';
     ctx.beginPath();
     ctx.arc(center.x + Math.cos(angle) * distance, center.y + Math.sin(angle) * distance, size, 0, Math.PI * 2);
     ctx.fill();

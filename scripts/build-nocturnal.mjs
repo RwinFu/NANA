@@ -1,6 +1,8 @@
-import { readFile, writeFile, rename, access, readdir } from 'node:fs/promises';
+import { copyFile, readFile, writeFile, rename, access, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 const dist='dist-nocturnal';
+const song='the_neighbourhood_sweater_weather 128.mp3';
+await copyFile(song,join(dist,song));
 await access(join(dist,'nocturnal-guest.html'));
 await rename(join(dist,'nocturnal-guest.html'),join(dist,'index.html'));
 const html=await readFile(join(dist,'index.html'),'utf8');

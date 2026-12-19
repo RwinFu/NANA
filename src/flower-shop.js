@@ -163,6 +163,17 @@ function makeRose({ petalColor = shopPalette.roseDefaultPetal, leafColor = shopP
     petal.rotation.y = a;
     group.add(petal);
   }
+  if(edition.id==='nocturnal-think'){
+    const curl=new THREE.SphereGeometry(.034,9,6);
+    for(let i=0;i<8;i++){
+      const a=i*Math.PI/4;
+      const petal=new THREE.Mesh(curl,petalMat);
+      petal.scale.set(1.13,1.05,.32);
+      petal.position.set(Math.sin(a)*.057,.436+.006*Math.cos(i*3),Math.cos(a)*.057);
+      petal.rotation.set(.43,a,.16,'YXZ');
+      group.add(petal);
+    }
+  }
   // a ribbon tied at the stem
   const knot = new THREE.Mesh(new THREE.TorusGeometry(0.026, 0.009, 6, 10), ribbonMat);
   knot.rotation.x = Math.PI / 2;
@@ -364,6 +375,39 @@ export function buildFlowerShop(scene, track) {
   const bucketMat = track(new THREE.MeshStandardMaterial({ color: shopPalette.bucket, metalness: 0.4, roughness: 0.45 }));
 
   const half = SHOP.halfWidth;
+  if (edition.id==='nocturnal-think') {
+    wood.color.set('#502036');
+    woodDark.color.set('#2a1325');
+    gold.color.set('#e5b774');
+    awningMat.map=track(stripeCanvas('#512040','#311632'));
+    const lamp=track(new THREE.MeshBasicMaterial({color:0xffdfae}));
+    const bead=track(new THREE.SphereGeometry(.041,8,6));
+    const petal=track(new THREE.IcosahedronGeometry(.078,1));
+    const colors=['#992052','#ffd8cf','#bc81ba','#445347'].map(color=>track(new THREE.MeshStandardMaterial({color})));
+    const wire=points=>group.add(new THREE.Mesh(track(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points),36,.017,5,false)),gold));
+    const arch=[];
+    for(let i=0;i<=36;i++){
+      const a=i*Math.PI/36,x=half*Math.cos(a),y=2.16+.74*Math.sin(a);
+      arch.push(new THREE.Vector3(x,y,.49));
+      for(let j=0;j<3;j++){
+        const bud=new THREE.Mesh(petal,colors[(i+j*3)%4]);
+        bud.position.set(x+.063*Math.cos(i*2+j*4),y+.08*Math.sin(i+j*4),.45+.042*j);
+        group.add(bud);
+      }
+      if(i%3===0){
+        const star=new THREE.Mesh(bead,lamp);
+        star.position.set(x,y-.11,.59); group.add(star);
+      }
+    }
+    wire(arch);
+    for(let i=-1;i<=1;i++){
+      const frame=new THREE.Mesh(track(new THREE.TorusGeometry(.24,.018,6,4)),gold);
+      frame.position.set(i*half*.57,.53,.27);group.add(frame);
+      const star=new THREE.Mesh(petal,gold);
+      star.position.set(frame.position.x,.53,.29);star.scale.set(.7,1.55,.65);group.add(star);
+    }
+    for(const y of [.13,.88])wire([-half,0,half].map(x=>new THREE.Vector3(x,y,.27)));
+  }
 
   // counter: a box of planks with a lip and two braces
   const counter = new THREE.Mesh(new THREE.BoxGeometry(half * 2, 1.03, 0.5), wood);
@@ -621,6 +665,12 @@ export function createBouquet(handGroup) {
   function layout() {
     roses.forEach((rose, i) => {
       const slot = bouquetSlot(i, roses.length);
+      if(edition.id==='nocturnal-think'){
+        rose.position.set(.105*Math.sin(slot.rotZ),-.105,-.015);
+        rose.rotation.set(.08*(i%2?1:-1),0,slot.rotZ);
+        rose.scale.setScalar(.87+.05*(i%2));
+        return;
+      }
       rose.position.set(slot.x, slot.y, slot.z);
       rose.rotation.set(slot.rotX, 0, slot.rotZ);
       rose.scale.setScalar(slot.scale);

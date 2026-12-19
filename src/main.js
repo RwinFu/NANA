@@ -39,6 +39,8 @@ import { GLITCH_SECONDS, inSurpriseZone, surpriseReady, createGlitchFx, setEmoji
 import { createBirds } from './birds.js';
 import { composePostcard, canvasToBlob } from './postcard.js';
 import { createRescueGame, showHowTo } from './rescue.js';
+import { firstExit, futurePool } from './future-pool.js';
+import { moonMap } from './moon-map.js';
 import { createChartDuel } from './chart-duel.js';
 import { createStoryBridge } from './story-bridge.js';
 import { house, GUEST_AS, GUEST_AS_DEFAULT, GUEST_AS_LABEL } from './guest.js';
@@ -395,6 +397,10 @@ let introReady = false;
 let introFired = false;
 let nearFrame = -1;
 const audio = createAudio();
+const nightEdition=edition.id==='nocturnal-think';
+const mapHud=nightEdition?moonMap(LAYOUT,releaseLook,TRACK):null;
+let reflection=null, reflected=false;
+
 const fx = createFx($('#fx'));
 const raycaster = new THREE.Raycaster();
 
@@ -1132,6 +1138,7 @@ function playEnding() {
 $('#replay-ending')?.addEventListener('click', playEnding);
 
 function openEnvelope() {
+  hero?.celebrate?.(6);
   if (!envelope || ending || envelope.isBusy || letterView) return;
   if (edition.id === 'nocturnal-think' && !envelope.isOpen) {
     playEnding();
@@ -1767,7 +1774,7 @@ function updateBouquetPose(dt = 0.016) {
 }
 
 function buyFlower() {
-  if (!world?.flowers) return;
+  if (!world?.flowers || reflection) return;
   const result = world.flowers.shop.buy();
   if (result.index < 0) {
     toast(SHOP_EMPTY_LINE, 4000);
@@ -1777,7 +1784,23 @@ function buyFlower() {
   syncBouquet();
   // the rose she keeps is the one she took off the counter: same colour, so the bunch ends up mixed
   const picked = ROSE_COLOURS[(result.index >= 0 ? result.index : 0) % ROSE_COLOURS.length];
-  bouquet.add({ petalColor: picked.petal });
+  const rose=bouquet.add({ petalColor: picked.petal });
+  if(nightEdition){
+    hero.celebrate();
+    const source=hero.root.getObjectByName('Mahshid_Steampunk_GLTF')?.getObjectByName('Hand_L');
+    if(source){
+      const origin=new THREE.Vector3(),end=rose.position.clone(),begin=performance.now();
+      function offer(now){
+        const k=THREE.MathUtils.smoothstep(now-begin,150,1120);
+        source.getWorldPosition(origin);
+        bouquet.group.worldToLocal(origin);
+        rose.position.lerpVectors(origin,end,k);
+        rose.position.y+=.21*Math.sin(Math.PI*k);
+        if(k<1) requestAnimationFrame(offer);
+      }
+      offer(begin);
+    }
+  }
   toast(buyLine(rosesBought), 3200);
   audio.chime([523.25, 587.33, 659.25, 783.99, 880][Math.min(rosesBought, 5) - 1] || 880);
   world.burstHearts(new THREE.Vector3(world.flowers.centre.x, 1.5, world.flowers.centre.z + 0.4), 3);
@@ -1845,7 +1868,7 @@ function updatePrompt() {
 }
 
 function interact() {
-  if (!promptTarget) return;
+  if (!promptTarget || reflection || mapHud?.expanded) return;
   if (promptTarget.type === 'bike') {
     toggleRide();
   } else if (promptTarget.type === 'bench') {
@@ -1879,7 +1902,7 @@ function lockedClick() {
 // The mouse stays captured only while she is walking: not before the start, not under a dialog, not while
 // the letter has the camera (the rescue game is played before `started`). Hoisted: the controls are made in the start-up block.
 function lookBlocked() {
-  return !started || anyDialogOpen() || !!letterView || !!glitch;
+  return !started || mapHud?.expanded || !!reflection || anyDialogOpen() || !!letterView || !!glitch;
 }
 function releaseLook() {
   if (typeof document !== 'undefined' && document.pointerLockElement) document.exitPointerLock?.();
@@ -1896,7 +1919,7 @@ function lookLockChanged(on) {
 }
 
 window.addEventListener('keydown', (event) => {
-  if (!started || anyDialogOpen() || candleShow?.active) return;
+  if (!started || reflection || mapHud?.expanded || anyDialogOpen() || candleShow?.active) return;
   if (birds?.showing) {
     // the birds' film has the screen; Esc, Enter or Space skip it
     if (['Escape', 'Enter', 'Space'].includes(event.code)) { event.preventDefault(); birds.skip(); }
@@ -2086,6 +2109,7 @@ function setFormError(message) {
   audio.unlock();
   // Fall to a dark curtain first, so the camera's swing to the tour happens out of sight
   starting = true;
+  if(nightEdition){start(state);return;}
   dom.curtain.classList.add('is-on');
   window.setTimeout(() => {
     start(state);
@@ -2177,6 +2201,12 @@ function introCamera(t) {
     THREE.MathUtils.lerp(INTRO_FROM.z, INTRO_TO_Z, e),
   );
   const look = INTRO_LOOK_FROM.clone().lerp(INTRO_LOOK_TO, e);
+  if(nightEdition){
+    // Leave the player selector in control of the final handoff.
+    const arrival=THREE.MathUtils.smoothstep(p,.44,1);
+    camera.position.lerp(new THREE.Vector3(1.9,2.1,LAYOUT.spawn.z+5.25),arrival);
+    look.lerp(new THREE.Vector3(0,1.3,LAYOUT.spawn.z),arrival);
+  }
   introLook.copy(look);
   camera.lookAt(look);
   return p;
@@ -2330,6 +2360,18 @@ function frame() {
   if (frameCost) frameCost.end(realDt * 1000);
   if (!renderer) return;
   if (rescueActive) return; // the rescue game is on screen
+  if(nightEdition) {
+    const free=started && !transition && !ending && !reflection && !glitch && !letterView && !anyDialogOpen() && !candleShow?.active && !birds?.showing && !trips?.active && !gift;
+    mapHud.draw(t,free,hero,world,motorbike?.group,cats?.group);
+    const quiet = letterView || reflection || anyDialogOpen() || benchSeated || nearFlowerShop();
+    audio.musicLevel(ending ? 0 : quiet ? .22 : riding ? .78 : .62);
+  }
+  if(reflection){
+    reflection.update(Math.min(realDt,.15));
+    zoneCull?.update();
+    renderer.render(scene,camera);
+    return;
+  }
   if (ending) {
     ending.update(Math.min(realDt, 0.5));
     if (ending) {
@@ -2460,6 +2502,20 @@ function frame() {
     if (lastDoorZ !== null && Math.abs(hero.root.position.x) < LAYOUT.doorHalfWidth && (lastDoorZ - DOOR_Z) * (hz - DOOR_Z) < 0) {
       decor?.doorBurst();
     }
+    if(nightEdition && !reflected && !riding && !trips?.active && !letterView && !transition && !candleShow?.active
+       && firstExit(lastDoorZ,hz,hero.root.position.x,LAYOUT.doorHalfWidth,DOOR_Z)){
+      reflected=true;
+      releaseLook();
+      const ui=[dom.hud,dom.joystick,dom.jump,dom.prompt];
+      const saved=ui.map(el=>el.hidden);
+      ui.forEach(el=>el.hidden=true);
+      reflection=futurePool({scene,camera,renderer,hero,controls,audio,finish(){
+        reflection=null;
+        ui.forEach((el,i)=>el.hidden=saved[i]);
+      }});
+      lastDoorZ=hz;
+      return;
+    }
     lastDoorZ = hz;
   }
   if (started) updatePrompt();
@@ -2505,6 +2561,7 @@ if (house.rescue && edition.id === 'nocturnal-think') {
   // their two safe actions, one shared tap carries both friends straight from the glitch into the castle.
   // There is no chart winner screen, and the chart never returns after the interruption.
   rescueActive = true;
+  audio.preloadSong();
   rescue = createChartDuel({
     // Unlock on the shared portal tap so browser autoplay rules still allow the castle music to start.
     // The golden route begins in the glitch and hands directly into the castle flight.

@@ -437,3 +437,15 @@
   .pc-os-viewer { padding: 24px 12px; }
   .pc-os-viewer-image, .pc-os-viewer-video { max-height: 60vh; }
 }
+
+#moon-map {position:fixed;right:max(12px,env(safe-area-inset-right));top:calc(86px + env(safe-area-inset-top));z-index:18;text-align:center;color:#ffdead;font:14px/1.9 sans-serif}
+#moon-map button,#pool-skip {cursor:pointer;background:#20162eeb;color:#ffdea3;border:1px solid #d5ad72;border-radius:22px;padding:6px 13px;font:inherit}
+#moon-map>button {display:block;border-radius:50%;width:clamp(100px,14vw,164px);padding:2px;box-shadow:0 3px 20px #10071dae;margin:auto}
+#moon-map canvas {width:100%;display:block;border-radius:50%}
+#moon-map:not(.expanded)>div,#moon-map.folded canvas {display:none}
+#moon-map.folded>button {width:34px;height:34px}
+#moon-map.folded>button:after {content:'✥'}
+#moon-map.expanded {inset:0;background:#100b1ad9;padding-top:4vh;z-index:200}
+#moon-map.expanded>button {width:min(92vw,66dvh)}
+#pool-skip {position:fixed;z-index:10001;bottom:calc(12px + env(safe-area-inset-bottom));left:12px;font:13px sans-serif}
+@media(max-height:500px){#moon-map:not(.expanded){top:60px}#moon-map:not(.expanded,.folded)>button{width:80px}}

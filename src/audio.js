@@ -32,6 +32,8 @@ export function createAudio() {
   let nextTime = 0;
   let step = 0;
   let song = null;
+  const birthdayTrack=edition.id==='nocturnal-think';
+  let level=birthdayTrack ? .62 : .7, quiet=false;
   let songActive = false;
   let loopEndTimer = null;
   let songRamp = null;
@@ -60,12 +62,43 @@ export function createAudio() {
     return ctx;
   }
 
+  // Crossfade the local track over its final second without restarting on room changes.
+  let incoming=null;
+  function crossfadeTrack(){
+    if(!birthdayTrack || !songActive || !song || !musicOn || song.paused)return;
+    const left=song.duration-song.currentTime;
+    if(!incoming && left>0 && left<1.1 && song.duration>3){
+      const old=song;
+      incoming=new Audio(SONG_URL);
+      incoming.volume=0;
+      const next=incoming;
+      next.play().then(()=>{
+        const from=performance.now(),duration=1000*Math.max(.1,old.duration-old.currentTime);
+        window.cancelAnimationFrame(songRamp);
+        function blend(now){
+          if(!musicOn || song!==old){next.pause();incoming=null;return;}
+          const u=Math.min(1,(now-from)/duration),volume=quiet ? .025 : level;
+          old.volume=(1-u)*volume;
+          next.volume=u*volume;
+          if(u<1)window.requestAnimationFrame(blend);
+          else {
+            old.pause();old.removeEventListener('timeupdate',crossfadeTrack);
+            song=next;song.loop=true;incoming=null;
+            song.addEventListener('timeupdate',crossfadeTrack);
+          }
+        }
+        blend(from);
+      }).catch(()=>{incoming=null;});
+    }
+  }
+
   // Creates the song element once and starts downloading it early, so it plays right at the gate.
   function ensureSong() {
     if (!SONG_URL) return null;
     if (song) return song;
     song = new Audio(SONG_URL);
     song.loop = true;
+    if(birthdayTrack)song.addEventListener('timeupdate',crossfadeTrack);
     song.preload = 'auto';
     song.volume = 0;
     song.load();
@@ -233,27 +266,41 @@ export function createAudio() {
     setMusic(on) {
       musicOn = on;
       if (songActive) {
-        if (song) on ? song.play().catch(() => {}) : song.pause();
+        if (song) {
+          if(on){song.volume=quiet ? .025 : level;song.play().catch(()=>{});}
+          else {song.pause();incoming?.pause();}
+        }
         return;
       }
       if (on) startLoop();
       else stopLoop();
     },
-    // A licensed edition track takes over; editions without a track keep their own synth loop.
+    // The edition track takes over from the synth.
     // Starts the song right away at the gate.
     // The synth loop fades out slowly while the song fades in, so the two overlap softly.
+    preloadSong(){ensureSong();},
+    musicLevel(next){
+      if(next===level)return;
+      level=next;
+      if(songActive && !quiet)rampSong(level,1.1);
+    },
     startSong() {
       if (!ensureSong()) {
         if (musicOn) startLoop();
         return;
       }
       songActive = true;
-      fadeLoopOut(3.2);
-      if (!musicOn) return;
+      fadeLoopOut(birthdayTrack ? .35 : 3.2);
+      if (!musicOn) {song.volume=level;return;}
       song.volume = 0;
       song.currentTime = 0;
-      song.play().catch(() => {});
-      rampSong(0.7, 3.8);
+      song.play().catch(() => {
+        songActive=false;
+        window.clearTimeout(loopEndTimer);
+        stopLoop();
+        if(musicOn)startLoop();
+      });
+      rampSong(level, birthdayTrack ? .85 : 3.8);
     },
     // A soft four-chord music-box phrase over the quieted castle loop.
     endingNote(beat) {
@@ -601,7 +648,23 @@ export function createAudio() {
       [880, 1175, 880, 1175].forEach((f, i) => tone(f, t + 0.55 + i * 0.09, 0.14, 0.09, sfx));
     },
     // ---- Joli and Boomer (src/birds.js) ----
+    echo(){
+      if(!ctx || !sfx)return;
+      // A distant pair of breathy, falling voices.
+      for(let j=0;j<2;j++)for(let i=0;i<4;i++){
+        const at=ctx.currentTime+.12+j*.29+i*.165;
+        const f=(485-34*i)*(1+j*.21);
+        const voice=ctx.createOscillator(),gain=ctx.createGain();
+        voice.type='triangle';voice.frequency.setValueAtTime(f,at);
+        voice.frequency.exponentialRampToValueAtTime(f*.73,at+.135);
+        gain.gain.setValueAtTime(0,at);gain.gain.linearRampToValueAtTime(.034,at+.03);
+        gain.gain.exponentialRampToValueAtTime(.0001,at+.19);
+        voice.connect(gain);gain.connect(sfx);voice.start(at);voice.stop(at+.2);
+      }
+    },
     duck(on) {
+      quiet=on;
+      if(songActive)rampSong(on?.025:level,1.2);
       const context = ensureContext();
       if (!context || !duckGain) return;
       const t = context.currentTime;

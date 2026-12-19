@@ -1,3 +1,4 @@
+import { portraitMotion } from './portrait-motion.js';
 import * as THREE from 'three';
 import { surfaceNormal, clothWeave } from './surface.js';
 import { CHAR } from './charpalette.js';
@@ -38,7 +39,7 @@ const SIT_DROP = 0.79 * PRINCESS_SCALE - 0.447;
 const FOLLOW_SIDE = 0.95;
 const FOLLOW_BACK = 0.45; // standing still: a step behind her
 const FOLLOW_BACK_WALKING = 0.05; // walking, guest house only: level with her, so the pair walks side by side
-const HOLD_HAND_DROP = 0.34; // lower than the shoulder midpoint, between the friends at a comfortable clasp height
+const HOLD_HAND_DROP = 0.44; // lower than the shoulder midpoint, between the friends at a comfortable clasp height
 const FOLLOW_RATE = 16; // higher means the boy keeps closer to his spot
 // Distance (in metres) the couple covers in one full stride cycle (two steps)
 const STRIDE = 3.4;
@@ -683,6 +684,7 @@ export function createCouple(dressColor) {
   // How far her flower arm is swung out from her side (0 = the normal walk, 1 = holding a bouquet).
   // Set from the game when she buys roses; see flowerArmPose() in src/flower-shop.js.
   let flowerPose = 0;
+  let delight = 0;
   const arms = [];
   [-1, 1].forEach((side) => {
     const pivot = new THREE.Group();
@@ -1441,6 +1443,9 @@ const TURN_ACCEL = 60; // radians/second squared: the ramp at the start and the 
     legs.forEach((hip) => { hip.rotation.y = 0; hip.rotation.z = 0; });
     if (rideAmount > 0.001) rideNow(rideAmount);
     updateBirthdayCharacterAnimations(step, t, moving, airborne, dancing, walked / Math.max(step, 1e-4), wind);
+    if(cinematic && holding){
+      for(const rig of [birthdayMahshidRig,birthdayFatemehRig])rig?.headBone.rotateX(-.23*holdAmount);
+    }
     if (rideAmount > 0.03 && ride?.bike?.pegs) {
       const tuck = THREE.MathUtils.smoothstep(Math.abs(ride.speed || 0), 1, 21);
       riderPose.seat(birthdayMahshidRig, ride.bike, true, rideAmount, tuck);
@@ -1463,6 +1468,19 @@ const TURN_ACCEL = 60; // radians/second squared: the ramp at the start and the 
     stretchInnerArm(holdAmount, s, amount * walk);
     applyBirthdayMahshidHandIK(holdAmount);
     applyBirthdayFatemehHandIK(holdAmount);
+    if(birthdayFatemehRig && flowerPose>.001){
+      const rig=birthdayFatemehRig;
+      handBouquet.visible=!ride && !dancing;
+      const lift=Math.min(1,flowerPose*3);
+      if(rig.grip)rig.grip.value=handBouquet.visible?lift:0;
+      if(handBouquet.visible){
+        const hand=rig.bones.get('Hand_L');
+        rig.root.localToWorld(bloomTarget.set(.31,1.02+.045*Math.sin(t*1.7),.32));
+        aimBirthdayHand(rig,'L',lift,bloomTarget);
+        hand.getWorldQuaternion(handBouquet.quaternion).invert();
+        handBouquet.quaternion.multiply(rig.root.getWorldQuaternion(bloomRotation)).multiply(bloomTilt);
+      }
+    }
   }
 
   // ---- riding ---------------------------------------------------------------------------------------------
@@ -1590,6 +1608,7 @@ const TURN_ACCEL = 60; // radians/second squared: the ramp at the start and the 
 
   function updateBirthdayCharacterAnimations(dt, t, moving, airborne, dancing, speed, wind = 0) {
     if (!birthdayCharacterPair) return;
+    delight = Math.max(0,delight-dt);
     // These supplied rigs have Idle, Walk, Run and Wave clips. Use the closest authored movement
     // for jumps/seated pauses instead of asking the mixer for clips the models do not contain.
     const locomotion = moving || airborne ? (speed > 4.8 ? 'Run' : 'Walk') : 'Idle';
@@ -1598,10 +1617,42 @@ const TURN_ACCEL = 60; // radians/second squared: the ramp at the start and the 
     const mahshidClip = ride ? 'Idle' : dancing || mahshidWaves ? 'Wave' : locomotion;
     updateBirthdayCharacterRig(birthdayFatemehRig, fatemehClip, dt, head, wind);
     updateBirthdayCharacterRig(birthdayMahshidRig, mahshidClip, dt, boyHead, wind);
+    const look = !moving && !ride && !dancing && (holding || sitting || delight>0 || Math.sin(t*.73)>.82);
+    for(const rig of [birthdayFatemehRig,birthdayMahshidRig]){
+      if (!rig) continue;
+      rig.expression(dt,t,look,holding || delight>0 || dancing,rig.headBone);
+      if(rig.fold)rig.fold.value=ride?0:sitAmount;
+      if (sitAmount>.001 && !ride) {
+        const k=sitAmount;
+        const hip=rig.bones.get('UpperLeg_L');
+        rig.root.localToWorld(seatPoint.set(0,0,0));
+        const base=seatPoint.y;
+        hip.getWorldPosition(seatPoint);
+        const scale=rig.root.parent.getWorldScale(seatScale).y;
+        // Correct for the procedural parent's existing drop and the two different GLB hip heights.
+        const drop=rig===birthdayFatemehRig?SIT_DROP:.06;
+        rig.root.position.y+=k*((.651-(seatPoint.y-base))/scale+drop);
+        for (const side of ['L','R']) {
+          const leg=rig.bones.get('UpperLeg_'+side);
+          leg.rotation.x=THREE.MathUtils.lerp(leg.rotation.x,-1.47,k);
+          leg.rotation.z=(side==='L'?1:-1)*.075*k;
+          const shin=rig.bones.get('LowerLeg_'+side);
+          shin.rotation.x=THREE.MathUtils.lerp(shin.rotation.x,1.52,k);
+          rig.root.localToWorld(seatPoint.set(side==='L' ? .15 : -.15,rig===birthdayFatemehRig ? .964 : 1,.29));
+          aimBirthdayHand(rig,side,k,seatPoint);
+        }
+      }
+    }
     root.updateMatrixWorld(true);
   }
 
+  const seatPoint=new THREE.Vector3(), seatScale=new THREE.Vector3();
+  const bloomTarget=new THREE.Vector3(), bloomRotation=new THREE.Quaternion();
+  const bloomTilt=new THREE.Quaternion().setFromEuler(new THREE.Euler(.32,0,-.18));
   function applyBirthdayCharacterHandIK(rig, side, weight) {
+    aimBirthdayHand(rig,side,weight,null);
+  }
+  function aimBirthdayHand(rig, side, weight, target) {
     if (!rig || weight < 0.01 || rideAmount > 0.2) return;
     const shoulder = rig.bones.get(`Shoulder_${side}`);
     const upper = rig.bones.get(`UpperArm_${side}`);
@@ -1610,7 +1661,8 @@ const TURN_ACCEL = 60; // radians/second squared: the ramp at the start and the 
     if (!shoulder || !upper || !forearm || !hand) return;
 
     root.updateMatrixWorld(true);
-    innerHand.getWorldPosition(mahshidIKTargetWorld);
+    if(target) mahshidIKTargetWorld.copy(target);
+    else innerHand.getWorldPosition(mahshidIKTargetWorld);
     shoulder.updateWorldMatrix(true, false);
     mahshidIKTargetLocal.copy(mahshidIKTargetWorld);
     shoulder.worldToLocal(mahshidIKTargetLocal);
@@ -1631,6 +1683,10 @@ const TURN_ACCEL = 60; // radians/second squared: the ramp at the start and the 
     const height = Math.sqrt(Math.max(0, upperLength * upperLength - along * along));
     // Bend each elbow away from its torso, not across the chest.
     mahshidIKPole.set(side === 'L' ? 1 : -1, 0, -0.2);
+    // Fold down and back, keeping the inside elbows out of the clasp.
+    mahshidIKPole.x *= target ? .32 : .09;
+    mahshidIKPole.y = -.45;
+    mahshidIKPole.z = -.95;
     mahshidIKBendDirection.copy(mahshidIKPole).addScaledVector(mahshidIKDirection, -mahshidIKPole.dot(mahshidIKDirection));
     if (mahshidIKBendDirection.lengthSq() < 1e-8) mahshidIKBendDirection.set(0, 0, 1);
     mahshidIKBendDirection.normalize();
@@ -1704,6 +1760,7 @@ const TURN_ACCEL = 60; // radians/second squared: the ramp at the start and the 
     model.userData.birthdayCharacter = true;
     const rig = {
       root: model,
+      expression: portraitMotion(model, name.startsWith('Mahshid')),
       restPosition: model.position.clone(),
       bones,
       windBones: [...bones.entries()]
@@ -1749,11 +1806,50 @@ const TURN_ACCEL = 60; // radians/second squared: the ramp at the start and the 
         });
         if (!rig) return;
         birthdayFatemehRig = rig;
+        // Front skirt panels follow the lap while seated. Exclude the boots and back train.
+        rig.fold={value:0};
+        rig.root.traverse(mesh=>{
+          if(!mesh.isSkinnedMesh || !/^(Pearl chiffon|Ivory lace|Gilt brocade|Onyx|Piping)$/.test(mesh.material.name))return;
+          mesh.material.side=THREE.DoubleSide;
+          mesh.material.onBeforeCompile=shader=>{
+            shader.uniforms.fold=rig.fold;
+            shader.vertexShader='uniform float fold;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+              #include <begin_vertex>
+              if(position.y>.35 && position.y<.975 && abs(position.x)<.36){
+                float front=smoothstep(-.075,.115,position.z);
+                float weight=fold*smoothstep(.0,.13,.975-position.y);
+                vec2 lap=vec2(.785+.161*front-.095*smoothstep(.15,.295,abs(position.x))-.07*smoothstep(.34,.45,.97-position.y),.965-position.y+.04);
+                transformed.yz=mix(position.yz,lap,weight*front);
+                transformed.y=mix(transformed.y,max(.734,transformed.y),weight*(1.-front));
+              }
+            `);
+          };
+        });
         const freeHand = rig.bones.get('Hand_L');
         if (freeHand) {
           handBouquet.removeFromParent();
           freeHand.add(handBouquet);
-          handBouquet.position.set(0.015, 0.025, 0.065);
+          handBouquet.position.set(.052,-.054,.014);
+          // This model has no individual finger joints. Curl the distal vertices in bind space.
+          rig.root.traverse(mesh=>{
+            if(!mesh.isSkinnedMesh || mesh.material.name!=='Skin')return;
+            const index=mesh.skeleton.bones.indexOf(freeHand);
+            if(index<0)return;
+            const grip={value:0};
+            rig.grip=grip;
+            mesh.material.onBeforeCompile=shader=>{
+              shader.uniforms.grip=grip;
+              shader.vertexShader='uniform float grip;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+                #include <begin_vertex>
+                if(int(skinIndex.x)==${index}){
+                  float along=dot(position.xy-vec2(.468085,.914894),vec2(.707,-.707));
+                  float curl=smoothstep(.061,.144,along)*grip;
+                  transformed.xy+=vec2(-.064,.049)*curl;
+                  transformed.z+=.021*sin(curl*2.7);
+                }
+              `);
+            };
+          });
           handBouquet.rotation.set(0.42, 0, -0.36);
         }
       }, undefined, (cause) => {
@@ -2064,6 +2160,7 @@ const TURN_ACCEL = 60; // radians/second squared: the ramp at the start and the 
     // Her dress's own frame: the skirt profile lives here (the body is scaled as a whole), so any
     // check on what she carries has to be expressed in it.
     dressSpace: body,
+    celebrate(seconds=3) { delight=seconds; },
     setFlowerPose,
   };
 }

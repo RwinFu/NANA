@@ -251,6 +251,7 @@ export function createControls({ camera, canvas, player, playerModel, isBlocked,
   let pinchDistance = 0;
   let downAt = null;
   let benchSeated = false;
+  let rising=0;
   // On the motorbike: the ride (src/ride.js) owns where they are and which way they face; the stick and the keys
   // become throttle, brake and steering, and the camera rides behind. null on foot.
   let ride = null;
@@ -497,7 +498,7 @@ export function createControls({ camera, canvas, player, playerModel, isBlocked,
   }
 
   function update(dt) {
-    const [ix, iy] = isBlocked() || benchSeated || filmRunning ? [0, 0] : computeMoveInput();
+    const [ix, iy] = isBlocked() || benchSeated || rising>0 || filmRunning ? [0, 0] : computeMoveInput();
     if (ride) {
       updateRide(dt, ix, iy);
       player.position.set(pos.x, 0, pos.z);
@@ -508,6 +509,11 @@ export function createControls({ camera, canvas, player, playerModel, isBlocked,
       easeLook(dt);
       placeCamera(dt);
       return;
+    }
+    if (rising>0) {
+      rising=Math.max(0,rising-dt);
+      const k=1-THREE.MathUtils.smoothstep(rising,0,.54);
+      pos.z=GARDEN_BENCH.z-.10-.95*k;
     }
     if (benchSeated) {
       pos.lerp(seatAt, 1 - Math.exp(-dt * 5));
@@ -695,12 +701,17 @@ export function createControls({ camera, canvas, player, playerModel, isBlocked,
       joystick.x = joystick.y = 0;
       jumpY = jumpVy = jumpBuf = 0;
       if (value) {
+        rising=0;
         if (seat) {
           seatAt.set(seat.x, 0, seat.z);
           seatHeading = seat.heading ?? Math.PI;
           standAt = seat.stand ?? null;
         } else {
           seatAt.copy(benchSeat);
+          if(birthday){
+            seatAt.x=GARDEN_BENCH.x+(playerModel?.lead?.()==='boy' ? .475 : -.475);
+            seatAt.z-=.1;
+          }
           seatHeading = Math.PI;
           standAt = null;
         }
@@ -708,6 +719,7 @@ export function createControls({ camera, canvas, player, playerModel, isBlocked,
         pos.set(standAt.x, 0, standAt.z);
         standAt = null;
       } else {
+        if(birthday){ rising=.54; return; }
         // Stand up in front of the seat, safely outside its collision box and the fountain.
         pos.set(GARDEN_BENCH.x - 0.43, 0, GARDEN_BENCH.z - 1.05);
       }
