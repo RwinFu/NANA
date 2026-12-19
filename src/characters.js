@@ -707,8 +707,8 @@ export function createCouple(dressColor) {
   handL.position.set(0, -0.5, 0.03);
   arms[0].add(handL);
 
-  // What she carries in her free hand. It starts as a single rose (her own), and the flower shop
-  // fills it up: `handBouquet` is the group a bought rose is added to. See src/flower-shop.js.
+  // Her free hand stays empty until she buys flowers at the castle shop; no default red prop is attached.
+  // `handBouquet` is the group a bought rose is added to. See src/flower-shop.js.
   const handBouquet = new THREE.Group();
   handBouquet.position.set(0.06, -0.5, 0.06);
   // Tilted out to her side, not in: a positive z rotation would lay the blooms against her bodice
@@ -717,11 +717,7 @@ export function createCouple(dressColor) {
   // her own rose grazed the waist of her dress.
   handBouquet.rotation.set(0.42, 0, -0.36);
   arms[1].add(handBouquet);
-  const rose = new THREE.Group();
-  part(new THREE.Mesh(new THREE.SphereGeometry(0.09, 12, 10), physMat({ color: '#c92348', roughness: 0.3, clearcoat: 0.6, clearcoatRoughness: 0.2 })), rose, 0, 0.05, 0);
-  part(new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.35, 6), physMat({ color: '#2f7a4a', roughness: 0.6 })), rose, 0, -0.14, 0);
-  rose.position.set(0, 0.36, 0);
-  handBouquet.add(rose);
+
 
   const head = part(new THREE.Mesh(new THREE.SphereGeometry(0.22, 40, 28), skinMat), body, 0, 2.0, 0);
   let princessBlinks;
@@ -1439,6 +1435,20 @@ const TURN_ACCEL = 60; // radians/second squared: the ramp at the start and the 
     legs.forEach((hip) => { hip.rotation.y = 0; hip.rotation.z = 0; });
     if (rideAmount > 0.001) rideNow(rideAmount);
     updateBirthdayCharacterAnimations(step, t, moving, airborne, dancing, walked / Math.max(step, 1e-4));
+    if (rideAmount > 0.03 && ride?.bike?.pegs) {
+      applyBirthdayCharacterLegIK(birthdayFatemehRig, ride.bike.pegs.pillion, rideAmount);
+      applyBirthdayCharacterLegIK(birthdayMahshidRig, ride.bike.pegs.rider, rideAmount);
+      // Keep the procedural fallback's feet on the same real pillion pegs.
+      root.updateMatrixWorld(true);
+      body.updateWorldMatrix(true, false);
+      ride.bike.pegs.pillion.forEach((peg, index) => {
+        peg.getWorldPosition(rideLegTargetWorld);
+        rideLegTargetWorld.y += 0.045;
+        body.worldToLocal(rideLegTargetLocal.copy(rideLegTargetWorld));
+        feet[index].position.copy(rideLegTargetLocal);
+        if (boots[index]) boots[index].position.copy(rideLegTargetLocal);
+      });
+    }
     stretchInnerArm(holdAmount, s, amount * walk);
     applyBirthdayMahshidHandIK(holdAmount);
     applyBirthdayFatemehHandIK(holdAmount);
@@ -1546,6 +1556,10 @@ const TURN_ACCEL = 60; // radians/second squared: the ramp at the start and the 
       const bone = rig.bones.get(name);
       if (bone) bone.quaternion.copy(rest);
     }
+    for (const [name, rest] of rig.legRestPose) {
+      const bone = rig.bones.get(name);
+      if (bone) bone.quaternion.copy(rest);
+    }
     const activeClipName = rig.clips.has(clipName) ? clipName : 'Idle';
     setBirthdayCharacterClip(rig, activeClipName);
     rig.mixer.update(dt);
@@ -1620,6 +1634,69 @@ const TURN_ACCEL = 60; // radians/second squared: the ramp at the start and the 
     root.updateMatrixWorld(true);
   }
 
+  const rideLegTargetWorld = new THREE.Vector3();
+  const rideLegTargetLocal = new THREE.Vector3();
+  const rideLegDirection = new THREE.Vector3();
+  const rideLegPole = new THREE.Vector3();
+  const rideLegBend = new THREE.Vector3();
+  const rideLegKnee = new THREE.Vector3();
+  const rideLegUpperDirection = new THREE.Vector3();
+  const rideLegLowerDirection = new THREE.Vector3();
+  const rideLegUpperAxis = new THREE.Vector3();
+  const rideLegLowerAxis = new THREE.Vector3();
+  const rideLegUpperRotation = new THREE.Quaternion();
+  const rideLegLowerRotation = new THREE.Quaternion();
+  const rideLegInverseUpper = new THREE.Quaternion();
+
+  function applyBirthdayCharacterLegIK(rig, pegs, weight) {
+    if (!rig || !pegs || weight < 0.03 || rideAmount < 0.03) return;
+    root.updateMatrixWorld(true);
+    rig.root.updateMatrixWorld(true);
+    ['L', 'R'].forEach((side, index) => {
+      const upper = rig.bones.get('UpperLeg_' + side);
+      const lower = rig.bones.get('LowerLeg_' + side);
+      const foot = rig.bones.get('Foot_' + side);
+      const peg = pegs[index];
+      if (!upper || !lower || !foot || !peg) return;
+      peg.getWorldPosition(rideLegTargetWorld);
+      rideLegTargetWorld.y += 0.045;
+      upper.parent.updateWorldMatrix(true, false);
+      rideLegTargetLocal.copy(rideLegTargetWorld);
+      upper.parent.worldToLocal(rideLegTargetLocal);
+      rideLegDirection.subVectors(rideLegTargetLocal, upper.position);
+      const requestedDistance = rideLegDirection.length();
+      const upperLength = lower.position.length();
+      const lowerLength = foot.position.length();
+      if (requestedDistance < 1e-5 || upperLength < 1e-5 || lowerLength < 1e-5) return;
+      const minDistance = Math.abs(upperLength - lowerLength) + 0.004;
+      const maxDistance = upperLength + lowerLength - 0.004;
+      const distance = THREE.MathUtils.clamp(requestedDistance, minDistance, maxDistance);
+      rideLegDirection.normalize();
+      rideLegTargetLocal.copy(upper.position).addScaledVector(rideLegDirection, distance);
+      const along = (upperLength * upperLength + distance * distance - lowerLength * lowerLength) / (2 * distance);
+      const height = Math.sqrt(Math.max(0, upperLength * upperLength - along * along));
+      // Knees bend forward and outward, away from the fairing and exhaust.
+      rideLegPole.set(side === 'L' ? -1 : 1, 0, 0.42);
+      rideLegBend.copy(rideLegPole).addScaledVector(rideLegDirection, -rideLegPole.dot(rideLegDirection));
+      if (rideLegBend.lengthSq() < 1e-8) rideLegBend.set(side === 'L' ? -1 : 1, 0, 0);
+      rideLegBend.normalize();
+      rideLegKnee.copy(upper.position)
+        .addScaledVector(rideLegDirection, along)
+        .addScaledVector(rideLegBend, height);
+      rideLegUpperDirection.subVectors(rideLegKnee, upper.position).normalize();
+      rideLegLowerDirection.subVectors(rideLegTargetLocal, rideLegKnee).normalize();
+      rideLegUpperAxis.copy(lower.position).normalize();
+      rideLegLowerAxis.copy(foot.position).normalize();
+      rideLegUpperRotation.setFromUnitVectors(rideLegUpperAxis, rideLegUpperDirection);
+      rideLegInverseUpper.copy(rideLegUpperRotation).invert();
+      rideLegLowerDirection.applyQuaternion(rideLegInverseUpper).normalize();
+      rideLegLowerRotation.setFromUnitVectors(rideLegLowerAxis, rideLegLowerDirection);
+      upper.quaternion.slerp(rideLegUpperRotation, weight);
+      lower.quaternion.slerp(rideLegLowerRotation, weight);
+    });
+    root.updateMatrixWorld(true);
+  }
+
   function applyBirthdayMahshidHandIK(weight) {
     applyBirthdayCharacterHandIK(birthdayMahshidRig, 'L', weight);
   }
@@ -1670,6 +1747,7 @@ const TURN_ACCEL = 60; // radians/second squared: the ramp at the start and the 
       mixer: gltf.animations.length ? new THREE.AnimationMixer(model) : null,
       clips: new Map(gltf.animations.map((clip) => [clip.name, clip])),
       armRestPose: new Map(['UpperArm_L', 'ForeArm_L', 'UpperArm_R', 'ForeArm_R'].map((boneName) => [boneName, bones.get(boneName).quaternion.clone()])),
+      legRestPose: new Map(['UpperLeg_L', 'LowerLeg_L', 'Foot_L', 'UpperLeg_R', 'LowerLeg_R', 'Foot_R'].map((boneName) => [boneName, bones.get(boneName).quaternion.clone()])),
       action: null,
       actionName: null,
     };

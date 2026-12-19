@@ -91,3 +91,14 @@ test('the nocturnal production build ships both new character models', async () 
     assert.ok(build.includes(`'${path}'`), `build should verify and ship ${path}`);
   }
 });
+
+
+test('both imported character rigs use peg-targeted leg IK while riding, and Fatemeh starts with an empty hand', async () => {
+  const source = await readFile(new URL('../src/characters.js', import.meta.url), 'utf8');
+  assert.match(source, /function applyBirthdayCharacterLegIK\\(rig, pegs, weight\\)/);
+  assert.match(source, /ride\\.bike\\.pegs\\.pillion/);
+  assert.match(source, /ride\\.bike\\.pegs\\.rider/);
+  assert.match(source, /peg\\.getWorldPosition\\(rideLegTargetWorld\\)/);
+  assert.match(source, /legRestPose:/);
+  assert.doesNotMatch(source, /handBouquet\\.add\\(rose\\)/);
+});

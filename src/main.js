@@ -1589,6 +1589,7 @@ function setGiftVignette(amount) {
 // The exit is a crossing, not a position, so the room's side door -- and anything else that moves her about
 // inside the building -- can no longer start the film.
 function checkGift() {
+  if (edition.present === false) return;
   updateFrontDoor();
   // While the trigger is not being watched, a crossing is still recorded -- but the *exit* is not: a dialog
   // opening while she is out on the path, or a film running, must not be mistaken for her walking out again.

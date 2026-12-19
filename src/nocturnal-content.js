@@ -62,7 +62,7 @@ export const edition = {
       'پنج گل، پنج لبخند برای دو دوست 🌹',
     ],
   },
-  present: true, stickLeft: true, mouseLook: true, keepPair: true,
+  present: false, stickLeft: true, mouseLook: true, keepPair: true,
   personImages: { her: assetUrl('memories/fatemeh.jpg'), him: assetUrl('memories/mahshid.jpg') },
   rezaImage: assetUrl('memories/reza.png'), exchangeLogo: assetUrl('memories/tabdeal-logo.png'),
   // The house has one white cat, برفی. The rescue-game entries below are kept only because the rescue module reads them.

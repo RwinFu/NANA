@@ -105,3 +105,10 @@ test('birthday motorbike markings use friendship copy instead of the unrelated c
   assert.match(motoTrack, /birthdayRide \? 'جشن تولد فاطمه و مهشید'/);
   assert.match(motorbike, /ninja \? 'رفاقت' : 'N ❤ D'/);
 });
+
+
+test('the nocturnal birthday edition keeps its intro fairy but disables the return necklace present', () => {
+  assert.equal(edition.present, false);
+  assert.match(main, /if \\(edition\\.present === false\\) return;/);
+  assert.match(main, /if \\(house\\.present\\) introFairy = createFairy\\(scene\\)/);
+});
