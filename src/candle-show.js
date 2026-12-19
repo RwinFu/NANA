@@ -9,6 +9,7 @@
 // The show plays once per visit: `done` stays true after it ends.
 
 import * as THREE from 'three';
+import { dressHall } from './nocturnal-hall.js';
 import { LAYOUT } from './world.js';
 
 // The hall's own lights go down when the door opens, and come back up as the candles are lit.
@@ -70,7 +71,7 @@ export function candleLitAt(i) {
 const CAKE_AT = { x: 0, z: -24 };
 // The camera's orbit round the cake: a radius and a height in the cake's own frame (0 = straight towards the door).
 const ORBIT = Object.freeze({
-  fromAngle: 0.38, toAngle: -0.3, startRadius: 5.4, endRadius: 4.5, startHeight: 2.7, endHeight: 2.2,
+  fromAngle: 0.31, toAngle: -0.42, startRadius: 6.4, endRadius: 3.5, startHeight: 3.15, endHeight: 1.94,
 });
 const MIN_CLEARANCE = 3.4; // the camera never comes closer than this, in the floor plane, to the cake
 
@@ -129,10 +130,19 @@ function starTexture() {
   const ctx = c.getContext('2d');
   const g = ctx.createRadialGradient(32, 32, 0, 32, 32, 30);
   g.addColorStop(0, 'rgba(255,240,190,1)');
-  g.addColorStop(0.4, 'rgba(237,199,125,0.7)');
+  g.addColorStop(0.4, 'rgba(237,199,125,0.22)');
   g.addColorStop(1, 'rgba(0,0,0,0)');
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, 64, 64);
+  ctx.translate(32, 32);
+  ctx.fillStyle = '#fff6db';
+  ctx.beginPath();
+  ctx.moveTo(0, -31);
+  for (let i = 0; i < 4; i++) {
+    ctx.quadraticCurveTo(2, -2, 31, 0);
+    ctx.rotate(Math.PI / 2);
+  }
+  ctx.fill();
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
@@ -214,6 +224,7 @@ export function createCandleShow(scene) {
   const cakeGroup = new THREE.Group();
   cakeGroup.position.set(CAKE_AT.x, 0, CAKE_AT.z);
   scene.add(cakeGroup);
+  const decor = dressHall(scene, cakeGroup, track);
   const mat = (color, rough = 0.6, metal = 0) => track(new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal }));
   const cyl = (rTop, rBot, h, seg = 24) => track(new THREE.CylinderGeometry(rTop, rBot, h, seg));
   const add = (geo, m, x, y, z) => {
@@ -304,10 +315,10 @@ export function createCandleShow(scene) {
 
   // ---- the words (DOM, so the text is crisp and in the house's own font) -------------------------
   const banner = document.createElement('div');
-  banner.textContent = 'تولدتون مبارک!';
+  banner.textContent = 'مهشید و فاطمه، تولدتون مبارک!';
   Object.assign(banner.style, {
-    position: 'fixed', left: '50%', top: '18%', transform: 'translate(-50%, 0)', opacity: '0',
-    color: '#f7e7b4', fontSize: 'clamp(28px, 6vw, 64px)', fontWeight: '700', textShadow: '0 0 24px rgba(180,150,255,0.8)',
+    position: 'fixed', left: '50%', top: 'max(5%, env(safe-area-inset-top))', transform: 'translate(-50%, 0)', opacity: '0',
+    color: '#f7e7b4', fontSize: 'clamp(16px, 5vw, 48px)', fontWeight: '700', textShadow: '0 0 24px rgba(180,150,255,0.8)',
     pointerEvents: 'none', transition: 'opacity 1.2s ease', zIndex: '41', whiteSpace: 'nowrap',
   });
 
@@ -316,6 +327,7 @@ export function createCandleShow(scene) {
   const targetLook = new THREE.Vector3(CAKE_AT.x, 1.35, CAKE_AT.z);
   const pos = new THREE.Vector3();
   const look = new THREE.Vector3();
+  const onArc = new THREE.Vector3();
 
   function applyHallLight(L) {
     const f = hallLightAt(L);
@@ -327,7 +339,10 @@ export function createCandleShow(scene) {
     state.active = true;
     state.local = 0;
     state.start = camera.position.clone();
+    state.fov = camera.fov;
+    state.aspect = camera.aspect;
     state.startLook = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion).add(camera.position);
+    document.body.classList.add('birthday-film');
     document.body.appendChild(banner);
     // the hall's own lights: remember them, and bring them down for the door
     state.lights = [];
@@ -341,7 +356,9 @@ export function createCandleShow(scene) {
   // Returns true on the frame the show ends; the caller hands the camera back.
   function updateCamera(dt, t, camera) {
     if (!state.active) return false;
-    state.local += dt;
+    // Keep the film close to real time on low frame rates, without jumping after tab suspension.
+    state.local += Math.max(dt, Math.min(0.15, t - state.t0));
+    state.t0 = t;
     const L = state.local;
 
     // the candles
@@ -371,7 +388,8 @@ export function createCandleShow(scene) {
       const k = Math.min(1, (L - cakeLitAt) / 0.4);
       const grow = 1 - Math.pow(1 - k, 3);
       cakeFlames.forEach((f, i) => {
-        f.scale.setScalar(0.3 * grow * (1 + 0.12 * Math.sin(t * 11 + i * 2)));
+        const size = 0.19 * grow * (1 + 0.12 * Math.sin(t * 11 + i * 2));
+        f.scale.set(size * 0.56, size, 1);
       });
       cakeHalo.scale.setScalar(2.2 * grow * (1 + 0.05 * Math.sin(t * 4)));
     }
@@ -384,8 +402,8 @@ export function createCandleShow(scene) {
       if (ringK > 0) s.sprite.visible = true;
       const a = s.angle + t * 0.6;
       const r = 0.9 - ease * 0.15;
-      s.sprite.position.set(CAKE_AT.x + Math.cos(a) * r, 6 - (6 - 1.85) * ease, CAKE_AT.z + Math.sin(a) * r);
-      s.sprite.scale.setScalar(0.32 * (0.85 + 0.15 * Math.sin(t * 3 + s.angle * 4)));
+      s.sprite.position.set(CAKE_AT.x + Math.cos(a) * r, 6 - (6 - 1.85) * ease + 0.33 * Math.sin(3 * a) * ease, CAKE_AT.z + Math.sin(a) * r);
+      s.sprite.scale.setScalar(0.19 * (0.85 + 0.15 * Math.sin(t * 3 + s.angle * 4)));
     }
 
     // the hall comes up with the candles; the words come on after the cake
@@ -401,8 +419,19 @@ export function createCandleShow(scene) {
     const angle = THREE.MathUtils.lerp(ORBIT.fromAngle, ORBIT.toAngle, oe);
     const radius = THREE.MathUtils.lerp(ORBIT.startRadius, ORBIT.endRadius, oe);
     const height = THREE.MathUtils.lerp(ORBIT.startHeight, ORBIT.endHeight, oe);
-    const onArc = new THREE.Vector3(CAKE_AT.x + Math.sin(angle) * radius, height, CAKE_AT.z + Math.cos(angle) * radius);
+    onArc.set(CAKE_AT.x + Math.sin(angle) * radius, height, CAKE_AT.z + Math.cos(angle) * radius);
+    // Centre the glide through the narrow portal before sweeping around the cake.
+    const zoom = THREE.MathUtils.smoothstep(L, 4, 9.3);
+    const portrait = THREE.MathUtils.clamp((0.88 - camera.aspect) / 0.45, 0, 1);
+    if (camera.aspect !== state.aspect) {
+      state.aspect = camera.aspect;
+      state.fov = camera.aspect < 0.8 ? 66 : 55;
+    }
+    camera.fov = THREE.MathUtils.lerp(state.fov, 35 + 29 * portrait, zoom * (1 - THREE.MathUtils.smoothstep(L, 11.4, CANDLE_TIMING.end)));
+    camera.updateProjectionMatrix();
     pos.lerpVectors(state.start, onArc, ge);
+    pos.x = THREE.MathUtils.lerp(state.start.x, 0, THREE.MathUtils.smoothstep(L, 0, 0.95))
+      + onArc.x * THREE.MathUtils.smoothstep(L, 1.5, 3.5);
     look.lerpVectors(state.startLook, targetLook, ge);
     keepClear(pos);
     camera.position.copy(pos);
@@ -410,6 +439,8 @@ export function createCandleShow(scene) {
     state.lastLook.copy(look);
 
     if (L >= CANDLE_TIMING.end) {
+      camera.fov = state.fov;
+      camera.updateProjectionMatrix();
       finish();
       return true;
     }
@@ -417,6 +448,7 @@ export function createCandleShow(scene) {
   }
 
   function finish() {
+    document.body.classList.remove('birthday-film');
     state.active = false;
     state.done = true;
     banner.style.opacity = '0';
@@ -435,6 +467,8 @@ export function createCandleShow(scene) {
     get done() { return state.done; },
     get lastLook() { return state.lastLook; },
     dispose() {
+      document.body.classList.remove('birthday-film');
+      scene.remove(decor);
       banner.remove();
       disposables.forEach((o) => o.dispose?.());
     },

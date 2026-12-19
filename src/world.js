@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { weaveRunner, paintSlate } from './nocturnal-hall.js';
 import { edition, memories as memoryList, soloMemories, soloVideo } from './memories.js';
 import { buildCastle } from './castle.js';
 import { buildCastleOuter } from './castle-outer.js';
@@ -586,6 +587,7 @@ export function buildWorld(scene, camera) {
 
   // Hall floor: inlaid parquet planks with a gold border line on every tile
   const parquetTex = canvasTexture(256, 256, (ctx, w, h) => {
+    if (edition.id === 'nocturnal-think') return paintSlate(ctx, w);
     const plank = 64;
     for (let row = 0; row < h / plank; row += 1) {
       // a warmer, lighter parquet: the floor is what the chandeliers are actually lighting, and the
@@ -608,7 +610,7 @@ export function buildWorld(scene, camera) {
   });
   parquetTex.wrapS = THREE.RepeatWrapping;
   parquetTex.wrapT = THREE.RepeatWrapping;
-  parquetTex.repeat.set(2, 20);
+  parquetTex.repeat.set(edition.id === 'nocturnal-think' ? 4 : 2, 20);
 
   // Hall floor and rug
   const floor = track(
@@ -626,7 +628,7 @@ export function buildWorld(scene, camera) {
   const RUG = { z0: 0.3, z1: -37.6 };
   const RUG_W = 2.2;
   const RUG_LEN = RUG.z0 - RUG.z1;
-  const rugTex = canvasTexture(512, 512, (ctx, w, h) => {
+  const rugTex = edition.id === 'nocturnal-think' ? weaveRunner(track) : canvasTexture(512, 512, (ctx, w, h) => {
     ctx.fillStyle = environment.hall.runner;
     ctx.fillRect(0, 0, w, h);
     // the gold borders along both edges, each with a thin dark line inside

@@ -26,11 +26,11 @@ test('the beats come in order: dark, candles, cake, words, veil, end', () => {
   assert.ok(CANDLE_TIMING.veilOut <= CANDLE_TIMING.end);
 });
 
-test('the show is started only for the nocturnal edition, once the front door has opened', () => {
+test('the show is started only for the nocturnal edition, after crossing the open front door', () => {
   const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
   assert.match(main, /candleShow = edition\.id === 'nocturnal-think' \? createCandleShow\(scene\) : null/);
   assert.match(main, /candleShow\.start\(camera, t\)/);
-  assert.match(main, /world\.frontDoorOpen\) candleShow\.start/);
+  assert.match(main, /controls\.position\.z < -0\.35 && world\.frontDoorOpen\) candleShow\.start/);
 });
 
 test('the camera is never pushed through the cake: points inside the clearance are moved out to it', async () => {

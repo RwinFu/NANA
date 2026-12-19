@@ -1761,7 +1761,7 @@ function lookLockChanged(on) {
 }
 
 window.addEventListener('keydown', (event) => {
-  if (!started || anyDialogOpen()) return;
+  if (!started || anyDialogOpen() || candleShow?.active) return;
   if (birds?.showing) {
     // the birds' film has the screen; Esc, Enter or Space skip it
     if (['Escape', 'Enter', 'Space'].includes(event.code)) { event.preventDefault(); birds.skip(); }
@@ -2200,7 +2200,8 @@ function frame() {
     // the candle show has the camera too: while it runs, the follow camera is only kept up to date
     if ((!letterView || letterView.phase === 'out') && !candleShow?.active) controls.update(dt);
     else releaseLook();
-    if (candleShow && started && !candleShow.done && !candleShow.active && world.frontDoorOpen) candleShow.start(camera, t); // controls.update lets go of the mouse itself; while the letter has the camera it is not run
+    if (candleShow && !candleShow.done && !candleShow.active && !letterView && !transition
+        && controls.position.z < -0.35 && world.frontDoorOpen) candleShow.start(camera, t);
     updateBike(dt);
     if (gift) recordWalkPose();
     placeGiftCamera(dt);
