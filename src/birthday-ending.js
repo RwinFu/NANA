@@ -22,6 +22,12 @@ export function shotAt(t) {
   return 'castle';
 }
 
+export function veilAt(t) {
+  const nearestCut = Math.min(Math.abs(t - 24), Math.abs(t - 39), Math.abs(t - 80));
+  return Math.max(1 - ease(t, 0, 0.4), ease(t, END_TIME - 0.35, END_TIME),
+    1 - ease(nearestCut, 0, 0.22));
+}
+
 function stage(scene) {
   const root = new THREE.Group();
   scene.add(root);
@@ -256,10 +262,12 @@ export function startEnding({ scene, camera, hero, world, audio, dialog, finish 
         const side = hero.lead() === 'boy' ? -0.475 : 0.375;
         root.position.set(side * Math.cos(heading), 10.95, -10 - side * Math.sin(heading));
         hero.settle();
+        // Finish fading any hall wave before the first visible rooftop frame.
+        for (let i = 0; i < 5; i++) hero.animate(0.04, t, false, false, true);
         onRoof = true;
       }
       if (t >= 44 && !hero.isHolding()) hero.toggleHolding();
-      hero.animate(Math.min(dt, 0.05), t, false, false);
+      hero.animate(Math.min(dt, 0.05), t, false, false, true);
     }
     if (shot === 'path') {
       const k = ease(t, 0, 23);
@@ -285,8 +293,7 @@ export function startEnding({ scene, camera, hero, world, audio, dialog, finish 
     c.setTransform(ratio, 0, 0, ratio, 0, 0);
     sky(c, t, w, h, frames);
     title.style.opacity = pulse(t, 71, END_TIME, 1.5);
-    veil.style.opacity = Math.max(1 - ease(t, 0, 1.2), ease(t, END_TIME - 1, END_TIME),
-      ...[24, 39, 80].map(at => 1 - ease(Math.abs(t - at), 0, 0.85)));
+    veil.style.opacity = veilAt(t);
   }
   update(0);
   return { update, stop };

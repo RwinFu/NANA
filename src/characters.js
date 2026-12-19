@@ -1255,7 +1255,7 @@ const TURN_ACCEL = 60; // radians/second squared: the ramp at the start and the 
     boy.rotation.y = shortestArc(0, boyYaw - turnYaw);
   }
 
-  function animate(dt, t, moving, airborne = false) {
+  function animate(dt, t, moving, airborne = false, cinematic = false) {
     if (alone) { holding = false; danceId = -1; }
     const step = Math.min(dt, 0.05);
     // distance walked since the last frame (ignores large jumps such as teleports)
@@ -1337,8 +1337,9 @@ const TURN_ACCEL = 60; // radians/second squared: the ramp at the start and the 
     turn += (m.turn - turn) * ease;
 
     // After five seconds standing still, the free hand waves; holding hands resets the idle timer.
-    idleTime = moving || dancing || sitting || ride || holding ? 0 : idleTime + dt;
-    waveAmount += ((idleTime > 5 ? 1 : 0) - waveAmount) * Math.min(1, dt * 4);
+    idleTime = cinematic || moving || dancing || sitting || ride || holding ? 0 : idleTime + dt;
+    if (cinematic) waveAmount = 0;
+    else waveAmount += ((idleTime > 5 ? 1 : 0) - waveAmount) * Math.min(1, dt * 4);
     const idle = 1 - amount;
     const d = danceAmount;
     const walk = 1 - d;
@@ -1559,17 +1560,13 @@ const TURN_ACCEL = 60; // radians/second squared: the ramp at the start and the 
   function updateBirthdayCharacterRig(rig, clipName, dt, headMotion) {
     if (!rig?.mixer) return;
     rig.root.position.copy(rig.restPosition);
-    for (const [name, rest] of rig.armRestPose) {
-      const bone = rig.bones.get(name);
-      if (bone) bone.quaternion.copy(rest);
-    }
-    for (const [name, rest] of rig.legRestPose) {
-      const bone = rig.bones.get(name);
-      if (bone) bone.quaternion.copy(rest);
-    }
+    // Three skips writes for unchanged tracks. Restore the last sampled clip pose
+    // before mixing, so a held key never flashes the bind pose or retains IK.
+    for (const [bone, pose] of rig.clipPose) bone.quaternion.copy(pose);
     const activeClipName = rig.clips.has(clipName) ? clipName : 'Idle';
     setBirthdayCharacterClip(rig, activeClipName);
     rig.mixer.update(dt);
+    for (const [bone, pose] of rig.clipPose) pose.copy(bone.quaternion);
     // Wave already animates the head together with the raised arm. Layering the game's follower-look on top
     // twists the skinned head at the clip transition, so let the authored wave pose own the head for that clip.
     if (rig.headBone && headMotion && activeClipName !== 'Wave') {
@@ -1698,8 +1695,9 @@ const TURN_ACCEL = 60; // radians/second squared: the ramp at the start and the 
       headBone: bones.get('Head'),
       mixer: gltf.animations.length ? new THREE.AnimationMixer(model) : null,
       clips: new Map(gltf.animations.map((clip) => [clip.name, clip])),
-      armRestPose: new Map(['UpperArm_L', 'ForeArm_L', 'UpperArm_R', 'ForeArm_R'].map((boneName) => [boneName, bones.get(boneName).quaternion.clone()])),
-      legRestPose: new Map(['UpperLeg_L', 'LowerLeg_L', 'Foot_L', 'UpperLeg_R', 'LowerLeg_R', 'Foot_R'].map((boneName) => [boneName, bones.get(boneName).quaternion.clone()])),
+      clipPose: ['Head', 'UpperArm_L', 'ForeArm_L', 'UpperArm_R', 'ForeArm_R',
+        'UpperLeg_L', 'LowerLeg_L', 'Foot_L', 'UpperLeg_R', 'LowerLeg_R', 'Foot_R']
+        .map(key => bones.get(key)).map(bone => [bone, bone.quaternion.clone()]),
       action: null,
       actionName: null,
     };

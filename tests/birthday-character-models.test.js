@@ -66,9 +66,9 @@ test('the wave clip owns its head pose instead of layering the game follower-loo
   assert.match(source, /rig\.headBone && headMotion && activeClipName !== 'Wave'/);
 });
 
-test('holding hands suppresses Mahshid’s idle wave so her free hand stays down', async () => {
+test('the film and holding hands suppress Mahshid’s idle wave so her free hand stays down', async () => {
   const source = await readFile(new URL('../src/characters.js', import.meta.url), 'utf8');
-  assert.match(source, /idleTime = moving \|\| dancing \|\| sitting \|\| ride \|\| holding \? 0 : idleTime \+ dt;/);
+  assert.match(source, /idleTime = cinematic \|\| moving \|\| dancing \|\| sitting \|\| ride \|\| holding \? 0 : idleTime \+ dt;/);
   assert.match(source, /const mahshidWaves = waveAmount > 0\.22 && !moving && !airborne && !dancing && !holding;/);
 });
 
@@ -103,7 +103,8 @@ test('both imported character rigs use peg-targeted leg IK while riding, and Fat
   assert.ok(source.includes('ride.bike.pegs.rider'));
   const pose = await readFile(new URL('../src/ride-pose.js', import.meta.url), 'utf8');
   assert.ok(pose.includes('pegs[i].getWorldPosition(target)'));
-  assert.ok(source.includes('legRestPose:'));
+  assert.ok(source.includes('clipPose:'));
+  assert.ok(source.includes('pose.copy(bone.quaternion)'));
   assert.equal(source.includes('handBouquet.add(rose)'), false);
 });
 

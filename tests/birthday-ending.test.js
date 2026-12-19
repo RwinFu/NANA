@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { END_TIME, shotAt, orbitAt, startEnding } from '../src/birthday-ending.js';
+import { END_TIME, veilAt, shotAt, orbitAt, startEnding } from '../src/birthday-ending.js';
 import { OPEN_TIME } from '../src/letter-open.js';
 
 test('the rooftop and the original envelope share a 90-second timeline', () => {
@@ -29,7 +29,7 @@ test('both the full film and skip restore the hall, camera, sound and players ex
   scene.add(lamp);
   let holding = false, facing = 3, finished = 0;
   const hero = {
-    root: new THREE.Group(), lead: () => 'boy', animate() {}, settle() {},
+    root: new THREE.Group(), lead: () => 'boy', animate(dt, t, moving, airborne, cinematic) { assert.equal(cinematic, true); }, settle() {},
     isHolding: () => holding, toggleHolding() { holding = !holding; },
     facing: () => facing, setFacing(angle) { facing = angle; },
   };
@@ -63,4 +63,15 @@ test('the orbit clears the rooftop lanterns in portrait and landscape', () => {
       assert.ok(Math.hypot(x, z + 10) < 4 && y > 11.7);
     }
   }
+});
+
+test('only the cut itself is opaque, with short ramps and no blackout hold', () => {
+  for (const cut of [24, 39, 80]) {
+    assert.equal(veilAt(cut), 1);
+    for (const sign of [-1, 1]) {
+      assert.ok(veilAt(cut + sign * 0.1) < 0.6);
+      assert.equal(veilAt(cut + sign * 0.23), 0);
+    }
+  }
+  assert.deepEqual([0, 0.41, END_TIME - 0.36, END_TIME].map(veilAt), [1, 0, 0, 1]);
 });
