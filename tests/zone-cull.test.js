@@ -141,3 +141,16 @@ test('the game culls the castle before it draws it, and only the castle as built
   assert.match(main, /if \(!trips\?\.scene\) zoneCull\?\.update\(\);\n/);
   assert.ok(main.indexOf('zoneCull?.update();') < main.indexOf('else renderer.render(scene, camera);'));
 });
+
+
+test('side-door portals show the annex through its opening from both the hall and the room', () => {
+  const westDoor = { axis: 'x', x: -4, y0: 0, y1: 5, z0: -11, z1: -8 };
+  const eyeInHall = new THREE.Vector3(0, 1.6, -9.5);
+  const roomObject = sphere(-8, 1, -9.5);
+  assert.equal(zoneOf(eyeInHall, [hall], [door, westDoor]), 'in');
+  assert.equal(seenThroughDoor(roomObject, eyeInHall, westDoor, portalPlanes(eyeInHall, westDoor)), true);
+  assert.equal(zoneOf(new THREE.Vector3(-4.1, 1.6, -9.5), [hall], [door, westDoor]), null);
+  const eyeInRoom = new THREE.Vector3(-8, 1.6, -9.5);
+  const hallObject = sphere(0, 1, -9.5);
+  assert.equal(seenThroughDoor(hallObject, eyeInRoom, westDoor, portalPlanes(eyeInRoom, westDoor)), true);
+});

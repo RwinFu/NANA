@@ -28,13 +28,12 @@ test('the walls and the vault share one stone map, at one tile size', () => {
 });
 
 test('every piece of the hall envelope has metric UVs', () => {
-  // the right wall: a box whose UVs are rewritten to metres, not the default 0..1
-  const rightWall = src.split('\n').find((l) => l.includes('sideWallGeo') && l.includes('BoxGeometry'));
-  assert.ok(rightWall, 'the right wall is built from a box');
-  assert.match(rightWall, /boxUV\(/, 'the right wall must get boxUV, not the default 0..1 box UVs');
-  assert.match(rightWall, /HALL_TILE/, 'and at the hall\'s own tile size');
-  // the left wall: extrude UVs are in metres, so they are divided down to tiles
-  assert.match(src, /uv\.setXY\(i, uv\.getX\(i\) \/ HALL_TILE, uv\.getY\(i\) \/ HALL_TILE\)/, 'the left wall must be brought to tiles');
+  // Both sides use one shared arch-cut geometry builder, with metric UVs.
+  assert.match(src, /const sideWallGeo = \(openings\) =>/);
+  assert.match(src, /new THREE\.ExtrudeGeometry\(shape, \{ depth: wallThickness, bevelEnabled: false \}\)/);
+  assert.match(src, /uv\.setXY\(i, uv\.getX\(i\) \/ HALL_TILE, uv\.getY\(i\) \/ HALL_TILE\)/);
+  assert.match(src, /sideWallGeo\(\[DR, privateWest\.door\]\)/);
+  assert.match(src, /sideWallGeo\(\[privateEast\.door\]\)/);
   // the vault: its own UVs, by arc length
   assert.match(src, /vUv\.push\(\(R_HALL \* t\) \/ HALL_TILE/, 'the vault needs UVs along its arc');
   assert.match(src, /vaultGeo\.setAttribute\('uv'/, 'the vault must carry those UVs');

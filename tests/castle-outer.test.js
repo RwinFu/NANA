@@ -9,6 +9,10 @@ const LAYOUT = {
   hallHalfWidth: 3.85,
   hallSpring: 6.15,
   hallLength: 40,
+  privateRooms: [
+    { id: 'mahshid', side: -1, x0: -12.0, x1: -4.15, innerX: -4.15, outerX: -12.0, z0: -13.2, z1: -4.8, height: 6.4, door: { z0: -10.55, z1: -7.45, top: 4.9 } },
+    { id: 'fatemeh', side: 1, x0: 4.15, x1: 12.0, innerX: 4.15, outerX: 12.0, z0: -13.2, z1: -4.8, height: 6.4, door: { z0: -10.55, z1: -7.45, top: 4.9 } },
+  ],
   room: {
     height: 6.4,
     ox0: -16.34, ox1: -3.85, oz0: -23.74, oz1: -16.26,
@@ -44,6 +48,7 @@ function buildShell() {
       spring: LAYOUT.hallSpring,
       length: LAYOUT.hallLength,
       room: LAYOUT.room,
+      privateRooms: LAYOUT.privateRooms,
     });
     scene.updateMatrixWorld(true);
     return { scene, group };
@@ -66,6 +71,10 @@ function insideRoom(p) {
     && p.z > R.iz0 + 0.01 && p.z < R.iz1 - 0.01
     && p.y > 0.03 && p.y < R.height - 0.01;
 }
+function insidePrivateRoom(p) {
+  return LAYOUT.privateRooms.some((R) => p.x > R.x0 + 0.01 && p.x < R.x1 - 0.01
+    && p.z > R.z0 + 0.01 && p.z < R.z1 - 0.01 && p.y > 0.03 && p.y < R.height - 0.01);
+}
 
 test('nothing on the castle\'s outside reaches into the hall or the photo room', () => {
   const { group } = buildShell();
@@ -77,8 +86,8 @@ test('nothing on the castle\'s outside reaches into the hall or the photo room',
     const pos = o.geometry.attributes.position;
     for (let i = 0; i < pos.count; i += 1) {
       v.fromBufferAttribute(pos, i).applyMatrix4(o.matrixWorld);
-      if (insideHall(v) || insideRoom(v)) {
-        intruders.push({ where: insideHall(v) ? 'hall' : 'room', at: v.toArray().map((n) => +n.toFixed(2)) });
+      if (insideHall(v) || insideRoom(v) || insidePrivateRoom(v)) {
+        intruders.push({ where: insideHall(v) ? 'hall' : insideRoom(v) ? 'photo room' : 'private room', at: v.toArray().map((n) => +n.toFixed(2)) });
         return;
       }
     }
