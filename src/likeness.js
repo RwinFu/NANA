@@ -177,7 +177,7 @@ function almondEye(head, side, o) {
   }
   if (o.lashes) {
     for (let k = 0; k < o.lashes; k += 1) {
-      const t = 0.35 + (k / (o.lashes - 1)) * 0.6; // the outer part of the lid only
+      const t = o.lashes === 1 ? 0.95 : 0.35 + (k / (o.lashes - 1)) * 0.6; // a lone lash sits at the outer corner
       const base = new THREE.Vector3(side * (-1 + 2 * t) * w * 1.12, Math.sin(Math.PI * Math.pow(t, 0.85)) * h * 0.95, 0.012 * s);
       const dir = new THREE.Vector3(side * (0.2 + 0.9 * (t - 0.35)), 0.85, 0.15).normalize();
       const len = (0.007 + 0.009 * (t - 0.35)) * s;
@@ -485,42 +485,51 @@ export function addHerHair(head, L, R) {
  * deepen the eye makeup, choose a dramatic lip, or add round glasses. Returns the blink list (the eye groups). */
 export function addHerFace(head, L, R, skinMat) {
   const gothic = L.gothic === true;
-  const sclera = physMat({ color: '#fbf6f2', roughness: 0.25, clearcoat: 0.6, clearcoatRoughness: 0.15 });
-  const iris = physMat({ color: L.iris ?? '#4a2a18', roughness: 0.15, clearcoat: 1, clearcoatRoughness: 0.04 });
-  const pupil = physMat({ color: '#120a07', roughness: 0.2 });
-  const liner = physMat({ color: L.eyeliner ?? (gothic ? '#08070b' : '#17100d'), roughness: gothic ? 0.3 : 0.45 });
-  const lower = physMat({ color: gothic ? '#2a1b24' : '#9a6e5e', roughness: 0.6 });
+  const natural = L.natural === true;
+  const sclera = physMat({ color: natural ? '#f0e7e1' : '#fbf6f2', roughness: 0.3, clearcoat: 0.45, clearcoatRoughness: 0.18 });
+  const iris = physMat({ color: L.iris ?? '#4a2a18', roughness: 0.18, clearcoat: 0.8, clearcoatRoughness: 0.06 });
+  const pupil = physMat({ color: '#120a07', roughness: 0.24 });
+  const liner = physMat({ color: L.eyeliner ?? (gothic ? '#08070b' : '#17100d'), roughness: gothic ? 0.3 : 0.5 });
+  const lower = physMat({ color: gothic ? '#2a1b24' : natural ? '#76544d' : '#9a6e5e', roughness: 0.65 });
   const browMat = physMat({ color: L.brow ?? '#3a2820', roughness: 0.75 });
-  const skinTone = physMat({ color: L.skinShade ?? '#e3ad8c', roughness: 0.6 });
-  const shadow = physMat({ color: '#a8705a', roughness: 0.7 });
-  const lipMat = physMat({ color: L.lip ?? '#c7707a', roughness: gothic ? 0.58 : 0.32, clearcoat: gothic ? 0.12 : 0.6, clearcoatRoughness: 0.15 });
-  const lipLine = physMat({ color: gothic ? '#030205' : '#8e4652', roughness: 0.5 });
-  const blush = physMat({ color: gothic ? '#76606b' : '#f58ea0', roughness: 0.9, transparent: true, opacity: gothic ? 0.16 : 0.28, depthWrite: false });
-  const lid = physMat({ color: L.lid ?? '#c99582', roughness: 0.7, transparent: true, opacity: gothic ? 0.58 : 0.35, depthWrite: false });
+  const skinTone = physMat({ color: L.skinShade ?? '#e3ad8c', roughness: 0.65 });
+  const shadow = physMat({ color: natural ? '#81594f' : '#a8705a', roughness: 0.75 });
+  const lipMat = physMat({ color: L.lip ?? '#c7707a', roughness: gothic ? 0.58 : natural ? 0.52 : 0.32, clearcoat: gothic ? 0.12 : natural ? 0.16 : 0.6, clearcoatRoughness: 0.2 });
+  const lipLine = physMat({ color: gothic ? '#030205' : natural ? '#81474b' : '#8e4652', roughness: 0.55 });
+  const blush = physMat({ color: gothic ? '#76606b' : natural ? '#a96f68' : '#f58ea0', roughness: 0.9, transparent: true, opacity: gothic ? 0.16 : natural ? 0.1 : 0.28, depthWrite: false });
+  const lid = physMat({ color: L.lid ?? '#c99582', roughness: 0.7, transparent: true, opacity: gothic ? 0.58 : natural ? 0.16 : 0.35, depthWrite: false });
 
   const blinks = [];
   [-1, 1].forEach((side) => {
     const eye = almondEye(head, side, {
-      x: 0.08, y: -0.016, R, size: 1.24, open: 0.9, tilt: -0.04, sclera, iris, pupil, lidMat: liner, lidRadius: gothic ? 0.0048 : 0.0032,
-      hood: skinMat ?? null, hoodDrop: 0.92, wing: true, lowerMat: gothic ? lower : null, lashes: gothic ? 4 : 3, sparkle: 1.5,
+      x: 0.08, y: natural ? -0.006 : -0.016, R, size: natural ? 1.16 : 1.24, open: natural ? 0.86 : 0.9, tilt: natural ? 0 : -0.04,
+      sclera, iris, pupil, lidMat: liner, lidRadius: gothic ? 0.0048 : natural ? 0.0026 : 0.0032,
+      hood: skinMat ?? null, hoodDrop: natural ? 0.58 : 0.92, wing: !natural, lowerMat: gothic || natural ? lower : null,
+      lashes: natural ? 1 : gothic ? 4 : 3, sparkle: natural ? 1.05 : 1.5,
     });
     blinks.push({ mesh: eye, base: 1 });
     // a little colour on the lid, above the liner
     const lx = side * 0.083;
     const shade = place(new THREE.Mesh(new THREE.SphereGeometry(0.036, 16, 8, 0, TAU, 0, Math.PI / 2), lid), head, lx, 0.004, frontZ(lx, 0.004, R) - 0.012);
     shade.scale.set(1.25, 0.7, 0.45);
-    // bold brows: a straight-ish head that rises to a defined arch two thirds along, then tapers down
-    brow(head, side, [[0.034, 0.078], [0.062, 0.086], [0.096, 0.09], [0.124, 0.086], [0.148, 0.074]], R, browMat, gothic ? 0.0062 : 0.0052, { taper: 0.35, flat: 0.6 });
+    // Natural brows sit closer to the eyes and follow the soft, gently arched shape in Mahshid's portrait.
+    const browPoints = natural
+      ? [[0.034, 0.046], [0.062, 0.055], [0.096, 0.056], [0.124, 0.049], [0.148, 0.039]]
+      : [[0.034, 0.078], [0.062, 0.086], [0.096, 0.09], [0.124, 0.086], [0.148, 0.074]];
+    brow(head, side, browPoints, R, browMat, natural ? 0.0058 : gothic ? 0.0062 : 0.0052, { taper: natural ? 0.42 : 0.35, flat: natural ? 0.72 : 0.6 });
     const cx = side * 0.125;
     const cheek = place(new THREE.Mesh(new THREE.SphereGeometry(0.05, 16, 12), blush), head, cx, -0.072, frontZ(cx, -0.072, R) - 0.004);
     cheek.scale.set(1.0, 0.55, 0.1);
   });
-  nose(head, R, { size: 0.68, top: -0.022, tipY: -0.05, project: 0.5, bridge: 0.3, mat: skinTone, bridgeMat: skinMat, shadow });
-  if (L.mole) {
+  nose(head, R, { size: natural ? 0.58 : 0.68, top: -0.022, tipY: -0.05, project: natural ? 0.38 : 0.5, bridge: natural ? 0.24 : 0.3, mat: skinTone, bridgeMat: skinMat, shadow });
+  if (L.mole && !natural) {
     const [mx, my] = L.mole;
     place(new THREE.Mesh(new THREE.SphereGeometry(0.0028, 8, 6), physMat({ color: '#5a3426', roughness: 0.7 })), head, mx, my, frontZ(mx, my, R) - 0.0012);
   }
-  lips(head, R, -0.094, { size: 0.86, width: 0.95, full: 1.15, smile: 1.8, lip: lipMat, line: lipLine, gloss: !gothic });
+  lips(head, R, -0.094, {
+    size: natural ? 0.9 : 0.86, width: natural ? 1.02 : 0.95, full: natural ? 1.18 : 1.15,
+    smile: L.smile ?? (natural ? 0.3 : 1.8), lip: lipMat, line: lipLine, gloss: !gothic && !natural,
+  });
   if (L.glasses) addRoundGlasses(head, R, L);
   return blinks;
 }

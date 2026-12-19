@@ -6,6 +6,11 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
+import { edition } from '../../src/nocturnal-content.js';
+import { GUEST_LOOK } from '../../src/nocturnal-guest.js';
+
+const mahshidLikeness = edition.likeness.him;
+const mahshidLook = GUEST_LOOK.him;
 
 class FileReaderShim {
   readAsArrayBuffer(blob) {
@@ -48,7 +53,7 @@ const arms = {};
 const legs = {};
 
 for (const [side, sign] of [['L', 1], ['R', -1]]) {
-  eyes[side] = bone(`Eye_${side}`, head, [sign * 0.057, 0.026, 0.126]);
+  eyes[side] = bone(`Eye_${side}`, head, [sign * 0.059, 0.045, 0.124]);
   const shoulder = bone(`Shoulder_${side}`, chest, [sign * 0.14, 0.055, 0]);
   const upper = bone(`UpperArm_${side}`, shoulder, [sign * 0.055, 0, 0], [0, 0, -sign * 1.28]);
   const forearm = bone(`ForeArm_${side}`, upper, [sign * 0.235, 0, 0], [0, 0, -sign * 0.36]);
@@ -62,24 +67,28 @@ for (const [side, sign] of [['L', 1], ['R', -1]]) {
 }
 
 const materials = {
-  skin: new THREE.MeshStandardMaterial({ color: '#e3b39e', roughness: 0.78 }),
-  hair: new THREE.MeshStandardMaterial({ color: '#584138', roughness: 0.66 }),
-  hairLight: new THREE.MeshStandardMaterial({ color: '#765747', roughness: 0.68 }),
-  blonde: new THREE.MeshStandardMaterial({ color: '#b79a70', roughness: 0.7 }),
-  jacket: new THREE.MeshStandardMaterial({ color: '#17171b', roughness: 0.72 }),
-  jacketTrim: new THREE.MeshStandardMaterial({ color: '#34343a', roughness: 0.68 }),
-  shirt: new THREE.MeshStandardMaterial({ color: '#f3f0ea', roughness: 0.86 }),
-  denim: new THREE.MeshStandardMaterial({ color: '#86afc2', roughness: 0.82 }),
-  denimLight: new THREE.MeshStandardMaterial({ color: '#a4c5d2', roughness: 0.78 }),
-  tie: new THREE.MeshStandardMaterial({ color: '#873348', roughness: 0.72 }),
-  tieStripe: new THREE.MeshStandardMaterial({ color: '#eee4d7', roughness: 0.8 }),
-  bag: new THREE.MeshStandardMaterial({ color: '#8b3046', roughness: 0.66 }),
-  gold: new THREE.MeshStandardMaterial({ color: '#c3a66a', metalness: 0.62, roughness: 0.45 }),
-  eyeWhite: new THREE.MeshStandardMaterial({ color: '#fff9f1', roughness: 0.55 }),
-  iris: new THREE.MeshStandardMaterial({ color: '#574039', roughness: 0.5 }),
-  pupil: new THREE.MeshStandardMaterial({ color: '#171316', roughness: 0.38 }),
-  lip: new THREE.MeshStandardMaterial({ color: '#a35b66', roughness: 0.68 }),
-  sole: new THREE.MeshStandardMaterial({ color: '#e4ddd2', roughness: 0.86 }),
+  skin: new THREE.MeshStandardMaterial({ color: mahshidLook.skin, roughness: 0.76 }),
+  hair: new THREE.MeshPhysicalMaterial({ color: mahshidLikeness.hairRoot, roughness: 0.48, clearcoat: 0.14, clearcoatRoughness: 0.48 }),
+  hairMid: new THREE.MeshPhysicalMaterial({ color: mahshidLikeness.hairMid, roughness: 0.5, clearcoat: 0.12, clearcoatRoughness: 0.5 }),
+  hairEnds: new THREE.MeshPhysicalMaterial({ color: mahshidLikeness.hairEnds, roughness: 0.54, clearcoat: 0.1, clearcoatRoughness: 0.52 }),
+  hairHighlight: new THREE.MeshStandardMaterial({ color: mahshidLikeness.highlight, roughness: 0.58 }),
+  hairPart: new THREE.MeshStandardMaterial({ color: '#100d10', roughness: 0.66 }),
+  jacket: new THREE.MeshPhysicalMaterial({ color: mahshidLook.suit, roughness: 0.34, clearcoat: 0.84, clearcoatRoughness: 0.2 }),
+  jacketTrim: new THREE.MeshPhysicalMaterial({ color: mahshidLook.suitLight, roughness: 0.36, clearcoat: 0.78, clearcoatRoughness: 0.22 }),
+  shirt: new THREE.MeshStandardMaterial({ color: mahshidLook.shirt, roughness: 0.62 }),
+  trousers: new THREE.MeshPhysicalMaterial({ color: mahshidLook.suit, roughness: 0.38, clearcoat: 0.72, clearcoatRoughness: 0.24 }),
+  tie: new THREE.MeshStandardMaterial({ color: mahshidLook.tie, roughness: 0.5 }),
+  hardware: new THREE.MeshStandardMaterial({ color: '#514c53', metalness: 0.48, roughness: 0.52 }),
+  shoe: new THREE.MeshPhysicalMaterial({ color: mahshidLook.shoe, roughness: 0.38, clearcoat: 0.58, clearcoatRoughness: 0.24 }),
+  eyeWhite: new THREE.MeshStandardMaterial({ color: '#f0e7e1', roughness: 0.42 }),
+  iris: new THREE.MeshPhysicalMaterial({ color: mahshidLikeness.iris, roughness: 0.3, clearcoat: 0.3, clearcoatRoughness: 0.24 }),
+  pupil: new THREE.MeshStandardMaterial({ color: '#100b0a', roughness: 0.3 }),
+  brow: new THREE.MeshStandardMaterial({ color: mahshidLikeness.brow, roughness: 0.82 }),
+  eyeliner: new THREE.MeshStandardMaterial({ color: mahshidLikeness.eyeliner, roughness: 0.72 }),
+  nostril: new THREE.MeshStandardMaterial({ color: '#754d44', roughness: 0.86 }),
+  lip: new THREE.MeshStandardMaterial({ color: mahshidLikeness.lip, roughness: 0.56 }),
+  lipLine: new THREE.MeshStandardMaterial({ color: '#81474b', roughness: 0.7 }),
+  sole: new THREE.MeshStandardMaterial({ color: '#0d0c11', roughness: 0.72 }),
 };
 
 function mesh(parent, geometry, material, name, position = [0, 0, 0], rotation = [0, 0, 0], scale = [1, 1, 1]) {
@@ -106,15 +115,130 @@ function tube(parent, points, radius, material, name) {
   return object;
 }
 
-// Torso, blouse and open jacket. The blouse and striped tie sit on the front of the jacket shell.
-mesh(chest, new THREE.CapsuleGeometry(0.19, 0.36, 8, 20), materials.jacket, 'Mahshid_Black_Jacket', [0, -0.13, 0]);
-mesh(chest, new RoundedBoxGeometry(0.105, 0.43, 0.028, 4, 0.015), materials.shirt, 'Mahshid_White_Blouse_Placket', [0, -0.14, 0.173]);
-mesh(chest, new RoundedBoxGeometry(0.035, 0.40, 0.018, 3, 0.008), materials.tie, 'Mahshid_Burgundy_Tie', [0.014, -0.20, 0.195]);
-for (let stripe = 0; stripe < 4; stripe += 1) {
-  const y = -0.055 - stripe * 0.092;
-  const bar = mesh(chest, new THREE.BoxGeometry(0.034, 0.012, 0.006), materials.tieStripe, `Mahshid_Tie_Stripe_${stripe + 1}`, [0.014, y, 0.207]);
-  bar.rotation.z = -0.42;
+function taperedTube(parent, points, radius, material, name, segments = 32, radialSegments = 8) {
+  const curve = new THREE.CatmullRomCurve3(points.map((point) => new THREE.Vector3(...point)), false, 'centripetal');
+  const geometry = new THREE.TubeGeometry(curve, segments, radius, radialSegments, false);
+  const positions = geometry.attributes.position;
+  const ring = radialSegments + 1;
+  const center = new THREE.Vector3();
+  const vertex = new THREE.Vector3();
+  for (let i = 0; i <= segments; i += 1) {
+    const t = i / segments;
+    curve.getPointAt(t, center);
+    const taper = 0.12 + 0.88 * Math.pow(1 - t, 0.78);
+    for (let j = 0; j <= radialSegments; j += 1) {
+      const index = i * ring + j;
+      vertex.fromBufferAttribute(positions, index).sub(center).multiplyScalar(taper).add(center);
+      positions.setXYZ(index, vertex.x, vertex.y, vertex.z);
+    }
+  }
+  positions.needsUpdate = true;
+  geometry.computeVertexNormals();
+  return mesh(parent, geometry, material, name);
 }
+
+function makeFaceGeometry() {
+  const geometry = new THREE.SphereGeometry(1, 48, 32);
+  const positions = geometry.attributes.position;
+  for (let i = 0; i < positions.count; i += 1) {
+    const y = positions.getY(i);
+    const lowerJaw = 1 - THREE.MathUtils.smoothstep(y, -0.82, 0.44);
+    const width = 1 - 0.1 * lowerJaw;
+    positions.setX(i, positions.getX(i) * width);
+    positions.setZ(i, positions.getZ(i) * (1 - 0.035 * lowerJaw));
+  }
+  positions.needsUpdate = true;
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
+function faceFrontZ(x, y) {
+  const radius = Math.max(0.02, 1 - (x / 0.15) ** 2 - ((y - 0.085) / 0.19) ** 2);
+  return 0.014 + 0.126 * Math.sqrt(radius);
+}
+
+function makeHairCapGeometry() {
+  const width = 0.164;
+  const height = 0.214;
+  const depth = 0.151;
+  const centerY = 0.085;
+  const centerZ = 0.014;
+  const rings = 28;
+  const segments = 72;
+  const hairline = (phi) => {
+    const front = Math.max(0, Math.sin(phi));
+    const back = Math.max(0, -Math.sin(phi));
+    const temple = Math.abs(Math.cos(phi));
+    return THREE.MathUtils.clamp(Math.PI * (0.49 - 0.13 * front + 0.19 * back) + temple * 0.025, Math.PI * 0.34, Math.PI * 0.8);
+  };
+  const pointOnCap = (theta, phi) => [
+    width * Math.sin(theta) * Math.cos(phi),
+    centerY + height * Math.cos(theta),
+    centerZ + depth * Math.sin(theta) * Math.sin(phi),
+  ];
+  const positions = [];
+  const indices = [];
+  for (let row = 0; row <= rings; row += 1) {
+    const v = row / rings;
+    for (let col = 0; col <= segments; col += 1) {
+      const phi = (col / segments) * Math.PI * 2;
+      positions.push(...pointOnCap(v * hairline(phi), phi));
+    }
+  }
+  for (let row = 0; row < rings; row += 1) {
+    for (let col = 0; col < segments; col += 1) {
+      const a = row * (segments + 1) + col;
+      const b = a + 1;
+      const c = a + segments + 1;
+      const d = c + 1;
+      indices.push(a, b, c, b, d, c);
+    }
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
+
+  // A near-center part runs from the hairline over the crown and toward the back, slightly to her right.
+  const partPoints = [];
+  const frontPhi = Math.PI / 2 - 0.075;
+  const frontEnd = hairline(frontPhi);
+  for (let i = 0; i <= 16; i += 1) partPoints.push(pointOnCap(frontEnd * (1 - i / 16), frontPhi));
+  const backPhi = Math.PI * 1.5 - 0.075;
+  const backEnd = hairline(backPhi);
+  for (let i = 1; i <= 16; i += 1) partPoints.push(pointOnCap(backEnd * (i / 16), backPhi));
+  return { geometry, partPoints };
+}
+
+function makeAlmondEyeGeometry() {
+  const geometry = new THREE.SphereGeometry(1, 24, 16);
+  const positions = geometry.attributes.position;
+  for (let i = 0; i < positions.count; i += 1) {
+    const x = Math.abs(positions.getX(i));
+    const taper = 0.34 + 0.66 * Math.sqrt(Math.max(0, 1 - x * x));
+    positions.setY(i, positions.getY(i) * taper);
+    positions.setZ(i, positions.getZ(i) * 0.88);
+  }
+  positions.needsUpdate = true;
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
+function makeLipsGeometry() {
+  const shape = new THREE.Shape();
+  shape.moveTo(-0.044, 0);
+  shape.bezierCurveTo(-0.032, 0.009, -0.014, 0.011, 0, 0.004);
+  shape.bezierCurveTo(0.015, 0.011, 0.032, 0.009, 0.044, 0);
+  shape.bezierCurveTo(0.034, -0.019, 0.014, -0.027, 0, -0.025);
+  shape.bezierCurveTo(-0.015, -0.027, -0.034, -0.019, -0.044, 0);
+  return new THREE.ShapeGeometry(shape, 16);
+}
+
+// The dark shirt and plain tie stay visible beneath a fitted black leather jacket.
+mesh(chest, new THREE.CapsuleGeometry(0.19, 0.36, 8, 20), materials.jacket, 'Mahshid_Black_Jacket', [0, -0.13, 0]);
+mesh(chest, new RoundedBoxGeometry(0.11, 0.41, 0.03, 4, 0.015), materials.shirt, 'Mahshid_Dark_Shirt', [0, -0.14, 0.177]);
+mesh(chest, new RoundedBoxGeometry(0.032, 0.34, 0.02, 3, 0.008), materials.tie, 'Mahshid_Black_Tie', [0.006, -0.19, 0.197]);
+mesh(chest, new THREE.BoxGeometry(0.008, 0.31, 0.006), materials.hardware, 'Mahshid_Jacket_Zip', [0.072, -0.19, 0.188]);
 for (const sign of [-1, 1]) {
   const lapel = new THREE.Shape();
   lapel.moveTo(sign * 0.035, 0.12);
@@ -125,46 +249,75 @@ for (const sign of [-1, 1]) {
   const lapelMesh = mesh(chest, new THREE.ShapeGeometry(lapel), materials.jacketTrim, `Mahshid_Jacket_Lapel_${sign}`);
   lapelMesh.position.z = 0.178;
   for (let button = 0; button < 2; button += 1) {
-    mesh(chest, new THREE.SphereGeometry(0.009, 10, 8), materials.gold, `Mahshid_Jacket_Button_${sign}_${button}`, [sign * 0.145, -0.17 - button * 0.09, 0.185]);
+    mesh(chest, new THREE.SphereGeometry(0.007, 10, 8), materials.hardware, `Mahshid_Jacket_Snap_${sign}_${button}`, [sign * 0.145, -0.17 - button * 0.09, 0.185]);
   }
 }
 mesh(hips, new THREE.TorusGeometry(0.20, 0.012, 8, 40), materials.jacketTrim, 'Mahshid_Jacket_Hem', [0, 0.02, 0], [Math.PI / 2, 0, 0]);
 
-// Face and hair. The long side locks sit beyond the eye line; the slim caramel strands frame rather than cover it.
-mesh(head, new THREE.SphereGeometry(1, 36, 26), materials.skin, 'Mahshid_Face', [0, 0.085, 0.014], [0, 0, 0], [0.15, 0.19, 0.126]);
-mesh(head, new THREE.SphereGeometry(1, 28, 20, 0, Math.PI * 2, 0, Math.PI * 0.60), materials.hair, 'Mahshid_Hair_Cap', [0, 0.195, -0.005], [0, 0, 0], [0.174, 0.224, 0.161]);
-mesh(head, new THREE.SphereGeometry(1, 28, 20), materials.hair, 'Mahshid_Long_Back_Hair', [0, -0.19, -0.068], [0, 0, 0], [0.183, 0.32, 0.128]);
+// Face and hair. The selected portrait has a soft oval face, espresso hair, a near-centre part and one warm
+// brown face-framing streak on the viewer's left; keep the lock strands curved to the head instead of rod-like.
+mesh(head, makeFaceGeometry(), materials.skin, 'Mahshid_Face', [0, 0.085, 0.014], [0, 0, 0], [0.15, 0.19, 0.126]);
+const cap = makeHairCapGeometry();
+mesh(head, cap.geometry, materials.hair, 'Mahshid_Hair_Cap');
+taperedTube(head, cap.partPoints, 0.0016, materials.hairPart, 'Mahshid_Hair_Part', 36, 6);
+mesh(head, new THREE.SphereGeometry(1, 36, 28), materials.hairEnds, 'Mahshid_Long_Back_Hair', [0, -0.17, -0.068], [0, 0, 0], [0.178, 0.30, 0.126]);
+
 for (const sign of [-1, 1]) {
-  mesh(head, new THREE.CapsuleGeometry(0.027, 0.35, 7, 14), materials.hair, `Mahshid_Side_Lock_${sign}`, [sign * 0.168, -0.11, 0.035]);
-  mesh(head, new THREE.CapsuleGeometry(0.015, 0.33, 7, 12), materials.blonde, `Mahshid_Caramel_Face_Frame_${sign}`, [sign * 0.176, -0.105, 0.118]);
-  mesh(head, new THREE.CapsuleGeometry(0.008, 0.25, 6, 10), materials.hairLight, `Mahshid_Hair_Glint_${sign}`, [sign * 0.132, -0.16, -0.18]);
-  // Eyes are inset under the cap but stay completely inside the face-framing strands.
-  mesh(eyes[sign > 0 ? 'L' : 'R'], new THREE.SphereGeometry(1, 20, 14), materials.eyeWhite, `Mahshid_Eye_White_${sign}`, [0, 0, 0], [0, 0, 0], [0.034, 0.021, 0.012]);
-  mesh(eyes[sign > 0 ? 'L' : 'R'], new THREE.SphereGeometry(1, 16, 12), materials.iris, `Mahshid_Iris_${sign}`, [sign * 0.002, 0, 0.010], [0, 0, 0], [0.016, 0.017, 0.006]);
-  mesh(eyes[sign > 0 ? 'L' : 'R'], new THREE.SphereGeometry(1, 14, 10), materials.pupil, `Mahshid_Pupil_${sign}`, [sign * 0.002, 0, 0.015], [0, 0, 0], [0.008, 0.011, 0.004]);
-  mesh(head, new THREE.CapsuleGeometry(0.004, 0.045, 3, 8), materials.hairLight, `Mahshid_Eyebrow_${sign}`, [sign * 0.057, 0.119, 0.128], [0, 0, sign * 0.12]);
-  mesh(head, new THREE.SphereGeometry(0.026, 14, 10), materials.skin, `Mahshid_Ear_${sign}`, [sign * 0.146, 0.058, 0.002], [0, 0, 0], [0.36, 0.72, 0.50]);
-}
-mesh(head, new THREE.SphereGeometry(1, 16, 12), materials.skin, 'Mahshid_Nose', [0, 0.035, 0.139], [0, 0, 0], [0.016, 0.028, 0.018]);
-tube(head, [[-0.027, -0.018, 0.127], [-0.014, -0.025, 0.139], [0, -0.023, 0.142], [0.014, -0.025, 0.139], [0.027, -0.018, 0.127]], 0.0038, materials.lip, 'Mahshid_Smile');
+  const lockPoints = [
+    [sign * 0.04, 0.17, 0.158], [sign * 0.082, 0.13, 0.121], [sign * 0.108, 0.06, 0.086],
+    [sign * 0.122, -0.015, 0.045], [sign * 0.15, -0.12, 0.028], [sign * 0.17, -0.245, 0.008], [sign * 0.18, -0.36, -0.014],
+  ];
+  taperedTube(head, lockPoints, 0.016, materials.hairMid, `Mahshid_Side_Lock_${sign}`, 38, 8);
+  if (sign === -1) {
+    const streakPoints = lockPoints.map(([x, y, z]) => [x + sign * 0.012, y, z + 0.006]);
+    taperedTube(head, streakPoints, 0.0045, materials.hairHighlight, 'Mahshid_Hair_Streak_Left', 38, 6);
+  }
 
-// Shoulder bag: the strap hugs the jacket; the bag and its pale tabs sit against the hip, not in mid-air.
-tube(chest, [[-0.15, 0.12, 0.06], [-0.12, -0.02, 0.165], [-0.03, -0.20, 0.18], [0.14, -0.34, 0.12]], 0.012, materials.bag, 'Mahshid_Bag_Strap');
-mesh(hips, new RoundedBoxGeometry(0.18, 0.22, 0.075, 4, 0.025), materials.bag, 'Mahshid_Crossbody_Bag', [0.245, 0.12, 0.08]);
-mesh(hips, new RoundedBoxGeometry(0.15, 0.025, 0.012, 3, 0.006), materials.gold, 'Mahshid_Bag_Buckle', [0.245, 0.19, 0.122]);
-for (const x of [0.20, 0.29]) {
-  mesh(hips, new RoundedBoxGeometry(0.022, 0.12, 0.008, 3, 0.004), materials.tieStripe, `Mahshid_Bag_Stitch_${x}`, [x, 0.10, 0.12]);
+  const eyeSide = sign > 0 ? 'L' : 'R';
+  const eye = eyes[eyeSide];
+  mesh(eye, makeAlmondEyeGeometry(), materials.eyeWhite, `Mahshid_Eye_White_${sign}`, [0, 0, 0], [0, 0, 0], [0.03, 0.0145, 0.007]);
+  mesh(eye, new THREE.SphereGeometry(1, 20, 14), materials.iris, `Mahshid_Iris_${sign}`, [sign * 0.001, 0, 0.0055], [0, 0, 0], [0.012, 0.011, 0.004]);
+  mesh(eye, new THREE.SphereGeometry(1, 16, 12), materials.pupil, `Mahshid_Pupil_${sign}`, [sign * 0.001, 0, 0.008], [0, 0, 0], [0.0055, 0.007, 0.002]);
+  tube(eye, [[-0.03, 0.001, 0.006], [-0.019, 0.009, 0.008], [0, 0.011, 0.009], [0.019, 0.008, 0.008], [0.03, 0.001, 0.006]], 0.0014, materials.eyeliner, `Mahshid_Upper_Lid_${eyeSide}`);
+
+  const browPoints = [[0.028, 0.076], [0.045, 0.084], [0.071, 0.086], [0.098, 0.077]]
+    .map(([x, y]) => [sign * x, y, faceFrontZ(sign * x, y) + 0.003]);
+  taperedTube(head, browPoints, 0.0052, materials.brow, `Mahshid_Eyebrow_${sign}`, 20, 6);
+  mesh(head, new THREE.SphereGeometry(0.026, 16, 12), materials.skin, `Mahshid_Ear_${sign}`, [sign * 0.146, 0.058, 0.002], [0, 0, 0], [0.36, 0.72, 0.5]);
 }
 
-// Jeans are slightly relaxed, with tapered legs under the fitted black jacket.
+mesh(head, new THREE.SphereGeometry(1, 24, 16), materials.skin, 'Mahshid_Nose_Bridge', [0, 0.032, 0.139], [0, 0, 0], [0.009, 0.022, 0.007]);
+mesh(head, new THREE.SphereGeometry(1, 20, 14), materials.skin, 'Mahshid_Nose_Tip', [0, 0.005, 0.142], [0, 0, 0], [0.012, 0.009, 0.008]);
+for (const sign of [-1, 1]) {
+  mesh(head, new THREE.SphereGeometry(1, 10, 8), materials.nostril, `Mahshid_Nostril_${sign}`, [sign * 0.0075, -0.003, 0.147], [0, 0, 0], [0.003, 0.002, 0.001]);
+}
+
+const mouthY = -0.04;
+const lipsGeometry = makeLipsGeometry();
+const lipPositions = lipsGeometry.attributes.position;
+for (let i = 0; i < lipPositions.count; i += 1) {
+  const x = lipPositions.getX(i);
+  const y = mouthY + lipPositions.getY(i);
+  lipPositions.setZ(i, faceFrontZ(x, y) + 0.004);
+}
+lipPositions.needsUpdate = true;
+lipsGeometry.computeVertexNormals();
+mesh(head, lipsGeometry, materials.lip, 'Mahshid_Lips', [0, mouthY, 0]);
+const mouthLinePoints = [-0.042, -0.021, 0, 0.021, 0.042].map((x, i) => {
+  const y = mouthY + (i === 1 || i === 3 ? 0.002 : -0.001);
+  return [x, y, faceFrontZ(x, y) + 0.008];
+});
+tube(head, mouthLinePoints, 0.0009, materials.lipLine, 'Mahshid_Lip_Line');
+
+// The portrait does not show the outfit, so keep the edition's defined black leather jacket and matching trousers.
 for (const [side, sign] of [['L', 1], ['R', -1]]) {
-  mesh(hips, new RoundedBoxGeometry(0.38, 0.07, 0.24, 4, 0.025), materials.denim, 'Mahshid_Jeans_Waist', [0, -0.055, 0]);
-  mesh(legs[side].upper, new THREE.CapsuleGeometry(0.104, 0.19, 7, 16), materials.denim, `Mahshid_Jeans_Upper_${side}`, [0, -0.17, 0]);
-  mesh(legs[side].lower, new THREE.CapsuleGeometry(0.095, 0.19, 7, 16), materials.denim, `Mahshid_Jeans_Lower_${side}`, [0, -0.17, 0]);
-  mesh(legs[side].lower, new THREE.CylinderGeometry(0.098, 0.098, 0.028, 18), materials.denimLight, `Mahshid_Jeans_Cuff_${side}`, [0, -0.30, 0]);
-  mesh(legs[side].foot, new RoundedBoxGeometry(0.18, 0.08, 0.27, 4, 0.025), materials.jacket, `Mahshid_Sneaker_${side}`, [0, -0.02, 0.075]);
-  mesh(legs[side].foot, new RoundedBoxGeometry(0.185, 0.024, 0.28, 3, 0.008), materials.sole, `Mahshid_Sneaker_Sole_${side}`, [0, -0.069, 0.08]);
-  mesh(legs[side].foot, new RoundedBoxGeometry(0.11, 0.012, 0.025, 3, 0.004), materials.tieStripe, `Mahshid_Sneaker_Lace_${side}`, [0, 0.025, 0.14]);
+  mesh(hips, new RoundedBoxGeometry(0.38, 0.07, 0.24, 4, 0.025), materials.trousers, 'Mahshid_Leather_Trousers_Waist', [0, -0.055, 0]);
+  mesh(legs[side].upper, new THREE.CapsuleGeometry(0.104, 0.19, 7, 16), materials.trousers, `Mahshid_Leather_Trousers_Upper_${side}`, [0, -0.17, 0]);
+  mesh(legs[side].lower, new THREE.CapsuleGeometry(0.095, 0.19, 7, 16), materials.trousers, `Mahshid_Leather_Trousers_Lower_${side}`, [0, -0.17, 0]);
+  mesh(legs[side].lower, new THREE.CylinderGeometry(0.098, 0.098, 0.028, 18), materials.jacketTrim, `Mahshid_Leather_Trousers_Cuff_${side}`, [0, -0.30, 0]);
+  mesh(legs[side].foot, new RoundedBoxGeometry(0.18, 0.08, 0.27, 4, 0.025), materials.shoe, `Mahshid_Leather_Shoe_${side}`, [0, -0.02, 0.075]);
+  mesh(legs[side].foot, new RoundedBoxGeometry(0.185, 0.024, 0.28, 3, 0.008), materials.sole, `Mahshid_Shoe_Sole_${side}`, [0, -0.069, 0.08]);
+  mesh(legs[side].foot, new RoundedBoxGeometry(0.1, 0.008, 0.022, 3, 0.003), materials.jacketTrim, `Mahshid_Shoe_Seam_${side}`, [0, 0.025, 0.14]);
 }
 
 // Relaxed sleeves bend gently toward the body; the palm overlaps the cuff and follows the same hand bone.

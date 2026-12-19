@@ -85,8 +85,8 @@ export const edition = {
   },
   likeness: {
     her: { hairRoot: '#09080c', hairMid: '#101014', hairEnds: '#1b171d', highlight: '#3b343e', sheen: '#77707a', part: 0.005, length: 0.72, brow: '#171419', iris: '#251c24', lip: '#08070a', skinShade: '#c7a39d', lid: '#33262e', eyeliner: '#08070b', gothic: true, glasses: true, mole: [0.03,-0.04], earring: '#c7b8b2', scale: 0.78 },
-    // Mahshid is also modelled as a feminine character in this edition; her look remains separate from Fatemeh's.
-    him: { hair: '#312824', hairRoot: '#211917', hairMid: '#40332e', hairEnds: '#66504a', highlight: '#a58b7b', sheen: '#d4c1b6', part: 0.02, length: 0.58, brow: '#352821', iris: '#34251f', lip: '#a96770', skinShade: '#ddb49e', lid: '#a98278', mole: [0.01,-0.03], earring: '#d3c3b9', feminine: true },
+    // Mahshid is also modelled as a feminine character in this edition; this natural look follows her selected close-up portrait.
+    him: { hair: '#211917', hairRoot: '#171415', hairMid: '#28201e', hairEnds: '#3b302d', highlight: '#79665e', sheen: '#6f5951', part: 0.012, length: 0.62, brow: '#2c211e', iris: '#241815', lip: '#a3555b', skinShade: '#a87564', lid: '#80615a', eyeliner: '#3c2b28', natural: true, feminine: true },
   },
 };
 export const defaults = {

@@ -37,6 +37,7 @@ const SIT_DROP = 0.79 * PRINCESS_SCALE - 0.447;
 const FOLLOW_SIDE = 0.95;
 const FOLLOW_BACK = 0.45; // standing still: a step behind her
 const FOLLOW_BACK_WALKING = 0.05; // walking, guest house only: level with her, so the pair walks side by side
+const HOLD_HAND_DROP = 0.34; // lower than the shoulder midpoint, between the friends at a comfortable clasp height
 const FOLLOW_RATE = 16; // higher means the boy keeps closer to his spot
 // Distance (in metres) the couple covers in one full stride cycle (two steps)
 const STRIDE = 3.4;
@@ -525,7 +526,9 @@ export function createCouple(dressColor) {
   // made here, at the two places that build them, rather than by a setting of colours alone -- a tiara is
   // geometry, not a colour, and so is a bow tie.
   const birthdayTattoo = edition.id === 'nocturnal-think';
+  const birthdayFatemeh = birthdayTattoo && guest && HER_LIKE?.gothic === true;
   const birthdayMahshid = birthdayTattoo && guest && HIS_LIKE?.feminine === true;
+  const birthdayCharacterPair = birthdayFatemeh && birthdayMahshid;
   const helmetAccent = edition.motorbike?.color ?? '#42e500';
   const gothicSkirtScale = birthdayTattoo ? 0.68 : 1;
   const herDress = guest ? GUEST_LOOK.her.dress : dressColor;
@@ -555,6 +558,12 @@ export function createCouple(dressColor) {
     color: SKIN, roughness: 0.58, sheen: 0.4, sheenColor: new THREE.Color('#ffab92'), sheenRoughness: 0.75,
     clearcoat: 0.06, clearcoatRoughness: 0.55,
   });
+  // Mahshid's portrait has a warmer, deeper complexion than the shared storybook palette. Keep that tint on
+  // her fallback rig only; the loaded reference GLB uses the same edition-specific color.
+  const boySkinMat = guest && GUEST_LOOK.him.skin ? physMat({
+    color: GUEST_LOOK.him.skin, roughness: 0.62, sheen: 0.32, sheenColor: new THREE.Color('#d28e7e'), sheenRoughness: 0.8,
+    clearcoat: 0.04, clearcoatRoughness: 0.6,
+  }) : skinMat;
   const hairMat = physMat({
     color: herHair, roughness: 0.34, clearcoat: 0.45, clearcoatRoughness: 0.3,
     sheen: 0.5, sheenColor: new THREE.Color(CHAR.hairSheen), sheenRoughness: 0.45,
@@ -826,20 +835,20 @@ export function createCouple(dressColor) {
   const boyBody = new THREE.Group();
   boy.add(boyBody);
   const torso = part(new THREE.Mesh(new THREE.CapsuleGeometry(0.27, 0.55, 12, 32), coatMat), boyBody, 0, 1.05, 0);
-  const boyHead = part(new THREE.Mesh(new THREE.SphereGeometry(0.23, 40, 28), skinMat), boyBody, 0, 1.75, 0);
+  const boyHead = part(new THREE.Mesh(new THREE.SphereGeometry(0.23, 40, 28), boySkinMat), boyBody, 0, 1.75, 0);
   let boyBlinks;
   if (HIS_LIKE?.feminine) {
     // Some guest editions have two female protagonists; use the same illustrated face and long-hair treatment
     // for the second character while preserving the shared movement rig.
     addHerHair(boyHead, HIS_LIKE, 0.23);
-    boyBlinks = addHerFace(boyHead, HIS_LIKE, 0.23, skinMat);
+    boyBlinks = addHerFace(boyHead, HIS_LIKE, 0.23, boySkinMat);
   } else if (HIS_LIKE) {
     // his own hair and face, after the photographs (src/likeness.js)
     addHisHair(boyHead, HIS_LIKE, 0.23, boyHairMat);
-    boyBlinks = addHisFace(boyHead, HIS_LIKE, 0.23, skinMat);
+    boyBlinks = addHisFace(boyHead, HIS_LIKE, 0.23, boySkinMat);
   } else {
     addBoyHair(boyHead, boyHairMat, boyHairLightMat, 0.235);
-    boyBlinks = addBoyFace(boyHead, skinMat);
+    boyBlinks = addBoyFace(boyHead, boySkinMat);
   }
   const boyHelmet = birthdayTattoo ? createRideHelmet({ accent: helmetAccent }) : null;
   if (boyHelmet) {
@@ -854,7 +863,7 @@ export function createCouple(dressColor) {
   const goldBtnMat = physMat({ color: CHAR.gold, metalness: 1, roughness: 0.2, clearcoat: 0.4 });
   const beltMat = physMat({ color: CHAR.belt, roughness: 0.45, clearcoat: 0.35, clearcoatRoughness: 0.4, normalMap: surfaceNormal('tweed', 12), normalScale: new THREE.Vector2(0.3, 0.3) });
   const bowTieMat = physMat({ color: CHAR.bowTie, roughness: 0.32, clearcoat: 0.7, clearcoatRoughness: 0.18, map: clothWeave('satin', 6) });
-  part(new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.11, 0.2, 12), skinMat), boyBody, 0, 1.6, 0);
+  part(new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.11, 0.2, 12), boySkinMat), boyBody, 0, 1.6, 0);
   [-1, 1].forEach((side) => {
     const collar = part(new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.035, 0.02), boyShirtMat), boyBody, side * 0.065, 1.48, 0.2);
     collar.rotation.z = side * -0.5;
@@ -952,14 +961,14 @@ export function createCouple(dressColor) {
   part(new THREE.Mesh(new THREE.CapsuleGeometry(0.075, 0.42, 8, 16), coatMat), freeArm, 0, -0.27, 0);
   // a turned-back cuff in the darker wool, so the sleeve ends in something
   part(new THREE.Mesh(new THREE.CylinderGeometry(0.082, 0.082, 0.06, 14), physMat({ color: '#232a49', roughness: 0.6, map: clothWeave('tweed', 8) })), freeArm, 0, -0.44, 0);
-  part(new THREE.Mesh(new THREE.SphereGeometry(0.085, 18, 14), skinMat), freeArm, 0, -0.56, 0);
+  part(new THREE.Mesh(new THREE.SphereGeometry(0.085, 18, 14), boySkinMat), freeArm, 0, -0.56, 0);
 
   // His arm on her side, and her arm on his: which side that is depends on where they stand (side_sign), so
   // the arm is placed from the shoulder's own x rather than from a fixed positive one.
   const innerShoulder = new THREE.Vector3(0.34, 1.35, 0);
   const innerArm = new THREE.Mesh(new THREE.CylinderGeometry(ARM_R, ARM_R, 1, 10), coatMat);
   boy.add(innerArm);
-  const innerHand = new THREE.Mesh(new THREE.SphereGeometry(0.085, 18, 14), skinMat);
+  const innerHand = new THREE.Mesh(new THREE.SphereGeometry(0.085, 18, 14), boySkinMat);
   boy.add(innerHand);
 
   const innerSleeve = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 12), coatMat);
@@ -967,6 +976,8 @@ export function createCouple(dressColor) {
   boy.add(innerSleeve);
   const sleeveEnd = new THREE.Vector3();
   const handWorld = new THREE.Vector3();
+  const holdShoulderWorld = new THREE.Vector3();
+  const holdPointWorld = new THREE.Vector3();
   const handLocal = new THREE.Vector3();
   const dir = new THREE.Vector3();
   const mid = new THREE.Vector3();
@@ -974,13 +985,23 @@ export function createCouple(dressColor) {
   const reachLocal = new THREE.Vector3();
   const hangLocal = new THREE.Vector3();
   const shoulderNow = new THREE.Vector3();
-  // Place the inner arm from the boy's shoulder to his hand (in boy-local space). The hand hangs
-  // by his side and swings with the stride, or reaches for her hand while they hold hands.
+  // Place the inner arm from the boy's shoulder to its target (in boy-local space). The hidden target for the
+  // birthday models sits between their inner shoulders; the hand otherwise hangs by his side as he walks.
   function stretchInnerArm(hold, s, walk) {
     if (alone) hold = 0;
     root.updateMatrixWorld(true);
-    handL.getWorldPosition(handWorld);
-    boy.worldToLocal(reachLocal.copy(handWorld));
+    const fatemehShoulder = birthdayFatemehRig?.bones.get('Shoulder_R');
+    const mahshidShoulder = birthdayMahshidRig?.bones.get('Shoulder_L');
+    if (birthdayCharacterPair && fatemehShoulder && mahshidShoulder) {
+      fatemehShoulder.getWorldPosition(handWorld);
+      mahshidShoulder.getWorldPosition(holdShoulderWorld);
+      holdPointWorld.copy(handWorld).add(holdShoulderWorld).multiplyScalar(0.5);
+      holdPointWorld.y -= HOLD_HAND_DROP;
+      boy.worldToLocal(reachLocal.copy(holdPointWorld));
+    } else {
+      (birthdayFatemehRig?.bones.get('Hand_R') ?? handL).getWorldPosition(handWorld);
+      boy.worldToLocal(reachLocal.copy(handWorld));
+    }
     hangLocal.set(innerShoulder.x, innerShoulder.y - 0.56, -0.28 * s * walk);
     handLocal.copy(hangLocal).lerp(reachLocal, hold);
     const shoulder = shoulderNow.copy(innerShoulder);
@@ -1318,8 +1339,8 @@ const TURN_ACCEL = 60; // radians/second squared: the ramp at the start and the 
     freeZ += (m.freeZ - freeZ) * ease;
     turn += (m.turn - turn) * ease;
 
-    // After a few seconds standing still, the boy waves his free hand
-    idleTime = moving || dancing || sitting || ride ? 0 : idleTime + dt;
+    // After five seconds standing still, the free hand waves; holding hands resets the idle timer.
+    idleTime = moving || dancing || sitting || ride || holding ? 0 : idleTime + dt;
     waveAmount += ((idleTime > 5 ? 1 : 0) - waveAmount) * Math.min(1, dt * 4);
     const idle = 1 - amount;
     const d = danceAmount;
@@ -1417,9 +1438,10 @@ const TURN_ACCEL = 60; // radians/second squared: the ramp at the start and the 
     freeArm.rotation.y = 0;
     legs.forEach((hip) => { hip.rotation.y = 0; hip.rotation.z = 0; });
     if (rideAmount > 0.001) rideNow(rideAmount);
+    updateBirthdayCharacterAnimations(step, t, moving, airborne, dancing, walked / Math.max(step, 1e-4));
     stretchInnerArm(holdAmount, s, amount * walk);
-    updateReferenceMahshid(step, t, moving, airborne, dancing, walked / Math.max(step, 1e-4));
-    applyReferenceMahshidHandIK(holdAmount);
+    applyBirthdayMahshidHandIK(holdAmount);
+    applyBirthdayFatemehHandIK(holdAmount);
   }
 
   // ---- riding ---------------------------------------------------------------------------------------------
@@ -1484,9 +1506,9 @@ const TURN_ACCEL = 60; // radians/second squared: the ramp at the start and the 
   }
   let lastBike = null;
 
-  function applyReferenceMahshidEnvironment() {
-    if (!envTexture || !referenceMahshidRoot) return;
-    referenceMahshidRoot.traverse((node) => {
+  function applyBirthdayModelEnvironment(rig) {
+    if (!envTexture || !rig) return;
+    rig.root.traverse((node) => {
       if (!node.isMesh) return;
       const materials = Array.isArray(node.material) ? node.material : [node.material];
       materials.forEach((material) => {
@@ -1497,54 +1519,62 @@ const TURN_ACCEL = 60; // radians/second squared: the ramp at the start and the 
     });
   }
 
-  function setMahshidReferenceClip(name) {
-    const clip = referenceMahshidClips.get(name);
-    if (!referenceMahshidMixer || !clip || referenceMahshidActionName === name) return;
-    const previous = referenceMahshidAction;
-    const next = referenceMahshidMixer.clipAction(clip);
-    const oneShot = name === 'Jump' || name === 'Sit';
-    next.reset();
-    next.enabled = true;
-    next.setLoop(oneShot ? THREE.LoopOnce : THREE.LoopRepeat, oneShot ? 1 : Infinity);
-    next.clampWhenFinished = oneShot;
-    next.fadeIn(0.18).play();
-    if (previous) previous.fadeOut(0.18);
-    referenceMahshidAction = next;
-    referenceMahshidActionName = name;
+  function applyBirthdayCharacterEnvironment() {
+    applyBirthdayModelEnvironment(birthdayFatemehRig);
+    applyBirthdayModelEnvironment(birthdayMahshidRig);
   }
 
-  function updateReferenceMahshid(dt, t, moving, airborne, dancing, speed) {
-    if (!referenceMahshidMixer) return;
-    let clip = 'Idle';
-    if (airborne && rideAmount < 0.2) clip = 'Jump';
-    else if (sitting || rideAmount > 0.55) clip = 'Sit';
-    else if (dancing) clip = 'HandGesture';
-    else if (moving) clip = speed > 4.8 ? 'Run' : 'Walk';
-    setMahshidReferenceClip(clip);
-    // The built-in IK reaches toward a hand target every frame. Restore arm joints to the GLB rest pose first,
-    // then let this frame's animation and IK blend in; otherwise the final held-hand pose would stick on release.
-    for (const name of referenceMahshidArmRestNames) {
-      const bone = referenceMahshidBones.get(name);
-      const rest = referenceMahshidRestPose.get(name);
-      if (bone && rest) bone.quaternion.copy(rest);
-    }
-    referenceMahshidMixer.update(dt);
+  function setBirthdayCharacterClip(rig, name) {
+    if (!rig?.mixer) return;
+    const clip = rig.clips.get(name) ?? rig.clips.get('Idle');
+    if (!clip || rig.actionName === clip.name) return;
+    const previous = rig.action;
+    const next = rig.mixer.clipAction(clip);
+    next.reset();
+    next.enabled = true;
+    next.setLoop(THREE.LoopRepeat, Infinity);
+    next.clampWhenFinished = false;
+    next.fadeIn(0.18).play();
+    if (previous) previous.fadeOut(0.18);
+    rig.action = next;
+    rig.actionName = clip.name;
+  }
 
-    const referenceHead = referenceMahshidBones.get('Head');
-    if (referenceHead) referenceHead.quaternion.copy(boyHead.quaternion);
-    if (referenceMahshidBlink && t >= referenceMahshidNextBlink) {
-      referenceMahshidBlink.reset().play();
-      referenceMahshidNextBlink = t + 3.4 + (0.5 + 0.5 * Math.sin(t * 0.73)) * 1.4;
+  function updateBirthdayCharacterRig(rig, clipName, dt, headMotion) {
+    if (!rig?.mixer) return;
+    for (const [name, rest] of rig.armRestPose) {
+      const bone = rig.bones.get(name);
+      if (bone) bone.quaternion.copy(rest);
     }
+    const activeClipName = rig.clips.has(clipName) ? clipName : 'Idle';
+    setBirthdayCharacterClip(rig, activeClipName);
+    rig.mixer.update(dt);
+    // Wave already animates the head together with the raised arm. Layering the game's follower-look on top
+    // twists the skinned head at the clip transition, so let the authored wave pose own the head for that clip.
+    if (rig.headBone && headMotion && activeClipName !== 'Wave') {
+      rig.headBone.quaternion.multiply(headMotion.quaternion);
+    }
+  }
+
+  function updateBirthdayCharacterAnimations(dt, t, moving, airborne, dancing, speed) {
+    if (!birthdayCharacterPair) return;
+    // These supplied rigs have Idle, Walk, Run and Wave clips. Use the closest authored movement
+    // for jumps/seated pauses instead of asking the mixer for clips the models do not contain.
+    const locomotion = moving || airborne ? (speed > 4.8 ? 'Run' : 'Walk') : 'Idle';
+    const fatemehClip = dancing ? 'Wave' : locomotion;
+    const mahshidWaves = waveAmount > 0.22 && !moving && !airborne && !dancing && !holding;
+    const mahshidClip = dancing || mahshidWaves ? 'Wave' : locomotion;
+    updateBirthdayCharacterRig(birthdayFatemehRig, fatemehClip, dt, head);
+    updateBirthdayCharacterRig(birthdayMahshidRig, mahshidClip, dt, boyHead);
     root.updateMatrixWorld(true);
   }
 
-  function applyReferenceMahshidHandIK(weight) {
-    if (!referenceMahshidRoot || weight < 0.01 || rideAmount > 0.2) return;
-    const shoulder = referenceMahshidBones.get('Shoulder_L');
-    const upper = referenceMahshidBones.get('UpperArm_L');
-    const forearm = referenceMahshidBones.get('ForeArm_L');
-    const hand = referenceMahshidBones.get('Hand_L');
+  function applyBirthdayCharacterHandIK(rig, side, weight) {
+    if (!rig || weight < 0.01 || rideAmount > 0.2) return;
+    const shoulder = rig.bones.get(`Shoulder_${side}`);
+    const upper = rig.bones.get(`UpperArm_${side}`);
+    const forearm = rig.bones.get(`ForeArm_${side}`);
+    const hand = rig.bones.get(`Hand_${side}`);
     if (!shoulder || !upper || !forearm || !hand) return;
 
     root.updateMatrixWorld(true);
@@ -1567,79 +1597,138 @@ const TURN_ACCEL = 60; // radians/second squared: the ramp at the start and the 
 
     const along = (upperLength * upperLength + distance * distance - forearmLength * forearmLength) / (2 * distance);
     const height = Math.sqrt(Math.max(0, upperLength * upperLength - along * along));
-    mahshidIKElbow.copy(mahshidIKPole).addScaledVector(mahshidIKDirection, -mahshidIKPole.dot(mahshidIKDirection));
-    if (mahshidIKElbow.lengthSq() < 1e-8) mahshidIKElbow.set(0, 0, 1);
-    mahshidIKElbow.normalize();
+    // Bend each elbow away from its torso, not across the chest.
+    mahshidIKPole.set(side === 'L' ? 1 : -1, 0, -0.2);
+    mahshidIKBendDirection.copy(mahshidIKPole).addScaledVector(mahshidIKDirection, -mahshidIKPole.dot(mahshidIKDirection));
+    if (mahshidIKBendDirection.lengthSq() < 1e-8) mahshidIKBendDirection.set(0, 0, 1);
+    mahshidIKBendDirection.normalize();
     mahshidIKElbow.copy(mahshidIKStart)
       .addScaledVector(mahshidIKDirection, along)
-      .addScaledVector(mahshidIKElbow, height);
+      .addScaledVector(mahshidIKBendDirection, height);
 
     mahshidIKUpperDirection.subVectors(mahshidIKElbow, mahshidIKStart).normalize();
     mahshidIKForeDirection.subVectors(mahshidIKTargetLocal, mahshidIKElbow).normalize();
-    mahshidIKUpperRotation.setFromUnitVectors(mahshidIKAxis, mahshidIKUpperDirection);
+    // GLB arm bones are diagonal in their rest pose, so aim their real child-bone axes rather than assuming +X.
+    mahshidIKUpperAxis.copy(forearm.position).normalize();
+    mahshidIKForeAxis.copy(hand.position).normalize();
+    mahshidIKUpperRotation.setFromUnitVectors(mahshidIKUpperAxis, mahshidIKUpperDirection);
     mahshidIKInverseUpper.copy(mahshidIKUpperRotation).invert();
     mahshidIKForeDirection.applyQuaternion(mahshidIKInverseUpper).normalize();
-    mahshidIKForeRotation.setFromUnitVectors(mahshidIKAxis, mahshidIKForeDirection);
+    mahshidIKForeRotation.setFromUnitVectors(mahshidIKForeAxis, mahshidIKForeDirection);
     upper.quaternion.slerp(mahshidIKUpperRotation, weight);
     forearm.quaternion.slerp(mahshidIKForeRotation, weight);
     root.updateMatrixWorld(true);
   }
 
-  function loadReferenceMahshid() {
-    if (!birthdayMahshid) return;
+  function applyBirthdayMahshidHandIK(weight) {
+    applyBirthdayCharacterHandIK(birthdayMahshidRig, 'L', weight);
+  }
+
+  function applyBirthdayFatemehHandIK(weight) {
+    applyBirthdayCharacterHandIK(birthdayFatemehRig, 'R', weight);
+  }
+
+  function installBirthdayCharacterModel(gltf, { parent, name, targetHeight, helmet, helmetScale, hideExtra = [] }) {
+    const model = gltf.scene;
+    const bones = new Map();
+    let skinnedMeshes = 0;
+    model.traverse((node) => {
+      if (node.name) bones.set(node.name, node);
+      if (node.isSkinnedMesh) skinnedMeshes += 1;
+      if (node.isMesh) {
+        node.castShadow = true;
+        node.receiveShadow = true;
+      }
+    });
+
+    const required = [
+      'Hips', 'Head', 'Shoulder_R', 'UpperArm_R', 'ForeArm_R', 'Hand_R', 'UpperLeg_R', 'LowerLeg_R', 'Foot_R',
+      'Shoulder_L', 'UpperArm_L', 'ForeArm_L', 'Hand_L', 'UpperLeg_L', 'LowerLeg_L', 'Foot_L',
+    ];
+    if (skinnedMeshes === 0 || required.some((bone) => !bones.has(bone))) {
+      console.warn(`${name} GLB is missing its skinned character rig; keeping the built-in birthday character.`);
+      return null;
+    }
+
+    model.updateMatrixWorld(true);
+    const bounds = new THREE.Box3().setFromObject(model);
+    const sourceHeight = bounds.max.y - bounds.min.y;
+    if (!Number.isFinite(sourceHeight) || sourceHeight < 1.2 || sourceHeight > 2.4) {
+      console.warn(`${name} GLB has an unexpected character height; keeping the built-in birthday character.`);
+      return null;
+    }
+
+    const scale = targetHeight / sourceHeight;
+    model.scale.setScalar(scale);
+    model.position.y = -bounds.min.y * scale;
+    model.name = name;
+    model.userData.birthdayCharacter = true;
+    const rig = {
+      root: model,
+      bones,
+      headBone: bones.get('Head'),
+      mixer: gltf.animations.length ? new THREE.AnimationMixer(model) : null,
+      clips: new Map(gltf.animations.map((clip) => [clip.name, clip])),
+      armRestPose: new Map(['UpperArm_L', 'ForeArm_L', 'UpperArm_R', 'ForeArm_R'].map((boneName) => [boneName, bones.get(boneName).quaternion.clone()])),
+      action: null,
+      actionName: null,
+    };
+
+    parent.add(model);
+    parent.children.forEach((child) => { if (child !== model) child.visible = false; });
+    hideExtra.forEach((object) => { if (object) object.visible = false; });
+
+    if (helmet && rig.headBone) {
+      helmet.removeFromParent();
+      rig.headBone.add(helmet);
+      helmet.position.set(0, 0.11, 0.009);
+      helmet.scale.setScalar(helmetScale);
+    }
+    applyBirthdayModelEnvironment(rig);
+    setBirthdayCharacterClip(rig, 'Idle');
+    root.updateMatrixWorld(true);
+    return rig;
+  }
+
+  function loadBirthdayCharacterModels() {
+    if (!birthdayCharacterPair) return;
     import('three/addons/loaders/GLTFLoader.js').then(({ GLTFLoader }) => {
       const loader = new GLTFLoader();
-      loader.load(assetUrl('models/reference-character.glb'), (gltf) => {
-        const model = gltf.scene;
-        const modelNodes = new Map();
-        model.traverse((node) => {
-          if (node.name) modelNodes.set(node.name, node);
-          if (node.isMesh) {
-            node.castShadow = true;
-            node.receiveShadow = true;
-          }
+      loader.load(assetUrl('models/fatemeh.glb'), (gltf) => {
+        const rig = installBirthdayCharacterModel(gltf, {
+          parent: body,
+          name: 'Fatemeh_GLTF',
+          targetHeight: 2.22,
+          helmet: princessHelmet,
+          helmetScale: 0.44,
         });
-        const required = ['Head', 'Shoulder_L', 'UpperArm_L', 'ForeArm_L', 'Hand_L'];
-        if (required.some((name) => !modelNodes.has(name)) || gltf.animations.length === 0) {
-          console.warn('Mahshid GLB is missing its animated head/arm rig; keeping the built-in birthday character.');
-          return;
+        if (!rig) return;
+        birthdayFatemehRig = rig;
+        const freeHand = rig.bones.get('Hand_L');
+        if (freeHand) {
+          handBouquet.removeFromParent();
+          freeHand.add(handBouquet);
+          handBouquet.position.set(0.015, 0.025, 0.065);
+          handBouquet.rotation.set(0.42, 0, -0.36);
         }
-
-        // Keep the game's couple root, hand target, and interaction flow; replace just Mahshid's visible body.
-        boyBody.children.forEach((child) => { child.visible = false; });
-        innerArm.visible = false;
-        innerHand.visible = false;
-        innerSleeve.visible = false;
-        model.name = 'Mahshid_Reference_GLTF';
-        boyBody.add(model);
-        referenceMahshidRoot = model;
-        referenceMahshidBones = modelNodes;
-        referenceMahshidRestPose = new Map(['UpperArm_L', 'ForeArm_L'].map((name) => [name, modelNodes.get(name).quaternion.clone()]));
-        referenceMahshidClips = new Map(gltf.animations.map((clip) => [clip.name, clip]));
-        // The birthday bike still uses the same custom helmet as the procedural rig. Reparent it to the animated
-        // head so it remains attached when the reference model replaces that rig.
-        const referenceHead = modelNodes.get('Head');
-        if (boyHelmet) {
-          referenceHead.add(boyHelmet);
-          boyHelmet.position.set(0, 0.1, 0.009);
-          boyHelmet.scale.setScalar(0.65);
-        }
-        referenceMahshidMixer = new THREE.AnimationMixer(model);
-        const blink = referenceMahshidClips.get('Blink');
-        if (blink) {
-          referenceMahshidBlink = referenceMahshidMixer.clipAction(blink);
-          referenceMahshidBlink.setLoop(THREE.LoopOnce, 1);
-          referenceMahshidBlink.clampWhenFinished = false;
-        }
-        referenceMahshidNextBlink = 3.2;
-        applyReferenceMahshidEnvironment();
-        setMahshidReferenceClip('Idle');
-        root.updateMatrixWorld(true);
       }, undefined, (cause) => {
-        console.warn('Could not load Mahshid GLB; keeping the built-in birthday character.', cause);
+        console.warn('Could not load Fatemeh GLB; keeping the built-in birthday character.', cause);
+      });
+      loader.load(assetUrl('models/mahshid-steampunk.glb'), (gltf) => {
+        const rig = installBirthdayCharacterModel(gltf, {
+          parent: boyBody,
+          name: 'Mahshid_Steampunk_GLTF',
+          targetHeight: 1.82,
+          helmet: boyHelmet,
+          helmetScale: 0.38,
+          hideExtra: [innerArm, innerHand, innerSleeve],
+        });
+        if (rig) birthdayMahshidRig = rig;
+      }, undefined, (cause) => {
+        console.warn('Could not load Mahshid-Steampunk GLB; keeping the built-in birthday character.', cause);
       });
     }).catch((cause) => {
-      console.warn('Could not initialize Mahshid GLB; keeping the built-in birthday character.', cause);
+      console.warn('Could not initialize the birthday character GLBs; keeping the built-in characters.', cause);
     });
   }
 
@@ -1650,7 +1739,7 @@ const TURN_ACCEL = 60; // radians/second squared: the ramp at the start and the 
       m.envMap = texture;
       m.needsUpdate = true;
     });
-    applyReferenceMahshidEnvironment();
+    applyBirthdayCharacterEnvironment();
   }
 
   // The guest start screen asks which friend is leading. Most guest editions show only that character; an edition
@@ -1777,25 +1866,19 @@ const TURN_ACCEL = 60; // radians/second squared: the ramp at the start and the 
   // take the outfit's materials, and the outfit's own pieces are added. Each outfit is built once and kept.
   let outfit = null;
   let envTexture = null;
-  let referenceMahshidRoot = null;
-  let referenceMahshidMixer = null;
-  let referenceMahshidBones = new Map();
-  let referenceMahshidRestPose = new Map();
-  const referenceMahshidArmRestNames = ['UpperArm_L', 'ForeArm_L'];
-  let referenceMahshidClips = new Map();
-  let referenceMahshidAction = null;
-  let referenceMahshidActionName = null;
-  let referenceMahshidBlink = null;
-  let referenceMahshidNextBlink = 3.2;
+  let birthdayFatemehRig = null;
+  let birthdayMahshidRig = null;
   const mahshidIKTargetWorld = new THREE.Vector3();
   const mahshidIKTargetLocal = new THREE.Vector3();
   const mahshidIKStart = new THREE.Vector3();
   const mahshidIKDirection = new THREE.Vector3();
-  const mahshidIKPole = new THREE.Vector3(0, -1, -0.2);
+  const mahshidIKPole = new THREE.Vector3();
+  const mahshidIKBendDirection = new THREE.Vector3();
   const mahshidIKElbow = new THREE.Vector3();
   const mahshidIKUpperDirection = new THREE.Vector3();
   const mahshidIKForeDirection = new THREE.Vector3();
-  const mahshidIKAxis = new THREE.Vector3(1, 0, 0);
+  const mahshidIKUpperAxis = new THREE.Vector3();
+  const mahshidIKForeAxis = new THREE.Vector3();
   const mahshidIKUpperRotation = new THREE.Quaternion();
   const mahshidIKForeRotation = new THREE.Quaternion();
   const mahshidIKInverseUpper = new THREE.Quaternion();
@@ -1916,7 +1999,7 @@ const TURN_ACCEL = 60; // radians/second squared: the ramp at the start and the 
     [bodice, head, ...feet].forEach((m) => { m.userData.noMerge = true; });
     mergeStaticMeshes(body, { ...weld, shallow: true });
   }
-  loadReferenceMahshid();
+  loadBirthdayCharacterModels();
 
   return {
     root, animate, settle, setOutfit, outfitOn: () => !!outfit, setSitting, setRide, riding: () => rideAmount > 0.5, setDress, setEnvironment, measure, feet, stride: () => phase, toggleHolding, isHolding, nextDance, danceName, perchPoints,

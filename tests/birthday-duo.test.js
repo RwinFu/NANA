@@ -54,6 +54,9 @@ test('Fatemeh alone gets the gothic face, a closed sweetheart bodice with a tatt
   assert.equal(edition.likeness.her.lip, '#08070a');
   assert.equal(edition.likeness.him.gothic, undefined, 'Mahshid should keep her own face style');
   assert.equal(edition.likeness.him.glasses, undefined, 'the round glasses belong only to Fatemeh');
+  assert.equal(edition.likeness.him.natural, true, 'Mahshid uses the low-makeup portrait treatment');
+  assert.equal(edition.likeness.her.natural, undefined, 'Fatemeh keeps her separate Gothic face treatment');
+  assert.equal(GUEST_LOOK.him.skin, '#a87564');
   assert.equal(GUEST_LOOK.her.dress, '#111014');
   assert.equal(GUEST_LOOK.her.shoe, '#101014');
   assert.equal(GUEST_LOOK.him.leather, true, 'Mahshid keeps the existing leather suit');

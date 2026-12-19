@@ -95,15 +95,17 @@ export const GUEST_LOOK = {
     hair: '#0b090e',
   },
   him: {
-    // Mahshid's existing black leather jacket and matching trousers, with a dark shirt and tie.
+    // Mahshid's black leather jacket and matching trousers, with a dark shirt and plain tie.
+    // Skin and espresso hair are tuned to the selected close-up portrait in memories/mahshid.jpg.
     suit: '#101014',
     suitLight: '#29272e',
     shirt: '#17161b',
     tie: '#101015',
+    skin: '#a87564',
     feminine: true,
     leather: true,
     shoe: '#111116',
-    hair: '#241a17',
+    hair: '#211917',
   },
 };
 

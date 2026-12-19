@@ -1,0 +1,93 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+
+const modelFiles = [
+  ['Fatemeh', new URL('../nocturnal-public/models/fatemeh.glb', import.meta.url)],
+  ['Mahshid-Steampunk', new URL('../nocturnal-public/models/mahshid-steampunk.glb', import.meta.url)],
+];
+const expectedClips = ['Idle', 'Walk', 'Run', 'Wave'];
+const requiredBones = [
+  'Hips', 'Head', 'Shoulder_R', 'UpperArm_R', 'ForeArm_R', 'Hand_R', 'UpperLeg_R', 'LowerLeg_R', 'Foot_R',
+  'Shoulder_L', 'UpperArm_L', 'ForeArm_L', 'Hand_L', 'UpperLeg_L', 'LowerLeg_L', 'Foot_L',
+];
+
+function readGlbDocument(buffer) {
+  assert.equal(buffer.readUInt32LE(0), 0x46546c67, 'asset should use the GLB container');
+  assert.equal(buffer.readUInt32LE(4), 2, 'asset should be GLB 2.0');
+  assert.equal(buffer.readUInt32LE(8), buffer.length, 'header length should match the asset');
+
+  let offset = 12;
+  while (offset + 8 <= buffer.length) {
+    const length = buffer.readUInt32LE(offset);
+    const type = buffer.readUInt32LE(offset + 4);
+    offset += 8;
+    const chunk = buffer.subarray(offset, offset + length);
+    offset += length;
+    if (type === 0x4e4f534a) return JSON.parse(chunk.toString('utf8').trim());
+  }
+  throw new Error('GLB has no JSON document chunk');
+}
+
+for (const [name, url] of modelFiles) {
+  test(`${name} GLB keeps its textured skinned rig, authored movement clips and grounded scale`, async () => {
+    const document = readGlbDocument(await readFile(url));
+    const nodeNames = new Set(document.nodes.map(({ name: nodeName }) => nodeName));
+    const meshPositionAccessors = document.nodes
+      .filter((node) => Number.isInteger(node.mesh))
+      .flatMap((node) => document.meshes[node.mesh].primitives.map(({ attributes }) => document.accessors[attributes.POSITION]));
+
+    assert.equal(document.asset.version, '2.0');
+    assert.equal(document.skins?.length, 1, 'the model should retain its armature skin');
+    assert.deepEqual(document.animations.map(({ name: clipName }) => clipName), expectedClips);
+    const wave = document.animations.find(({ name: clipName }) => clipName === 'Wave');
+    assert.ok(wave.channels.some(({ target }) => document.nodes[target.node].name === 'Head' && target.path === 'rotation'),
+      'the authored wave clip animates the head as well as the arm');
+    assert.ok(document.images?.some(({ mimeType }) => mimeType === 'image/jpeg'), 'portrait and fabric atlas should be embedded');
+    for (const bone of requiredBones) assert.ok(nodeNames.has(bone), `missing rig bone ${bone}`);
+    assert.ok(meshPositionAccessors.length > 10, 'the model should contain its full character mesh set');
+
+    const minY = Math.min(...meshPositionAccessors.map(({ min }) => min[1]));
+    const maxY = Math.max(...meshPositionAccessors.map(({ max }) => max[1]));
+    const minX = Math.min(...meshPositionAccessors.map(({ min }) => min[0]));
+    const maxX = Math.max(...meshPositionAccessors.map(({ max }) => max[0]));
+    assert.ok(minY > -0.01 && minY < 0.02, `feet should be grounded, got y=${minY}`);
+    assert.ok(maxY > 1.6 && maxY < 1.85, `source height should suit the game, got y=${maxY}`);
+    assert.ok(maxX - minX > 1.0, 'the skinned character should have a visible full-body silhouette');
+  });
+}
+
+test('the wave clip owns its head pose instead of layering the game follower-look over it', async () => {
+  const source = await readFile(new URL('../src/characters.js', import.meta.url), 'utf8');
+  assert.match(source, /const activeClipName = rig\.clips\.has\(clipName\) \? clipName : 'Idle'/);
+  assert.match(source, /rig\.headBone && headMotion && activeClipName !== 'Wave'/);
+});
+
+test('holding hands suppresses Mahshid’s idle wave so her free hand stays down', async () => {
+  const source = await readFile(new URL('../src/characters.js', import.meta.url), 'utf8');
+  assert.match(source, /idleTime = moving \|\| dancing \|\| sitting \|\| ride \|\| holding \? 0 : idleTime \+ dt;/);
+  assert.match(source, /const mahshidWaves = waveAmount > 0\.22 && !moving && !airborne && !dancing && !holding;/);
+});
+
+test('both supplied arms reach the clasp from their real bone axes and a shared midpoint', async () => {
+  const source = await readFile(new URL('../src/characters.js', import.meta.url), 'utf8');
+  assert.match(source, /holdPointWorld\.copy\(handWorld\)\.add\(holdShoulderWorld\)\.multiplyScalar\(0\.5\)/);
+  assert.match(source, /holdPointWorld\.y -= HOLD_HAND_DROP/);
+  assert.match(source, /function applyBirthdayCharacterHandIK\(rig, side, weight\)/);
+  assert.match(source, /mahshidIKPole\.set\(side === 'L' \? 1 : -1, 0, -0\.2\)/);
+  assert.match(source, /mahshidIKBendDirection\.copy\(mahshidIKPole\)\.addScaledVector\(mahshidIKDirection, -mahshidIKPole\.dot\(mahshidIKDirection\)\)/);
+  assert.match(source, /\.addScaledVector\(mahshidIKBendDirection, height\)/);
+  assert.match(source, /mahshidIKUpperAxis\.copy\(forearm\.position\)\.normalize\(\)/);
+  assert.match(source, /mahshidIKForeAxis\.copy\(hand\.position\)\.normalize\(\)/);
+  assert.match(source, /setFromUnitVectors\(mahshidIKUpperAxis, mahshidIKUpperDirection\)/);
+  assert.match(source, /setFromUnitVectors\(mahshidIKForeAxis, mahshidIKForeDirection\)/);
+  assert.match(source, /applyBirthdayCharacterHandIK\(birthdayMahshidRig, 'L', weight\)/);
+  assert.match(source, /applyBirthdayCharacterHandIK\(birthdayFatemehRig, 'R', weight\)/);
+});
+
+test('the nocturnal production build ships both new character models', async () => {
+  const build = await readFile(new URL('../scripts/build-nocturnal.mjs', import.meta.url), 'utf8');
+  for (const path of ['models/fatemeh.glb', 'models/mahshid-steampunk.glb']) {
+    assert.ok(build.includes(`'${path}'`), `build should verify and ship ${path}`);
+  }
+});
