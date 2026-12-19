@@ -34,7 +34,7 @@ for (let i = 0; i < entryCount; i += 1) {
   cursor += 46 + nameLength + extraLength + commentLength;
 
   if (!expected.includes(name)) continue;
-  if (basename(name) !== name || name.includes('/') || name.includes('\\\\')) throw new Error(`Unsafe archive path: ${name}`);
+  if (basename(name) !== name || name.includes('/') || name.includes(String.fromCharCode(92))) throw new Error(`Unsafe archive path: ${name}`);
   if (zip.readUInt32LE(localOffset) !== 0x04034b50) throw new Error(`Invalid local ZIP header for ${name}`);
   const localNameLength = zip.readUInt16LE(localOffset + 26);
   const localExtraLength = zip.readUInt16LE(localOffset + 28);
