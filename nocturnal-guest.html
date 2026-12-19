@@ -179,14 +179,68 @@
         </div>
       </dialog>
 
-      <dialog class="sheet" id="pc-dialog" aria-labelledby="pc-title" aria-describedby="pc-hint">
+      <dialog class="sheet pc-os-dialog" id="pc-dialog" aria-labelledby="pc-os-title">
         <button class="close" type="button" data-close aria-label="بستن">×</button>
-        <p class="pc-owner"></p>
-        <h2 id="pc-title"></h2>
-        <p class="pc-hint" id="pc-hint"></p>
-        <div class="pc-board"></div>
-        <p role="status"></p>
-        <button type="button" class="pc-exit" data-close>برگشت به اتاق</button>
+        <div class="pc-os-shell" id="pc-os-shell">
+          <header class="pc-os-topbar">
+            <div class="pc-os-brandmark" id="pc-os-desktop-wallpaper" aria-hidden="true">☾</div>
+            <div class="pc-os-brand">
+              <strong id="pc-os-title">MOON DESK</strong>
+              <small id="pc-os-subtitle">سیستم‌عامل شخصی</small>
+            </div>
+            <div class="pc-os-top-actions">
+              <span id="pc-os-clock" aria-label="ساعت"></span>
+              <button type="button" id="pc-os-lock" title="پوشه‌ی خصوصی">▣</button>
+            </div>
+          </header>
+          <div class="pc-os-layout">
+            <nav class="pc-os-sidebar" aria-label="برنامه‌های سیستم">
+              <button type="button" class="pc-os-nav is-active" data-pc-app="desktop"><span>⌂</span> دسکتاپ</button>
+              <button type="button" class="pc-os-nav" data-pc-app="gallery"><span>▧</span> گالری</button>
+              <button type="button" class="pc-os-nav" data-pc-app="messages"><span>✉</span> پیام‌ها</button>
+              <button type="button" class="pc-os-nav" data-pc-app="music"><span>♫</span> موسیقی</button>
+              <button type="button" class="pc-os-nav" data-pc-app="files"><span>▤</span> فایل‌ها</button>
+              <button type="button" class="pc-os-nav" data-pc-app="games"><span>✧</span> بازی‌ها</button>
+              <button type="button" class="pc-os-nav" data-pc-app="settings"><span>⚙</span> تنظیمات</button>
+            </nav>
+            <main class="pc-os-main">
+              <section class="pc-os-desktop" id="pc-os-desktop">
+                <div class="pc-os-welcome">
+                  <span class="pc-os-eyebrow">PERSONAL DESKTOP · <b id="pc-os-desktop-owner">NANA</b></span>
+                  <h2 id="pc-os-welcome-title">سلام!</h2>
+                  <p id="pc-os-welcome-copy">آرشیو شخصی تو آماده است.</p>
+                </div>
+                <div class="pc-os-shortcuts" aria-label="میان‌برها">
+                  <button type="button" data-pc-app="gallery"><span>▧</span><small>گالری خاطره</small></button>
+                  <button type="button" data-pc-app="messages"><span>✉</span><small>پیام‌ها</small></button>
+                  <button type="button" data-pc-app="music"><span>♫</span><small>موسیقی‌پلیر</small></button>
+                  <button type="button" data-pc-app="files"><span>▤</span><small>پرونده‌ها</small></button>
+                  <button type="button" data-pc-app="games"><span>✧</span><small>مینی‌گیم‌ها</small></button>
+                  <button type="button" data-pc-app="settings"><span>⚙</span><small>والپیپر</small></button>
+                </div>
+                <div class="pc-os-desktop-note">هر اتاق، یک دنیای دیجیتال مخصوص خودش دارد.</div>
+              </section>
+              <section class="pc-os-window" id="pc-os-window" hidden>
+                <header class="pc-os-windowbar">
+                  <button type="button" id="pc-os-window-back">← دسکتاپ</button>
+                  <div>
+                    <h2 id="pc-os-window-title"></h2>
+                    <p id="pc-os-window-subtitle"></p>
+                  </div>
+                  <button type="button" id="pc-os-window-close" aria-label="بستن پنجره">×</button>
+                </header>
+                <div class="pc-os-content" id="pc-os-content"></div>
+              </section>
+            </main>
+          </div>
+          <footer class="pc-os-taskbar">
+            <span class="pc-os-taskbar-mark">✦</span>
+            <span id="pc-os-taskbar-app">دسکتاپ</span>
+            <span class="pc-os-taskbar-hint">NANA OS · حافظه‌ی این دستگاه</span>
+          </footer>
+          <div class="pc-os-toast" id="pc-os-toast" role="status" aria-live="polite"></div>
+          <div class="pc-os-viewer" id="pc-os-viewer" hidden></div>
+        </div>
       </dialog>
 
       <dialog id="ending-film" aria-label="پایان شب آرزوها">

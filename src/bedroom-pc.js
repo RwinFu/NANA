@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { markDynamic, mergeStaticMeshes } from './merge-static.js';
+import { openBedroomOS } from './bedroom-os.js';
 
 export function deskLocation(room) {
   return { x: room.side * 8.45, z: room.z1 - 1.07 };
@@ -28,11 +29,24 @@ export function createPuzzle(id) {
 const stars = [[12, 65], [30, 28], [50, 56], [70, 18], [88, 52]];
 const digits = '۱۲۳۴۵';
 
-function wallpaper(canvas, sky, solved) {
+function readWallpaperChoice(id) {
+  try {
+    const saved = JSON.parse(localStorage.getItem('nana:bedroom-os:' + id) || '{}');
+    return Number.isInteger(saved.wallpaper) ? saved.wallpaper : 0;
+  } catch {
+    return 0;
+  }
+}
+
+function wallpaper(canvas, sky, solved, choice = 0) {
   const c = canvas.getContext('2d');
+  const themes = sky
+    ? [['#1b123f', '#9463cb'], ['#24162e', '#6b3e62'], ['#090f2b', '#30295c'], ['#160f24', '#3c254b']]
+    : [['#102d31', '#ab6839'], ['#182b2a', '#66503a'], ['#102b29', '#284b42'], ['#3b2b21', '#82613e']];
+  const [top, bottom] = themes[Math.max(0, Number(choice) || 0) % themes.length];
   const g = c.createLinearGradient(0, 0, 0, 288);
-  g.addColorStop(0, sky ? '#1b123f' : '#102d31');
-  g.addColorStop(1, sky ? '#9463cb' : '#ab6839');
+  g.addColorStop(0, top);
+  g.addColorStop(1, bottom);
   c.fillStyle = g;
   c.fillRect(0, 0, 512, 288);
   c.fillStyle = '#ffeecc';
@@ -46,6 +60,14 @@ function wallpaper(canvas, sky, solved) {
     c.clip();
     c.arc(22, -16, 57, 0, 2 * Math.PI, true);
     c.fill('evenodd');
+    c.strokeStyle = '#e8c9ff';
+    for (let i = 0; i < 8; i++) {
+      const a = i * Math.PI / 4;
+      c.beginPath();
+      c.moveTo(Math.cos(a) * 86, Math.sin(a) * 86);
+      c.lineTo(Math.cos(a) * 96, Math.sin(a) * 96);
+      c.stroke();
+    }
   } else {
     c.lineWidth = 5;
     for (const r of [12, 53, 67, 74]) {
@@ -57,9 +79,19 @@ function wallpaper(canvas, sky, solved) {
     c.beginPath(); c.moveTo(-26, -21); c.lineTo(0, 0); c.lineTo(0, -44); c.stroke();
   }
   c.restore();
-  c.font = 'bold 32px sans-serif';
+  c.fillStyle = '#fff0d6';
+  c.font = 'bold 24px sans-serif';
   c.textAlign = 'center';
-  c.fillText(solved ? (sky ? 'آسمان روشن شد' : 'ساعت راه افتاد') : (sky ? 'نقشه‌ی ستاره‌ها' : 'ساعت قلعه'), 256, 252);
+  c.fillText(solved ? (sky ? 'آسمان روشن شد' : 'ساعت راه افتاد') : (sky ? 'MOON DESK' : 'CLOCKWORK DESK'), 256, 238);
+  c.fillStyle = '#0c0a188c';
+  c.fillRect(0, 258, 512, 30);
+  c.fillStyle = sky ? '#d9c0ff' : '#f1c17c';
+  c.fillRect(14, 267, 9, 9);
+  c.fillRect(31, 267, 9, 9);
+  c.fillRect(48, 267, 9, 9);
+  c.textAlign = 'right';
+  c.font = '12px sans-serif';
+  c.fillText(sky ? 'فاطمه · سیستم شب' : 'مهشید · کارگاه دیجیتال', 495, 279);
 }
 
 export function buildComputer({ room, parent, p, box, cylinder, torus, orb, track, light, rotors }) {
@@ -89,7 +121,7 @@ export function buildComputer({ room, parent, p, box, cylinder, torus, orb, trac
   slab(dark, 0, 1.73, -0.25, 1.8, 1.05, 0.105);
   const canvas = document.createElement('canvas');
   canvas.width = 512; canvas.height = 288;
-  wallpaper(canvas, sky, false);
+  wallpaper(canvas, sky, false, readWallpaperChoice(room.id));
   const map = track(new THREE.CanvasTexture(canvas));
   map.colorSpace = THREE.SRGBColorSpace;
   const screen = new THREE.Mesh(track(new THREE.PlaneGeometry(1.7, 0.956)),
@@ -175,11 +207,12 @@ export function buildComputer({ room, parent, p, box, cylinder, torus, orb, trac
   let active = false;
   return {
     id: room.id, screen, puzzle, syncWall, label: sky ? 'کامپیوتر فاطمه' : 'کامپیوتر مهشید',
+    setWallpaper(index) { wallpaper(canvas, sky, puzzle.solved, index); map.needsUpdate = true; },
     near(pos) { return pos.z <= z && Math.hypot(pos.x - x, pos.z - z) < 3.35; },
     activate() {
       if (active || !puzzle.solved) return;
       active = true;
-      wallpaper(canvas, sky, true);
+      wallpaper(canvas, sky, true, readWallpaperChoice(room.id));
       map.needsUpdate = true;
       rim.color.set(sky ? '#81f4ff' : '#ffec9e');
       light.color.set(sky ? '#bcb1ff' : '#ffc16e');
@@ -197,64 +230,5 @@ export function buildComputer({ room, parent, p, box, cylinder, torus, orb, trac
 }
 
 export function openComputer(pc, dialog, show, chime) {
-  const sky = pc.id === 'fatemeh';
-  const puzzle = pc.puzzle;
-  const board = dialog.querySelector('.pc-board');
-  const status = dialog.querySelector('[role=status]');
-  dialog.dataset.owner = pc.id;
-  dialog.querySelector('h2').textContent = sky ? 'نقشه‌ی ستاره‌ها' : 'ساعت قلعه';
-  dialog.querySelector('.pc-owner').textContent = pc.label;
-  dialog.querySelector('.pc-hint').textContent = sky
-    ? 'ستاره‌ها رو به ترتیب از ۱ تا ۵ وصل کن تا آسمون اتاق روشن بشه.'
-    : 'روی هر چرخ‌دنده بزن تا هر سه عقربه رو به بالا باشن.';
-  const buttons = [];
-  board.replaceChildren();
-  const line = sky ? document.createElementNS('http://www.w3.org/2000/svg', 'polyline') : null;
-  if (sky) {
-    const svg = document.createElementNS(line.namespaceURI, 'svg');
-    svg.setAttribute('viewBox', '0 0 100 100');
-    svg.setAttribute('preserveAspectRatio', 'none');
-    svg.setAttribute('aria-hidden', 'true');
-    svg.append(line); board.append(svg);
-  }
-  const refresh = () => {
-    const { dials, stars: count } = puzzle.state;
-    line?.setAttribute('points', stars.slice(0, count).map(p => p.join(',')).join(' '));
-    buttons.forEach((b, i) => {
-      const lit = sky ? i < count : dials[i] === 0;
-      b.classList.toggle('lit', lit);
-      b.disabled = puzzle.solved || (sky && lit);
-      if (!sky) {
-        b.style.setProperty('--angle', dials[i] * 90 + 'deg');
-        b.setAttribute('aria-label', 'چرخ‌دنده‌ی ' + digits[i] + '، رو به ' + ['بالا', 'راست', 'پایین', 'چپ'][dials[i]]);
-      }
-    });
-    status.textContent = puzzle.solved
-      ? (sky ? 'ستاره‌ها روشن شدن! برگرد و آسمون اتاق رو ببین.' : 'ساعت راه افتاد! چرخ‌دنده‌های روی دیوار رو ببین.')
-      : (sky ? 'حالا ستاره‌ی ' + digits[count] + ' رو بزن.' : '۰۱۲۳'[dials.filter(d => d === 0).length] + ' عقربه از ۳ عقربه تنظیم شد.');
-  };
-  for (let i = 0; i < (sky ? stars.length : 3); i++) {
-    const b = document.createElement('button');
-    b.type = 'button';
-    if (sky) {
-      b.textContent = digits[i];
-      b.style.left = stars[i][0] + '%';
-      b.style.top = stars[i][1] + '%';
-      b.setAttribute('aria-label', 'ستاره‌ی ' + digits[i]);
-    }
-    b.addEventListener('click', () => {
-      if (!puzzle.press(i)) { status.textContent = 'اول ستاره‌ی ' + digits[puzzle.state.stars] + ' رو بزن.'; return; }
-      pc.syncWall();
-      chime(puzzle.solved ? 880 : 330 + i * 82);
-      refresh();
-      if (puzzle.solved) {
-        pc.activate();
-        dialog.querySelector('.pc-exit').focus();
-      } else if (sky) buttons[puzzle.state.stars].focus({ preventScroll: true });
-    });
-    buttons.push(b);
-    board.append(b);
-  }
-  refresh();
-  show(dialog);
+  return openBedroomOS(pc, dialog, show, chime);
 }
