@@ -82,8 +82,9 @@ export function buildCastleOuter(scene, track, { hallHalfWidth = 3.85, spring = 
     for (const [za, zb] of pieces) {
       let cursor = za;
       const relevant = openings.filter((entry) => entry.door.z1 < cursor && entry.door.z0 > zb).sort((a, b) => b.door.z1 - a.door.z1);
-      // Give the stone courses a little clearance beyond the arch jambs, so their ends do not protrude into a bedroom.
-      for (const entry of relevant) { result.push([cursor, entry.door.z1 + 0.36]); cursor = entry.door.z0 - 0.36; }
+      // These ranges now describe the full annex spans, not just the door holes, so their endpoints
+      // meet the bedroom end walls exactly without carrying stone into the room.
+      for (const entry of relevant) { result.push([cursor, entry.door.z1]); cursor = entry.door.z0; }
       result.push([cursor, zb]);
     }
     return result;
