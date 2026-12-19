@@ -23,7 +23,7 @@ const selectedPhotos = [
 ];
 const localPhoto = (name) => fileURLToPath(new URL(`../nocturnal-public/memories/${name}`, import.meta.url));
 
-test('the birthday hall uses fourteen distinct shared photos, with Fatemeh and Mahshid portraits in the photo room', () => {
+test('the birthday hall uses fourteen distinct shared photos, with Fatemeh and Mahshid portraits in their own bedrooms', () => {
   assert.deepEqual(memories.map((memory) => basename(new URL(memory.image).pathname)), selectedPhotos);
   assert.equal(new Set(memories.map((memory) => memory.image)).size, memories.length);
   assert.deepEqual(soloMemories.map((memory) => basename(new URL(memory.image).pathname)), ['fatemeh.jpg', 'mahshid.jpg']);

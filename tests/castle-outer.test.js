@@ -38,7 +38,7 @@ function stubCanvas() {
   return { width: 1, height: 1, getContext: () => ctx, toDataURL: () => 'data:,' };
 }
 
-function buildShell() {
+function buildShell(room = LAYOUT.room) {
   const previous = globalThis.document;
   globalThis.document = { createElement: () => stubCanvas() };
   try {
@@ -47,7 +47,7 @@ function buildShell() {
       hallHalfWidth: LAYOUT.hallHalfWidth,
       spring: LAYOUT.hallSpring,
       length: LAYOUT.hallLength,
-      room: LAYOUT.room,
+      room,
       privateRooms: LAYOUT.privateRooms,
     });
     scene.updateMatrixWorld(true);
@@ -72,9 +72,9 @@ function insideRoom(p) {
     && p.y > 0.03 && p.y < R.height - 0.01;
 }
 function insidePrivateRoom(p) {
-  // Check the usable room volume, not the perimeter cornice or the dropped-ceiling cavity above it.
-  return LAYOUT.privateRooms.some((R) => p.x > R.x0 + 0.4 && p.x < R.x1 - 0.4
-    && p.z > R.z0 + 0.4 && p.z < R.z1 - 0.4 && p.y > 0.03 && p.y < R.height - 0.45);
+  // Stop just under the dropped ceiling at height - 0.48.
+  return LAYOUT.privateRooms.some((R) => p.x > R.x0 + 0.01 && p.x < R.x1 - 0.01
+    && p.z > R.z0 + 0.01 && p.z < R.z1 - 0.01 && p.y > 0.03 && p.y < R.height - 0.49);
 }
 
 test('nothing on the castle\'s outside reaches into the walkable hall, photo room or private bedrooms', () => {
@@ -106,4 +106,17 @@ test('the shell still reaches round the whole castle', () => {
   assert.ok(box.min.x < LAYOUT.room.ox0 - 0.2, 'the annex is there');
   assert.ok(box.max.y > LAYOUT.hallSpring + 3, 'the roof is there');
   assert.ok(box.min.z < -LAYOUT.hallLength - 0.3, 'the rear wall is there');
+});
+
+test('the birthday shell has two clear doors, a continuous west wall and no middle annex', () => {
+  const { group } = buildShell(null);
+  const bounds = new THREE.Box3().setFromObject(group);
+  assert.ok(bounds.min.x > -13 && bounds.min.x < -12 && bounds.max.x > 12);
+  for (const side of [-1, 1]) {
+    const ray = new THREE.Raycaster(new THREE.Vector3(0, 1.8, -9), new THREE.Vector3(side, 0, 0), 0, 6);
+    assert.equal(ray.intersectObject(group, true).length, 0);
+    ray.ray.origin.z = -20;
+    const [wall] = ray.intersectObject(group, true);
+    assert.ok(wall && wall.distance > 4.1 && wall.distance < 4.55);
+  }
 });

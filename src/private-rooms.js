@@ -1,7 +1,10 @@
 import * as THREE from 'three';
+import { buildComputer } from './bedroom-pc.js';
+import { markDynamic } from './merge-static.js';
 
 // Bespoke, walk-in bedrooms for the two characters. Every prop is procedural and uses no external assets.
-export function buildPrivateRoomInteriors(scene, track, rooms) {
+export function buildPrivateRoomInteriors(scene, track, rooms, { computers = false } = {}) {
+  const stations = [];
   const unitBox = track(new THREE.BoxGeometry(1, 1, 1));
   const unitSphere = track(new THREE.SphereGeometry(1, 16, 12));
   const mat = (p) => track(new THREE.MeshStandardMaterial(p));
@@ -23,7 +26,7 @@ export function buildPrivateRoomInteriors(scene, track, rooms) {
     const o = new THREE.Mesh(track(new THREE.TorusGeometry(r, tube, 8, 36)), m);
     o.position.set(x, y, z); o.rotation.set(rotation.x || 0, rotation.y || 0, rotation.z || 0); g.add(o); return o;
   };
-  const gear = (g, m, x, y, z, r, teeth, facing) => {
+  const gear = (g, m, x, y, z, r, teeth, facing, rotors) => {
     const shape = new THREE.Shape();
     const steps = teeth * 4;
     for (let i = 0; i < steps; i += 1) {
@@ -35,6 +38,7 @@ export function buildPrivateRoomInteriors(scene, track, rooms) {
     shape.closePath();
     const o = new THREE.Mesh(track(new THREE.ExtrudeGeometry(shape, { depth: 0.075, bevelEnabled: false })), m);
     o.position.set(x, y, z); o.rotation.y = facing; g.add(o);
+    if (computers) rotors.push({ object: markDynamic(o), speed: teeth === 10 ? -0.42 : 0.31 });
     const frontX = x + Math.sin(facing) * 0.08;
     torus(g, m, frontX, y, z, r * 0.35, 0.035, { y: facing });
     orb(g, m, frontX + Math.sin(facing) * 0.025, y, z, r * 0.14, r * 0.14, r * 0.07);
@@ -58,11 +62,15 @@ export function buildPrivateRoomInteriors(scene, track, rooms) {
     orb(g, glass, x, y + h * 0.72, z, 0.06, 0.06, 0.06);
   };
   const pendant = (g, p, x, z) => {
-    cylinder(g, p.metal, x, 5.68, z, 0.018, 0.5, 0.018, 8);
+    cylinder(g, p.metal, x, 5.59, z, 0.018, 0.68, 0.018, 8);
     torus(g, p.metal, x, 5.25, z, 0.72, 0.045, { x: Math.PI / 2 });
     for (let i = 0; i < 8; i += 1) {
       const a = i * Math.PI / 4;
       const bx = x + Math.cos(a) * 0.72, bz = z + Math.sin(a) * 0.72;
+      if (i % 2 === 0) {
+        const spoke = box(g, p.metal, (bx + x) / 2, 5.25, (bz + z) / 2, 0.72, 0.024, 0.032);
+        spoke.rotation.y = -a;
+      }
       cylinder(g, p.metal, bx, 5.25, bz, 0.018, 0.18, 0.018, 8);
       orb(g, p.glow, bx, 5.09, bz, 0.07, 0.07, 0.07);
     }
@@ -90,6 +98,7 @@ export function buildPrivateRoomInteriors(scene, track, rooms) {
   };
 
   for (const room of rooms) {
+    const rotors = [];
     const isFatemeh = room.id === 'fatemeh';
     const p = palette[room.id];
     const side = room.side, cx = (room.x0 + room.x1) / 2, cz = (room.z0 + room.z1) / 2;
@@ -99,10 +108,11 @@ export function buildPrivateRoomInteriors(scene, track, rooms) {
     g.name = 'private-room-' + room.id;
     scene.add(g);
 
-    box(g, p.floor, cx, -0.09, cz, width - 0.22, 0.18, depth - 0.22, 'private-room-floor');
+    box(g, p.floor, cx, -0.078, cz, width, 0.18, depth, 'private-room-floor');
+    box(g, p.floor, room.innerX - side * 0.15, -0.078, cz, 0.3, 0.18, room.door.z1 - room.door.z0);
     // A dropped coffered ceiling hides the castle roof's eave lip and gives the pendant a clean mount.
     box(g, p.ceiling, cx, room.height - 0.4, cz, width - 0.2, 0.16, depth - 0.2, 'private-room-ceiling');
-    box(g, p.metal, cx, 0.025, cz, 4.7, 0.035, 5.7, 'private-room-rug');
+    box(g, computers ? p.rug : p.metal, cx, 0.025, cz, 4.7, 0.035, 5.7, 'private-room-rug');
     box(g, p.metal, cx, 0.05, cz - 2.76, 4.45, 0.02, 0.035);
     box(g, p.metal, cx, 0.05, cz + 2.76, 4.45, 0.02, 0.035);
     box(g, p.wood, cx, 0.18, room.z0 + 0.12, width - 0.35, 0.14, 0.08);
@@ -124,9 +134,9 @@ export function buildPrivateRoomInteriors(scene, track, rooms) {
     for (let i = 0; i < 2; i += 1) box(g, p.bed, side * 10.55, 0.76, bedZ + (i ? 0.58 : -0.58), 0.58, 0.16, 0.55);
 
     // Desk/workbench, chair and shelves; the doorway's approach remains clear.
-    const deskX = side * 6.35, deskZ = room.z1 - 1.15;
-    box(g, p.wood, deskX, 0.93, deskZ, 2.65, 0.16, 1.12);
-    for (const dx of [-1.12, 1.12]) for (const dz of [-0.42, 0.42]) box(g, p.metal, deskX + dx, 0.47, deskZ + dz, 0.09, 0.92, 0.09);
+    const deskX = side * (computers ? 5.61 : 6.35), deskZ = room.z1 - 1.15;
+    box(g, p.wood, deskX, 0.93, deskZ, computers ? 1.98 : 2.65, 0.16, 1.12);
+    for (const dx of (computers ? [-0.86, 0.86] : [-1.12, 1.12])) for (const dz of [-0.42, 0.42]) box(g, p.metal, deskX + dx, 0.47, deskZ + dz, 0.09, 0.92, 0.09);
     books(g, p, deskX - 0.7, 1.02, deskZ - 0.25, 3);
     box(g, p.wood, side * 6.5, 2.55, room.z0 + 0.16, 2.3, 0.12, 0.38);
     box(g, p.wood, side * 6.5, 3.35, room.z0 + 0.16, 2.3, 0.12, 0.38);
@@ -135,19 +145,23 @@ export function buildPrivateRoomInteriors(scene, track, rooms) {
 
     if (isFatemeh) {
       // Fatemeh's moonlit gothic vanity, mirror, perfume bottles, candles and rose arrangement.
-      const mx = deskX, mz = deskZ - 0.48;
-      torus(g, p.metal, mx, 2.0, mz, 0.52, 0.065, { y: facing });
-      box(g, p.glass, mx - side * 0.03, 2.0, mz, 0.05, 1.08, 0.78);
+      const mx = deskX, mz = deskZ + (computers ? 0.28 : -0.48);
+      torus(g, p.metal, mx, 2.0, mz, 0.52, 0.065, { y: computers ? 0 : facing });
+      if (computers) {
+        orb(g, p.glass, mx, 2.0, mz, 0.51, 0.51, 0.04);
+        box(g, p.metal, mx, 1.25, mz, 0.1, 0.48, 0.1);
+      } else box(g, p.glass, mx - side * 0.03, 2.0, mz, 0.05, 1.08, 0.78);
       bottle(g, p.glass, p.metal, deskX + 0.6, 1.03, deskZ - 0.2, 0.25);
       bottle(g, p.copper, p.metal, deskX + 0.88, 1.03, deskZ - 0.1, 0.2);
       bottle(g, p.glass, p.metal, deskX + 0.34, 1.03, deskZ - 0.06, 0.18);
-      cylinder(g, p.metal, deskX, 0.37, deskZ + 1.15, 0.48, 0.14, 0.48, 20);
-      orb(g, p.bed, deskX, 0.47, deskZ + 1.15, 0.5, 0.12, 0.5);
+      cylinder(g, p.metal, deskX, 0.37, deskZ + (computers ? -1.02 : 1.15), 0.48, 0.14, 0.48, 20);
+      orb(g, p.bed, deskX, 0.47, deskZ + (computers ? -1.02 : 1.15), 0.5, 0.12, 0.5);
       crescent(g, p.metal, outerFace - side * 0.05, 4.35, cz - 0.15, 0.78, facing);
       for (const [y, z, s] of [[3.5, cz - 1.35, 0.13], [4.0, cz + 1.25, 0.11], [2.8, cz + 1.55, 0.1]]) {
         const star = new THREE.Mesh(track(new THREE.OctahedronGeometry(s, 0)), p.copper);
         star.position.set(outerFace - side * 0.06, y, z); g.add(star);
       }
+      if (computers) cylinder(g, p.wood, side * 8, 0.44, room.z0 + 1.0, 0.24, 0.88, 0.31);
       cylinder(g, p.metal, side * 8.0, 1.05, room.z0 + 1.0, 0.16, 0.4, 0.2);
       for (let i = 0; i < 5; i += 1) {
         const a = i * Math.PI * 2 / 5;
@@ -155,10 +169,29 @@ export function buildPrivateRoomInteriors(scene, track, rooms) {
       }
     } else {
       // Mahshid's steampunk atelier: exposed clockwork, brass dials, a mechanical clock and telescope.
-      gear(g, p.metal, outerFace - side * 0.05, 4.05, cz - 1.15, 0.78, 12, facing);
-      gear(g, p.copper, outerFace - side * 0.06, 3.5, cz + 0.42, 0.48, 10, facing);
-      gear(g, p.steel, outerFace - side * 0.06, 4.6, cz + 1.2, 0.34, 9, facing);
+      gear(g, p.metal, outerFace - side * 0.05, 4.05, cz - 1.15, 0.78, 12, facing, rotors);
+      gear(g, p.copper, outerFace - side * 0.06, 3.5, cz + 0.42, 0.48, 10, facing, rotors);
+      gear(g, p.steel, outerFace - side * 0.06, 4.6, cz + 1.2, 0.34, 9, facing, rotors);
       torus(g, p.metal, outerFace - side * 0.07, 2.45, cz - 0.4, 0.58, 0.045, { y: facing });
+      if (computers) {
+        const clock = new THREE.Group();
+        clock.position.set(outerFace - side * 0.09, 2.45, cz - 0.4);
+        clock.rotation.y = facing;
+        g.add(clock);
+        for (let i = 0; i < 12; i++) {
+          const angle = Math.PI * i / 6;
+          box(clock, i % 3 ? p.metal : p.glow, Math.sin(angle) * 0.48, Math.cos(angle) * 0.48,
+            0, 0.028, i % 3 ? 0.055 : 0.105, 0.02).rotation.z = -angle;
+        }
+        orb(clock, p.glow, 0, 0, 0.05, 0.05, 0.05, 0.05);
+        // One game minute lasts a second.
+        for (const [size, speed] of [[0.27, -Math.PI / 360], [0.41, -Math.PI / 30]]) {
+          const hand = new THREE.Group();
+          box(hand, p.metal, 0, size / 2, 0.027, 0.034, size, 0.028);
+          clock.add(markDynamic(hand));
+          rotors.push({ object: hand, speed });
+        }
+      }
       const tx = side * 10.8, tz = room.z0 + 1.3;
       cylinder(g, p.metal, tx, 1.0, tz, 0.12, 0.08, 0.12);
       for (let i = 0; i < 3; i += 1) {
@@ -173,12 +206,28 @@ export function buildPrivateRoomInteriors(scene, track, rooms) {
 
     // Character-specific lighting and a pendant above the centre of each room.
     const lampX = side * 11.35, lampZ = room.z1 - 1.25;
+    if (computers) cylinder(g, p.wood, lampX, 0.48, lampZ, 0.31, 0.95, 0.38);
     cylinder(g, p.metal, lampX, 1.0, lampZ, 0.18, 0.1, 0.22);
     cylinder(g, p.metal, lampX, 1.28, lampZ, 0.035, 0.48, 0.035, 10);
     orb(g, p.glow, lampX, 1.57, lampZ, 0.19, 0.24, 0.19);
     pendant(g, p, cx, cz);
     const light = new THREE.PointLight(isFatemeh ? '#b79ae8' : '#f0bd7b', isFatemeh ? 3.8 : 3.5, 14, 2);
+    if (computers) {
+      light.intensity = 10;
+      for (const material of [p.wood, p.metal, p.steel, p.copper, p.bed, p.quilt, p.rug, p.panel]) {
+        material.emissive.copy(material.color);
+        material.emissiveIntensity = material.metalness > 0.4 ? 0.32 : 0.22;
+      }
+    }
     light.position.set(cx, 4.9, cz); g.add(light);
+    if (computers) stations.push(buildComputer({
+      room, parent: g, p, box, cylinder, torus, orb, track, light, rotors,
+    }));
   }
-  return { groups: rooms.map((room) => scene.getObjectByName('private-room-' + room.id)).filter(Boolean) };
+  return {
+    groups: rooms.map(room => scene.getObjectByName('private-room-' + room.id)).filter(Boolean),
+    stations,
+    nearby(pos) { return stations.find(pc => pc.near(pos)); },
+    update(t) { for (const pc of stations) pc.update(t); },
+  };
 }

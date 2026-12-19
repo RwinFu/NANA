@@ -58,24 +58,23 @@ test('the hall starts dark when the door opens and comes up as the candles are l
   assert.ok(HALL_LIGHT.to <= CANDLE_TIMING.cakeLit + 0.5, 'the hall is lit by the time the cake is lit');
 });
 
-test('the wall candles stay clear of the photo frames and of the photo room doorway', () => {
-  const spots = wallCandleSpots();
-  assert.ok(spots.length >= 12, 'there are still plenty of candles');
-  const eastFrames = [];
-  const westFrames = [];
-  for (let k = 0; k < 12; k += 1) {
-    eastFrames.push(-8.5 - k * 3.6);
-    westFrames.push(-4.9 - k * 3.6);
-  }
-  for (const { side, z } of spots) {
-    const frames = side > 0 ? eastFrames : westFrames;
-    for (const fz of frames) {
-      assert.ok(Math.abs(z - fz) >= 1.6, `a ${side > 0 ? 'east' : 'west'} candle at z=${z} is too close to the frame at z=${fz}`);
+test('the wall candles stay clear of all picture frames and both bedroom doors', async () => {
+  const { birthdayBays } = await import('../src/room-frame-layout.js');
+  const { LAYOUT } = await import('../src/world.js');
+  for (const { side, door } of LAYOUT.privateRooms) {
+    const { frames } = birthdayBays(door);
+    const spots = wallCandleSpots().filter(spot => spot.side === side);
+    assert.ok(spots.length >= 6);
+    assert.equal(new Set(frames).size, 7);
+    for (const z of frames) {
+      assert.ok(z + 1.8 < door.z0 || z - 1.8 > door.z1);
+      assert.ok(z < -2 && z > -LAYOUT.hallLength + 2);
     }
-    if (side < 0) {
-      assert.ok(!(z <= -17 + 1.2 && z >= -23 - 1.2), `a west candle at z=${z} is beside the doorway`);
+    for (const { z } of spots) {
+      assert.ok(frames.every(fz => Math.abs(z - fz) >= 1.75));
+      assert.ok(z + 0.45 < door.z0 || z - 0.45 > door.z1);
+      assert.ok(z <= -5.5 && z >= -33);
     }
-    assert.ok(z <= -5.5 && z >= -33, 'candles stay inside the hall, away from the front door and the far end');
   }
 });
 

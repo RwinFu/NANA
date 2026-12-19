@@ -11,6 +11,7 @@ import { createStore, formatNumber } from './state.js';
 import { perf, showPerfBadge } from './perf.js';
 import { createFrameCost } from './frame-cost.js';
 import { buildWorld, LAYOUT } from './world.js';
+import { openComputer } from './bedroom-pc.js';
 import { createCouple } from './characters.js';
 import { createEnvelope } from './envelope.js';
 import { addSolidProp, createControls, isSolid, setGardenProps, setParkedBike, setSolidOverride, setTrack } from './controls.js';
@@ -441,7 +442,7 @@ if (renderer) {
     roots: [...scene.children],
     interior: [
       new THREE.Box3(new THREE.Vector3(-LAYOUT.hallHalfWidth, -1, -LAYOUT.hallLength - 0.5), new THREE.Vector3(LAYOUT.hallHalfWidth, LAYOUT.hallHeight + 0.6, 0)),
-      new THREE.Box3(new THREE.Vector3(LAYOUT.room.ix0, -1, LAYOUT.room.iz0), new THREE.Vector3(-LAYOUT.hallHalfWidth, LAYOUT.room.height + 0.4, LAYOUT.room.iz1)),
+      ...(LAYOUT.room ? [new THREE.Box3(new THREE.Vector3(LAYOUT.room.ix0, -1, LAYOUT.room.iz0), new THREE.Vector3(-LAYOUT.hallHalfWidth, LAYOUT.room.height + 0.4, LAYOUT.room.iz1))] : []),
       ...LAYOUT.privateRooms.map((room) => new THREE.Box3(new THREE.Vector3(room.x0, -1, room.z0), new THREE.Vector3(room.x1, room.height + 0.4, room.z1))),
     ],
     doors: [
@@ -450,7 +451,7 @@ if (renderer) {
       // the gothic door's pointed top reaches higher than the round one: its apex is √3 × half-width above the springline
       { x0: -LAYOUT.doorHalfWidth - 0.05, x1: LAYOUT.doorHalfWidth + 0.05, y0: -0.1, y1: LAYOUT.doorHeight + (edition.id === 'nocturnal-think' ? Math.sqrt(3) : 1) * LAYOUT.doorHalfWidth + 0.1, z: 0 },
       { x0: -LAYOUT.hallHalfWidth - 0.4, x1: LAYOUT.hallHalfWidth + 0.4, y0: 7.9, y1: LAYOUT.hallHeight + 0.8, z: 0 },
-      { axis: 'x', x: -LAYOUT.hallHalfWidth, y0: 0, y1: LAYOUT.room.door.top, z0: LAYOUT.room.door.z0, z1: LAYOUT.room.door.z1 },
+      ...(LAYOUT.room ? [{ axis: 'x', x: -LAYOUT.hallHalfWidth, y0: 0, y1: LAYOUT.room.door.top, z0: LAYOUT.room.door.z0, z1: LAYOUT.room.door.z1 }] : []),
       ...LAYOUT.privateRooms.map((room) => ({ axis: 'x', x: room.side * LAYOUT.hallHalfWidth, y0: 0, y1: room.door.top, z0: room.door.z0, z1: room.door.z1 })),
     ],
   });
@@ -971,7 +972,7 @@ function openFinale() {
   $('#finale-message').textContent = s.anniversaryMsg;
   $('#finale-title').textContent = edition.finaleTitle;
   // The frame count in the stats is the number of frames this house really has, not a number kept in the page:
-  // fourteen memories line the hall and two portraits hang in the photo room.
+  // fourteen memories line the hall and each friend has a portrait in her bedroom.
   const frames = $('#finale-frames');
   if (frames) frames.textContent = formatNumber(allMemories.length);
   openDialog(dom.finale);
@@ -999,7 +1000,7 @@ fillLetter(store.get());
 // A camera move of its own, laid over the follow camera while the envelope opens or is being read.
 let letterView = null;
 
-// The reader opens in the same cream, the same border and the same font as the paper in 3D (see
+// The reader opens in the same colours, border and font as the paper in 3D (see
 // style.css), and it grows in from where the sheet sits in the hall rather than sliding up from the
 // bottom of the screen, so the letter does not jump from a prop to a web page.
 function openLetter({ fromScreen = false } = {}) {
@@ -1125,7 +1126,12 @@ function tapFrame(ndc) {
   raycaster.setFromCamera(ndc, camera);
   // in a memory: the golden frame is the way home, and nothing of the castle is there to be tapped
   if (trips?.active) return trips.tap(raycaster);
-  const hits = raycaster.intersectObjects(world.frames.map((f) => f.photo), false);
+  const pc = nearbyComputer();
+  if (pc && raycaster.intersectObject(pc.screen, false).length) {
+    useComputer(pc);
+    return true;
+  }
+  const hits = raycaster.intersectObjects(world.frames.filter(frameInArea).map((f) => f.photo), false);
   if (hits.length && hits[0].distance < 12) {
     const frame = world.frames.find((f) => f.photo === hits[0].object);
     if (frame) openMemory(frame.index);
@@ -1152,11 +1158,29 @@ function tapFrame(ndc) {
   return false;
 }
 
+function frameInArea(frame) {
+  if (LAYOUT.room || !controls) return true;
+  // Never reach a photograph through the bedroom wall from the opposite side.
+  const x = controls.position.x;
+  if (Math.abs(x) <= LAYOUT.hallHalfWidth) return Math.abs(frame.center.x) <= LAYOUT.hallHalfWidth;
+  return Math.sign(x) * frame.center.x > LAYOUT.hallHalfWidth;
+}
+
+function nearbyComputer() {
+  return !riding && controls && world?.bedrooms.nearby(controls.position);
+}
+function useComputer(pc) {
+  if (pc !== nearbyComputer() || anyDialogOpen() || !started || letterView || glitch) return;
+  controls.setJoystick(0, 0, false);
+  openComputer(pc, $('#pc-dialog'), openDialog, hz => audio.chime(hz));
+}
+
 function nearestFrame() {
   if (!world || !controls) return -1;
   let best = -1;
   let bestDist = INTERACT_RADIUS;
   world.frames.forEach((frame) => {
+    if (!frameInArea(frame)) return;
     const d = Math.hypot(controls.position.x - frame.center.x, controls.position.z - frame.center.z);
     if (d < bestDist) {
       bestDist = d;
@@ -1227,7 +1251,7 @@ function updateBike(dt) {
   if (!motorbike) return;
   motorbike.pose(ride.state, dt);
   motorbike.group.updateMatrixWorld(true);
-  hero.setRide(riding ? { bike: motorbike, lean: ride.state.lean } : null);
+  hero.setRide(riding ? { bike: motorbike, lean: ride.state.lean, speed: ride.state.speed } : null);
   if (riding) {
     if (lapTimer) {
       const ev = lapTimer.update(ride.state.x, ride.state.z, dt);
@@ -1270,7 +1294,7 @@ let promptTarget = null;
 const VIDEO_RADIUS = 3.0;
 function nearVideoScreen() {
   if (!world || !controls) return false;
-  return world.video.isNear(controls.position.x, controls.position.z, VIDEO_RADIUS);
+  return !!world.video && world.video.isNear(controls.position.x, controls.position.z, VIDEO_RADIUS);
 }
 
 let videoPanelTimer = 0;
@@ -1679,6 +1703,7 @@ function updatePrompt() {
     return;
   }
   nearFrame = nearestFrame();
+  const pc = nearbyComputer();
   const wish = !riding && lantern?.prompt();
   if (wish) {
     // the crate on the square round the fountain
@@ -1696,6 +1721,9 @@ function updatePrompt() {
     dom.promptLabel.textContent = left > 0
       ? `خریدن گل (${formatNumber(left)} تا مانده)`
       : 'گل‌های فروخته‌شده';
+  } else if (pc) {
+    promptTarget = { type: 'computer', pc };
+    dom.promptLabel.textContent = pc.label;
   } else if (nearVideoScreen()) {
     promptTarget = { type: 'video' };
     dom.promptLabel.textContent = 'دیدن ویدیو بزرگ‌تر';
@@ -1729,6 +1757,8 @@ function interact() {
     trips?.interact();
   } else if (promptTarget.type === 'envelope') {
     openEnvelope();
+  } else if (promptTarget.type === 'computer') {
+    useComputer(promptTarget.pc);
   } else if (promptTarget.type === 'video') {
     openVideo();
   } else if (promptTarget.type === 'flowers') {
@@ -2164,7 +2194,8 @@ function placeBirds(dt) {
   if (!birds.with) return;
   // the moments they have something to say about
   const room = LAYOUT.room;
-  if (x < room.x1 - 0.3 && x > room.x0 && z > room.z0 && z < room.z1) birds.event('room');
+  if (room ? x < room.x1 - 0.3 && x > room.x0 && z > room.z0 && z < room.z1
+    : LAYOUT.privateRooms.some(r => x > r.x0 && x < r.x1 && z > r.z0 && z < r.z1)) birds.event('room');
   if (riding) birds.event('ride');
   if (benchSeated) birds.event('bench');
   if (trips?.inside && !trips.busy) birds.event('trip');

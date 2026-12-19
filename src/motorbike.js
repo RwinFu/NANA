@@ -554,12 +554,12 @@ export function createMotorbike({ color = '#bfd62a', spec = BENELLI_180S, style 
   // ---- footpegs, levers, pillion hangers, side stand --------------------------------------------------
   const pegs = { rider: [], pillion: [] };
   [-1, 1].forEach((s) => {
-    const rp = add(rod([s * 0.13, 0.33, -0.12], [s * 0.21, 0.33, -0.12], 0.012, mats.rubber));
+    const rp = add(rod([s * 0.13, 0.33, -0.12], [s * (ninja ? 0.34 : 0.21), 0.33, -0.12], 0.012, mats.rubber));
     pegs.rider.push(rp);
     add(sideSolid([[-0.06, 0.42], [-0.16, 0.36], [-0.12, 0.3], [-0.02, 0.34]], 0.01, mats.frame, { x: s * 0.135, bevel: 0.002 }));
     // pillion hangers: black brackets down from the subframe, silver pegs
     add(sideSolid([[-0.32, 0.68], [-0.44, 0.44], [-0.5, 0.42], [-0.42, 0.64]], 0.012, mats.frame, { x: s * 0.13, bevel: 0.003 }));
-    pegs.pillion.push(add(rod([s * 0.13, 0.43, -0.47], [s * 0.2, 0.43, -0.47], 0.01, mats.alu)));
+    pegs.pillion.push(add(rod([s * 0.13, 0.43, -0.47], [s * (ninja ? 0.32 : 0.2), 0.43, -0.47], 0.01, mats.alu)));
   });
   add(rod([0.14, 0.33, -0.09], [0.16, 0.36, 0.08], 0.006, mats.alu)); // gear lever (left)
   add(rod([-0.14, 0.33, -0.09], [-0.16, 0.34, 0.08], 0.006, mats.alu)); // brake pedal (right)

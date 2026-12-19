@@ -11,6 +11,7 @@
 import * as THREE from 'three';
 import { dressHall } from './nocturnal-hall.js';
 import { LAYOUT } from './world.js';
+import { birthdayBays } from './room-frame-layout.js';
 
 // The hall's own lights go down when the door opens, and come back up as the candles are lit.
 export const HALL_LIGHT = Object.freeze({ dark: 0.06, from: 0.9, to: 8.2 });
@@ -32,30 +33,10 @@ export const CANDLE_TIMING = Object.freeze({
   end: 13.0, // the camera hands back to the follow camera
 });
 
-// Wall candles sit low, in the gaps between the photo frames, and never beside the photo room's doorway.
-// The frames hang on a 3.6 m rhythm (east wall from z = -8.5, west wall from z = -4.9); the candles take the
-// midpoint of each gap, so they stand well clear of every frame's edge.
-const FRAME_STEP = 3.6;
-const EAST_FRAME_Z = -8.5;
-const WEST_FRAME_Z = -4.9;
-const DOORWAY = { z0: -23.0, z1: -17.0 }; // the photo room's doorway in the west wall, with its margin
-const DOORWAY_MARGIN = 1.2;
-const NEAREST_Z = -5.5; // nothing this close to the front door
-const FARTHEST_Z = -33; // nothing near the far window and the envelope
-
+// Use the very same bays as the birthday pictures on both sides of the hall.
 export function wallCandleSpots() {
-  const spots = [];
-  for (let k = -1; k < 12; k += 1) {
-    const z = EAST_FRAME_Z + FRAME_STEP / 2 - k * FRAME_STEP;
-    if (z > NEAREST_Z || z < FARTHEST_Z) continue;
-    spots.push({ side: 1, z, nearest: 0 });
-  }
-  for (let k = -1; k < 12; k += 1) {
-    const z = WEST_FRAME_Z + FRAME_STEP / 2 - k * FRAME_STEP;
-    if (z > NEAREST_Z || z < FARTHEST_Z) continue;
-    if (z <= DOORWAY.z1 + DOORWAY_MARGIN && z >= DOORWAY.z0 - DOORWAY_MARGIN) continue;
-    spots.push({ side: -1, z, nearest: 0 });
-  }
+  const spots = LAYOUT.privateRooms.flatMap(({ door, side }) =>
+    birthdayBays(door).candles.map(z => ({ side, z })));
   // nearest to the door first, alternating walls so the light builds on both sides at once
   spots.sort((a, b) => b.z - a.z);
   return spots.map((spot, i) => ({ ...spot, nearest: i }));

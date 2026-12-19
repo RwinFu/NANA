@@ -1,5 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import * as THREE from 'three';
+import { createMotorbike } from '../src/motorbike.js';
+import { createRidePose } from '../src/ride-pose.js';
 import { readFile } from 'node:fs/promises';
 
 const modelFiles = [
@@ -98,7 +101,48 @@ test('both imported character rigs use peg-targeted leg IK while riding, and Fat
   assert.ok(source.includes('function applyBirthdayCharacterLegIK(rig, pegs, weight)'));
   assert.ok(source.includes('ride.bike.pegs.pillion'));
   assert.ok(source.includes('ride.bike.pegs.rider'));
-  assert.ok(source.includes('peg.getWorldPosition(rideLegTargetWorld)'));
+  const pose = await readFile(new URL('../src/ride-pose.js', import.meta.url), 'utf8');
+  assert.ok(pose.includes('pegs[i].getWorldPosition(target)'));
   assert.ok(source.includes('legRestPose:'));
   assert.equal(source.includes('handBouquet.add(rose)'), false);
+});
+
+// Use the actual GLB joints without loading textures or needing a WebGL context.
+test('Ninja riders stay on their seats and the correct pegs through a leaning turn', async () => {
+  const bike = createMotorbike({ style: 'ninja', color: '#42e500' });
+  bike.pose({ x: 7, z: -16, heading: 1.45, lean: 0.4, steer: 0.1 });
+  const pose = createRidePose();
+  const local = bone => bike.group.worldToLocal(bone.getWorldPosition(new THREE.Vector3()));
+  for (const [name, url] of modelFiles) {
+    const driver = name === 'Mahshid-Steampunk';
+    const { nodes, scenes } = readGlbDocument(await readFile(url));
+    const root = new THREE.Group();
+    const mount = new THREE.Group();
+    bike.group.add(mount);
+    mount.add(root);
+    const objects = nodes.map(node => {
+      const o = new THREE.Object3D();
+      if (node.translation) o.position.fromArray(node.translation);
+      if (node.rotation) o.quaternion.fromArray(node.rotation);
+      if (node.scale) o.scale.fromArray(node.scale);
+      return o;
+    });
+    nodes.forEach((node, i) => node.children?.forEach(j => objects[i].add(objects[j])));
+    for (const i of scenes[0].nodes) root.add(objects[i]);
+    const bones = new Map(nodes.map((n, i) => [n.name, objects[i]]));
+    const rig = { root, bones, headBone: bones.get('Head') };
+    const seat = driver ? 'rider' : 'pillion';
+    pose.seat(rig, bike, driver, 1, 0.8);
+    pose.hands(rig, bike, driver, 1);
+    pose.legs(rig, bike.pegs[seat], bike, 1);
+    const hips = local(bones.get('Hips')).sub(bike.seats[seat]);
+    assert.ok(Math.abs(hips.x) < 0.001 && Math.abs(hips.z) < 0.05 && hips.y > 0.1 && hips.y < 0.14);
+    for (const [i, side] of ['R', 'L'].entries()) {
+      const foot = local(bones.get('Foot_' + side));
+      assert.ok(foot.distanceTo(local(bike.pegs[seat][i])) < 0.14, name + ' foot ' + side);
+      const hand = local(bones.get('Hand_' + side));
+      if (driver) assert.ok(hand.distanceTo(local(bike.grips[i])) < 0.075, 'hand ' + side);
+      else assert.ok(hand.z > bike.seats.pillion.z + 0.25);
+    }
+  }
 });

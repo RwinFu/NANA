@@ -11,7 +11,7 @@ import { stoneNormal, doorNormal, giltNormal, ribbonNormal, heartGlass, leadedGl
 import { buildTown } from './town.js';
 import { advanceHallProgress } from './house-reactivity.js';
 import { outdoorNormal } from './outdoor-textures.js';
-import { roomFrameSlot, hallFrameSlot } from './room-frame-layout.js';
+import { roomFrameSlot, hallFrameSlot, birthdayBays } from './room-frame-layout.js';
 import { createGardenGrass } from './garden-grass.js';
 import { gateGreeting, GATE_TRIGGER } from './town-night.js';
 import { perf } from './perf.js';
@@ -42,12 +42,12 @@ export const LAYOUT = {
   fountainSquare: { x: -14, z: 8, inner: 1.5, r: 3.2 },
   // The big envelope standing in front of the heart window at the end of the hall
   envelope: { x: 0, y: 0.6, z: -38.9, w: 3.4, h: 2.2 },
-  // The photo room: a bigger chamber west of the gallery hall, in the middle of the hall, entered through a doorway in its west wall.
+  // The two bedrooms face each other across the hall.
   privateRooms: [
     { id: 'mahshid', name: 'اتاق مهشید', side: -1, x0: -12.0, x1: -4.15, innerX: -4.15, outerX: -12.0, z0: -13.2, z1: -4.8, height: 6.4, door: { z0: -10.55, z1: -7.45, top: 4.9 } },
     { id: 'fatemeh', name: 'اتاق فاطمه', side: 1, x0: 4.15, x1: 12.0, innerX: 4.15, outerX: 12.0, z0: -13.2, z1: -4.8, height: 6.4, door: { z0: -10.55, z1: -7.45, top: 4.9 } },
   ],
-  room: {
+  room: edition.id === 'nocturnal-think' ? null : {
     height: 6.4,
     // Outside faces, including the 0.34 m of masonry built around the room (castle-outer.js); the
     // wall itself is `masonry`. The east side is the hall's own wall.
@@ -762,10 +762,7 @@ export function buildWorld(scene, camera) {
     side: THREE.DoubleSide,
   });
   const wallThickness = 0.3;
-  const DR = LAYOUT.room.door;
-  const doorR = (DR.z1 - DR.z0) / 2;
-  const doorZc = (DR.z0 + DR.z1) / 2;
-  const doorSpring = DR.top - doorR;
+  const DR = LAYOUT.room?.door;
   const privateWest = LAYOUT.privateRooms.find((room) => room.side < 0);
   const privateEast = LAYOUT.privateRooms.find((room) => room.side > 0);
   // One shared stone profile cuts all arched openings while keeping the hall's metric masonry UVs.
@@ -794,7 +791,7 @@ export function buildWorld(scene, camera) {
     uv.needsUpdate = true;
     return geo;
   };
-  const leftWall = new THREE.Mesh(sideWallGeo([DR, privateWest.door]), wallMat);
+  const leftWall = new THREE.Mesh(sideWallGeo(DR ? [DR, privateWest.door] : [privateWest.door]), wallMat);
   leftWall.rotation.y = Math.PI / 2;
   leftWall.position.set(-LAYOUT.hallHalfWidth - wallThickness, 0, 0);
   scene.add(leftWall);
@@ -804,29 +801,35 @@ export function buildWorld(scene, camera) {
   rightWall.position.set(LAYOUT.hallHalfWidth + wallThickness, 0, 0);
   scene.add(rightWall);
 
-  // Gold trim around the doorway: jambs up to the springline, and a round gold arch on top
-  const doorTrimMat = track(new THREE.MeshStandardMaterial({ color: castleTheme.archMetal, metalness: 0.8, roughness: 0.3, normalMap: giltNormal(4, 1), normalScale: new THREE.Vector2(0.8, 0.8) }));
-  [DR.z1, DR.z0].forEach((z) => {
-    const jamb = new THREE.Mesh(track(new THREE.BoxGeometry(0.08, doorSpring, 0.14)), doorTrimMat);
-    jamb.position.set(-3.89, doorSpring / 2, z);
-    scene.add(jamb);
-  });
-  const doorArch = new THREE.Mesh(track(new THREE.TorusGeometry(doorR, 0.07, 8, 32, Math.PI)), doorTrimMat);
-  doorArch.rotation.y = Math.PI / 2;
-  doorArch.position.set(-3.89, doorSpring, doorZc);
-  scene.add(doorArch);
-  const doorCrest = new THREE.Mesh(track(new THREE.SphereGeometry(0.13, 12, 10)), doorTrimMat);
-  doorCrest.position.set(-3.89, DR.top + 0.12, doorZc);
-  scene.add(doorCrest);
-  // Photo room door: closed by default, opens as the couple comes near
-  const roomDoor = buildDoorPair({
-    scene,
-    track,
-    centre: new THREE.Vector3(-3.9, 0, doorZc),
-    rotY: -Math.PI / 2,
-    halfWidth: (DR.z1 - DR.z0) / 2,
-    spring: doorSpring,
-  });
+  let roomDoor;
+  if (DR) {
+    const doorR = (DR.z1 - DR.z0) / 2;
+    const doorZc = (DR.z0 + DR.z1) / 2;
+    const doorSpring = DR.top - doorR;
+    // Gold trim around the doorway: jambs up to the springline, and a round gold arch on top
+    const doorTrimMat = track(new THREE.MeshStandardMaterial({ color: castleTheme.archMetal, metalness: 0.8, roughness: 0.3, normalMap: giltNormal(4, 1), normalScale: new THREE.Vector2(0.8, 0.8) }));
+    [DR.z1, DR.z0].forEach((z) => {
+      const jamb = new THREE.Mesh(track(new THREE.BoxGeometry(0.08, doorSpring, 0.14)), doorTrimMat);
+      jamb.position.set(-3.89, doorSpring / 2, z);
+      scene.add(jamb);
+    });
+    const doorArch = new THREE.Mesh(track(new THREE.TorusGeometry(doorR, 0.07, 8, 32, Math.PI)), doorTrimMat);
+    doorArch.rotation.y = Math.PI / 2;
+    doorArch.position.set(-3.89, doorSpring, doorZc);
+    scene.add(doorArch);
+    const doorCrest = new THREE.Mesh(track(new THREE.SphereGeometry(0.13, 12, 10)), doorTrimMat);
+    doorCrest.position.set(-3.89, DR.top + 0.12, doorZc);
+    scene.add(doorCrest);
+    // Photo room door: closed by default, opens as the couple comes near
+    roomDoor = buildDoorPair({
+      scene,
+      track,
+      centre: new THREE.Vector3(-3.9, 0, doorZc),
+      rotY: -Math.PI / 2,
+      halfWidth: (DR.z1 - DR.z0) / 2,
+      spring: doorSpring,
+    });
+  }
   const mahshidDoorTheme = {
     ...castleTheme, style: 'storybook', motif: 'gear', doorMetal: '#bd8b4e',
     door: { ...castleTheme.door, leaf: '#292725', panel: '#41352d', glass: '#617b6e', glow: '#e1b46c',
@@ -868,7 +871,7 @@ export function buildWorld(scene, camera) {
     const texture = track(new THREE.CanvasTexture(plaqueCanvas));
     texture.colorSpace = THREE.SRGBColorSpace;
     const plaque = new THREE.Mesh(track(new THREE.PlaneGeometry(1.95, 0.48)), new THREE.MeshBasicMaterial({ map: texture, toneMapped: false }));
-    plaque.position.set(x - room.side * 0.035, 5.3, centreZ); plaque.rotation.y = facing; scene.add(plaque);
+    plaque.position.set(x - room.side * 0.11, 5.35, centreZ); plaque.rotation.y = facing; scene.add(plaque);
     return buildDoorPair({
       scene, track, centre: new THREE.Vector3(x, 0, centreZ), rotY: facing,
       halfWidth: radius, spring, theme: room.id === 'fatemeh' ? fatemehDoorTheme : mahshidDoorTheme, swing: -1,
@@ -1011,7 +1014,7 @@ export function buildWorld(scene, camera) {
     room: LAYOUT.room,
     privateRooms: LAYOUT.privateRooms,
   });
-  buildPrivateRoomInteriors(scene, track, LAYOUT.privateRooms);
+  const bedrooms = buildPrivateRoomInteriors(scene, track, LAYOUT.privateRooms, { computers: !LAYOUT.room });
 
   // House front (facade) with the door opening
   // The front wall is ashlar like the rest of the castle, with the map in metres (a 9 m pier and a
@@ -1147,7 +1150,8 @@ export function buildWorld(scene, camera) {
     spring: dh,
     swing: -1, // swings into the hall, away from the garden path
   });
-  const doors = [frontDoor, roomDoor, ...privateRoomDoors];
+  const doors = [frontDoor, ...privateRoomDoors];
+  if (roomDoor) doors.push(roomDoor);
 
   // Door panels (open), warm light spilling through the glass, and dressed stone jambs with metal plinths.
   const jambMat = track(new THREE.MeshStandardMaterial({ color: castleTheme.door.jamb, roughness: 0.5, normalMap: ribbonNormal(8, 1), normalScale: new THREE.Vector2(0.7, 0.7) }));
@@ -1610,10 +1614,11 @@ export function buildWorld(scene, camera) {
   const westCount = Math.ceil(memoryList.length / 2);
   const westZ = [];
   for (let z = FRAME_Z_START + FRAME_Z_STEP; westZ.length < westCount; z -= FRAME_Z_STEP) {
-    const beside = z <= DR.z1 + 1.5 && z >= DR.z0 - 1.5;
+    const beside = DR && z <= DR.z1 + 1.5 && z >= DR.z0 - 1.5;
     if (!beside) westZ.push(z);
   }
 
+  const bays = DR ? null : new Map(LAYOUT.privateRooms.map(room => [room.side, birthdayBays(room.door)]));
   const hallFrames = buildFrames(memoryList, 0, (i) => {
     const slot = hallFrameSlot(i);
     const side = slot % 2 === 0 ? -1 : 1; // alternate walls
@@ -1621,13 +1626,17 @@ export function buildWorld(scene, camera) {
     return {
       x: side * (LAYOUT.hallHalfWidth - 0.08),
       y: 2.7,
-      z: side < 0 ? westZ[row] : FRAME_Z_START - row * FRAME_Z_STEP,
+      z: bays ? bays.get(side).frames[row] : side < 0 ? westZ[row] : FRAME_Z_START - row * FRAME_Z_STEP,
       rotY: side < 0 ? Math.PI / 2 : -Math.PI / 2,
     };
   }, MAX_FRAME_W, MAX_FRAME_H);
 
   const R = LAYOUT.room;
   const roomFrames = buildFrames(soloMemories, memoryList.length, (i) => {
+    if (!R) {
+      const room = LAYOUT.privateRooms.find(r => soloMemories[i].id === 'portrait-' + r.id);
+      return { x: room.side * 9.35, y: 2.58, z: room.z0 + 0.31, rotY: 0 };
+    }
     const slot = roomFrameSlot(i);
     if (slot < 5) return { x: [-5.9, -7.9, -9.9, -11.9, -13.9][slot], y: 2.1, z: R.z0 + 0.06, rotY: 0 }; // far wall
     return { x: [-6.6, -9.0, -11.4, -13.8][slot - 5], y: 2.1, z: R.z1 - 0.06, rotY: Math.PI }; // near wall
@@ -1717,240 +1726,254 @@ export function buildWorld(scene, camera) {
   // as the hall's, and they are already downloading.
   loadPhotos(frames);
 
-  // The photo room, a corridor inside the castle: plum velvet walls, gold trim, a chandelier,
-  // nine photos along the walls, and the video in a gold frame at the far end.
-  const roomGroup = new THREE.Group();
-  scene.add(roomGroup);
-  const velvet = track(new THREE.MeshStandardMaterial({ color: environment.hall.roomVelvet, roughness: 0.95 }));
-  const roomFloor = track(new THREE.MeshStandardMaterial({ color: environment.hall.roomFloor, roughness: 0.6 }));
-  const roomCeil = track(new THREE.MeshStandardMaterial({ color: environment.hall.roomCeiling, roughness: 0.9 }));
-  const gold = track(new THREE.MeshStandardMaterial({ color: environment.hall.floorInlay, metalness: 0.8, roughness: 0.3, emissive: environment.hall.trimGlow, emissiveIntensity: 0.2 }));
-  const unitBox = track(new THREE.BoxGeometry(1, 1, 1));
-  function block(x0, x1, y0, y1, z0, z1, mat) {
-    const m = new THREE.Mesh(unitBox, mat);
-    m.scale.set(x1 - x0, y1 - y0, z1 - z0);
-    m.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
-    roomGroup.add(m);
-    return m;
-  }
-  const H = R.height;
-  const { x0, x1, z0, z1, ox0, ox1, oz0, oz1 } = R;
-  const cx = (x0 + x1) / 2;
-  const cz = (z0 + z1) / 2;
-  // Walls: west (back), far (south), near (north). The east side is the hall's west wall, which has the doorway.
-  //
-  // They stop at the OUTER face of the hall's wall (ox1 = -3.85 - 0.30), not at its inner face. Running
-  // them to the inner face (the old -3.85) put a 0.74 m band of plum velvet exactly in the plane of the
-  // hall's stone wall: from the corridor it was a black stripe down the wall, and where its faces
-  // coincided with the masonry's the two z-fought. In truth 0.30 m of them were inside the hall's own
-  // wall, and the rest was velvet pretending to be the hall's stone.
-  const xWallOuter = -LAYOUT.hallHalfWidth - wallThickness;
-  block(ox0, x0, 0, H, oz0, oz1, velvet);
-  block(ox0, xWallOuter, 0, H, oz0, z0, velvet);
-  block(ox0, xWallOuter, 0, H, z1, oz1, velvet);
-  // Its outside faces are masonry, built with the rest of the castle shell above. The floor runs on
-  // under the hall's wall to its inner face, because that last 0.30 m is the floor of the doorway
-  // passage: stopping it at the outer face left a slot you could see the dark under the castle through.
-  // (A floor is horizontal, so it cannot z-fight with the wall's faces the way the velvet did.)
-  block(ox0, -LAYOUT.hallHalfWidth, -0.1, 0.01, oz0, oz1, roomFloor);
-  block(ox0, xWallOuter, H, H + 0.2, oz0, oz1, roomCeil);
-  // Gold trim along the top and the base of the inside walls (broken at the doorway)
-  const trimTop = H - 0.25;
-  block(x0, x1, trimTop, trimTop + 0.12, z0, z0 + 0.1, gold);
-  block(x0, x1, trimTop, trimTop + 0.12, z1 - 0.1, z1, gold);
-  block(x0, x0 + 0.1, trimTop, trimTop + 0.12, z0, z1, gold);
-  block(x1 - 0.1, x1, trimTop, trimTop + 0.12, z0, R.door.z0, gold);
-  block(x1 - 0.1, x1, trimTop, trimTop + 0.12, R.door.z1, z1, gold);
-  block(x0, x1, 0, 0.18, z0, z0 + 0.06, gold);
-  block(x0, x1, 0, 0.18, z1 - 0.06, z1, gold);
-  block(x0, x0 + 0.06, 0, 0.18, z0, z1, gold);
-  block(x1 - 0.06, x1, 0, 0.18, z0, R.door.z0, gold);
-  block(x1 - 0.06, x1, 0, 0.18, R.door.z1, z1, gold);
-
-  // Runner rug down the middle of the corridor
-  const runnerTex = canvasTexture(1024, 256, (ctx, w, h) => {
-    ctx.fillStyle = environment.hall.roomRunner;
-    ctx.fillRect(0, 0, w, h);
-    ctx.strokeStyle = environment.hall.roomRunnerMetal;
-    ctx.lineWidth = 12;
-    ctx.strokeRect(20, 20, w - 40, h - 40);
-    ctx.strokeStyle = environment.hall.roomRunnerAccent;
-    ctx.lineWidth = 4;
-    ctx.strokeRect(50, 50, w - 100, h - 100);
-    for (let k = 0; k < 9; k += 1) {
-      ctx.fillStyle = environment.hall.roomRunnerMetal;
-      ctx.beginPath();
-      const x = 90 + k * 100;
-      ctx.moveTo(x, h / 2 - 34); ctx.lineTo(x + 26, h / 2); ctx.lineTo(x, h / 2 + 34); ctx.lineTo(x - 26, h / 2);
-      ctx.closePath();
-      ctx.fill();
+  const annex = R ? buildPhotoRoom() : null;
+  function buildPhotoRoom() {
+    // The photo room, a corridor inside the castle: plum velvet walls, gold trim, a chandelier,
+    // nine photos along the walls, and the video in a gold frame at the far end.
+    const roomGroup = new THREE.Group();
+    scene.add(roomGroup);
+    const velvet = track(new THREE.MeshStandardMaterial({ color: environment.hall.roomVelvet, roughness: 0.95 }));
+    const roomFloor = track(new THREE.MeshStandardMaterial({ color: environment.hall.roomFloor, roughness: 0.6 }));
+    const roomCeil = track(new THREE.MeshStandardMaterial({ color: environment.hall.roomCeiling, roughness: 0.9 }));
+    const gold = track(new THREE.MeshStandardMaterial({ color: environment.hall.floorInlay, metalness: 0.8, roughness: 0.3, emissive: environment.hall.trimGlow, emissiveIntensity: 0.2 }));
+    const unitBox = track(new THREE.BoxGeometry(1, 1, 1));
+    function block(x0, x1, y0, y1, z0, z1, mat) {
+      const m = new THREE.Mesh(unitBox, mat);
+      m.scale.set(x1 - x0, y1 - y0, z1 - z0);
+      m.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
+      roomGroup.add(m);
+      return m;
     }
-  });
-  runnerTex.colorSpace = THREE.SRGBColorSpace;
-  const roomRug = new THREE.Mesh(
-    track(new THREE.PlaneGeometry(x1 - x0 - 0.8, z1 - z0 - 1.0)),
-    new THREE.MeshStandardMaterial({ map: runnerTex, roughness: 0.9 })
-  );
-  roomRug.rotation.x = -Math.PI / 2;
-  roomRug.position.set(cx, 0.02, cz);
-  roomGroup.add(roomRug);
+    const H = R.height;
+    const { x0, x1, z0, z1, ox0, ox1, oz0, oz1 } = R;
+    const cx = (x0 + x1) / 2;
+    const cz = (z0 + z1) / 2;
+    // Walls: west (back), far (south), near (north). The east side is the hall's west wall, which has the doorway.
+    //
+    // They stop at the OUTER face of the hall's wall (ox1 = -3.85 - 0.30), not at its inner face. Running
+    // them to the inner face (the old -3.85) put a 0.74 m band of plum velvet exactly in the plane of the
+    // hall's stone wall: from the corridor it was a black stripe down the wall, and where its faces
+    // coincided with the masonry's the two z-fought. In truth 0.30 m of them were inside the hall's own
+    // wall, and the rest was velvet pretending to be the hall's stone.
+    const xWallOuter = -LAYOUT.hallHalfWidth - wallThickness;
+    block(ox0, x0, 0, H, oz0, oz1, velvet);
+    block(ox0, xWallOuter, 0, H, oz0, z0, velvet);
+    block(ox0, xWallOuter, 0, H, z1, oz1, velvet);
+    // Its outside faces are masonry, built with the rest of the castle shell above. The floor runs on
+    // under the hall's wall to its inner face, because that last 0.30 m is the floor of the doorway
+    // passage: stopping it at the outer face left a slot you could see the dark under the castle through.
+    // (A floor is horizontal, so it cannot z-fight with the wall's faces the way the velvet did.)
+    block(ox0, -LAYOUT.hallHalfWidth, -0.1, 0.01, oz0, oz1, roomFloor);
+    block(ox0, xWallOuter, H, H + 0.2, oz0, oz1, roomCeil);
+    // Gold trim along the top and the base of the inside walls (broken at the doorway)
+    const trimTop = H - 0.25;
+    block(x0, x1, trimTop, trimTop + 0.12, z0, z0 + 0.1, gold);
+    block(x0, x1, trimTop, trimTop + 0.12, z1 - 0.1, z1, gold);
+    block(x0, x0 + 0.1, trimTop, trimTop + 0.12, z0, z1, gold);
+    block(x1 - 0.1, x1, trimTop, trimTop + 0.12, z0, R.door.z0, gold);
+    block(x1 - 0.1, x1, trimTop, trimTop + 0.12, R.door.z1, z1, gold);
+    block(x0, x1, 0, 0.18, z0, z0 + 0.06, gold);
+    block(x0, x1, 0, 0.18, z1 - 0.06, z1, gold);
+    block(x0, x0 + 0.06, 0, 0.18, z0, z1, gold);
+    block(x1 - 0.06, x1, 0, 0.18, z0, R.door.z0, gold);
+    block(x1 - 0.06, x1, 0, 0.18, R.door.z1, z1, gold);
 
-  // Chandelier: a gold ring hung from the ceiling, with pink lights
-  const chandelier = new THREE.Group();
-  chandelier.position.set(cx, H - 0.9, cz);
-  roomGroup.add(chandelier);
-  const ring = new THREE.Mesh(track(new THREE.TorusGeometry(0.9, 0.05, 10, 36)), gold);
-  ring.rotation.x = Math.PI / 2;
-  chandelier.add(ring);
-  const rod = new THREE.Mesh(track(new THREE.CylinderGeometry(0.02, 0.02, 0.9, 8)), gold);
-  rod.position.y = 0.45;
-  chandelier.add(rod);
-  const bulbMat = track(new THREE.MeshBasicMaterial({ color: environment.hall.roomBulb }));
-  for (let k = 0; k < 8; k += 1) {
-    const a = (k / 8) * Math.PI * 2;
-    const bulb = new THREE.Mesh(track(new THREE.SphereGeometry(0.07, 10, 8)), bulbMat);
-    bulb.position.set(Math.cos(a) * 0.9, -0.05, Math.sin(a) * 0.9);
-    chandelier.add(bulb);
-  }
-  const chandLight = new THREE.PointLight(environment.hall.roomLight, 6, 14, 2);
-  chandLight.position.set(cx, H - 1.4, cz);
-  roomGroup.add(chandLight);
-  // A second light over the far half, so the longer room is lit evenly
-  const chandLight2 = new THREE.PointLight(environment.hall.roomLight, 5, 12, 2);
-  chandLight2.position.set(x0 + 3.5, H - 1.4, cz);
-  roomGroup.add(chandLight2);
-
-  // The video frame at the end of the corridor: a little bigger than the photos. It keeps the video's proportions.
-  const roomVideo = document.createElement('video');
-  roomVideo.loop = true;
-  roomVideo.muted = true;
-  roomVideo.defaultMuted = true;
-  roomVideo.playsInline = true;
-  // Not autoplay: the clip is started by the loop when the couple comes near the screen. An autoplaying
-  // video is a live decoder for the whole game, including the two minutes of the gate, for a screen
-  // nobody is looking at yet.
-  roomVideo.autoplay = false;
-  // But it is downloaded from the first moment: the clip is 1.08 MB, it is the only film in the house,
-  // and waiting until the couple reached its screen meant the poster (or a black rectangle) was what
-  // they saw for the first seconds. `auto` fetches it through the page's start-up; the gate is two
-  // minutes long, which is more than enough on any connection.
-  roomVideo.preload = 'auto';
-  // iOS only treats a video as inline when it is also marked this way in markup, and it only
-  // decodes a video that is in the document: keep it attached, invisible, 1px in a corner.
-  // The clip has no sound track at all; muted is what lets a phone start it on its own.
-  roomVideo.setAttribute('muted', '');
-  roomVideo.setAttribute('playsinline', '');
-  roomVideo.setAttribute('webkit-playsinline', '');
-  roomVideo.setAttribute('aria-hidden', 'true');
-  roomVideo.tabIndex = -1;
-  roomVideo.style.cssText = 'position:fixed;width:1px;height:1px;opacity:0;pointer-events:none;left:-2px;top:-2px;';
-  if (soloVideo.poster) roomVideo.poster = soloVideo.poster;
-  document.body.appendChild(roomVideo);
-  roomVideo.src = soloVideo.src;
-  // The texture re-uploads only real video frames (three.js asks the browser for them), never
-  // the whole picture every render frame.
-  const videoTex = track(new THREE.VideoTexture(roomVideo));
-  videoTex.colorSpace = THREE.SRGBColorSpace;
-  videoTex.minFilter = THREE.LinearFilter;
-  videoTex.magFilter = THREE.LinearFilter;
-  videoTex.generateMipmaps = false;
-  const videoPlayback = createVideoPlayback(roomVideo, document, window);
-  const videoWorld = new THREE.Vector3();
-  // The video fits inside a box of at most 2.8 m wide and 3.0 m high, keeping its own proportions
-  const fitW = 2.8;
-  const fitH = 3.0;
-  let screenW = fitW;
-  let screenH = fitH;
-  const videoY = 2.6;
-  const screen = new THREE.Mesh(
-    track(new THREE.PlaneGeometry(1, 1)),
-    new THREE.MeshBasicMaterial({ map: videoTex, toneMapped: false })
-  );
-  const screenFrame = new THREE.Mesh(unitBox, gold);
-  // The frame is sized from the clip's own proportions, which are not known until its metadata lands,
-  // and the poster is swapped in later: both are posed after the world is built, so both keep their own
-  // mesh. (Welded into the shared gold material, the frame would keep the 16:9 it was born with.)
-  markDynamic(screenFrame);
-  screen.position.set(x0 + 0.12, videoY, cz); // in front of its frame
-  screen.rotation.y = Math.PI / 2; // face into the room
-  // A still picture in front of the screen until the first video frame is ready, so the gold
-  // frame is never a black rectangle while the clip buffers.
-  const posterMesh = new THREE.Mesh(
-    track(new THREE.PlaneGeometry(1, 1)),
-    track(new THREE.MeshBasicMaterial({ transparent: true, toneMapped: false }))
-  );
-  markDynamic(posterMesh);
-  posterMesh.position.set(x0 + 0.13, videoY, cz);
-  posterMesh.rotation.y = Math.PI / 2;
-  posterMesh.visible = false;
-  roomGroup.add(screen, posterMesh, screenFrame);
-  const sizeScreen = (aspect) => {
-    if (aspect >= fitW / fitH) {
-      screenW = fitW;
-      screenH = fitW / aspect;
-    } else {
-      screenH = fitH;
-      screenW = fitH * aspect;
-    }
-    screen.scale.set(screenW, screenH, 1);
-    posterMesh.scale.set(screenW, screenH, 1);
-    screenFrame.position.set(x0 + 0.07, videoY, cz);
-    screenFrame.scale.set(0.04, screenH + 0.3, screenW + 0.3);
-  };
-  sizeScreen(16 / 9);
-  roomVideo.addEventListener('loadedmetadata', () => {
-    sizeScreen(roomVideo.videoWidth / roomVideo.videoHeight || 16 / 9);
-  });
-  // The poster is a photo like the others, so it comes through the same cache (and is already on its
-  // way from the first line of the page). It is 61 KB; the screen is never blank without it.
-  const posterTexture = soloVideo.poster ? new THREE.Texture() : null;
-  if (soloVideo.poster) {
-    track(posterTexture);
-    photoImage(soloVideo.poster).then(
-      (image) => {
-        posterTexture.image = image;
-        posterTexture.colorSpace = THREE.SRGBColorSpace;
-        posterTexture.needsUpdate = true;
-        posterMesh.material.map = posterTexture;
-        posterMesh.material.needsUpdate = true;
-        // Keep the screen's proportions until the clip reports its own
-        if (!roomVideo.videoWidth) sizeScreen(image.width / image.height);
-        if (roomVideo.readyState < 2) posterMesh.visible = true;
-      },
-      () => {}
+    // Runner rug down the middle of the corridor
+    const runnerTex = canvasTexture(1024, 256, (ctx, w, h) => {
+      ctx.fillStyle = environment.hall.roomRunner;
+      ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = environment.hall.roomRunnerMetal;
+      ctx.lineWidth = 12;
+      ctx.strokeRect(20, 20, w - 40, h - 40);
+      ctx.strokeStyle = environment.hall.roomRunnerAccent;
+      ctx.lineWidth = 4;
+      ctx.strokeRect(50, 50, w - 100, h - 100);
+      for (let k = 0; k < 9; k += 1) {
+        ctx.fillStyle = environment.hall.roomRunnerMetal;
+        ctx.beginPath();
+        const x = 90 + k * 100;
+        ctx.moveTo(x, h / 2 - 34); ctx.lineTo(x + 26, h / 2); ctx.lineTo(x, h / 2 + 34); ctx.lineTo(x - 26, h / 2);
+        ctx.closePath();
+        ctx.fill();
+      }
+    });
+    runnerTex.colorSpace = THREE.SRGBColorSpace;
+    const roomRug = new THREE.Mesh(
+      track(new THREE.PlaneGeometry(x1 - x0 - 0.8, z1 - z0 - 1.0)),
+      new THREE.MeshStandardMaterial({ map: runnerTex, roughness: 0.9 })
     );
-  }
-  // From the first decoded frame on, the video itself is what is on the screen.
-  roomVideo.addEventListener('loadeddata', () => { posterMesh.visible = false; }, { once: true });
-  // The clip is asked for as soon as the world exists, so it has the whole gate to arrive; it starts
-  // *playing* when the couple comes near the screen (videoPlayback.sync) and the poster is what is on
-  // the screen until the first frame has decoded.
-  let roomVideoStarted = false;
-  function startRoomVideo() {
-    if (roomVideoStarted) return false;
-    roomVideoStarted = true;
-    // the download is asked for here; the poster is on the screen until the first frame has decoded
-    videoPlayback.arm();
-    roomVideo.load();
-    return true;
-  }
-  // asked for now, not when the couple reaches the screen: the clip gets the whole gate to arrive
-  startRoomVideo();
-  scene.updateMatrixWorld(true);
-  screen.getWorldPosition(videoWorld);
+    roomRug.rotation.x = -Math.PI / 2;
+    roomRug.position.set(cx, 0.02, cz);
+    roomGroup.add(roomRug);
 
-  // Two small sconces beside the video frame
-  const sconceMat = track(new THREE.MeshBasicMaterial({ color: environment.hall.roomBulb }));
-  const sconceGeo = track(new THREE.SphereGeometry(0.1, 12, 10));
-  const armGeo = track(new THREE.BoxGeometry(0.1, 0.5, 0.1));
-  [-1, 1].forEach((s) => {
-    const glow = new THREE.Mesh(sconceGeo, sconceMat);
-    glow.position.set(x0 + 0.15, 3.55, cz + s * 1.75);
-    roomGroup.add(glow);
-    const arm = new THREE.Mesh(armGeo, gold);
-    arm.position.set(x0 + 0.1, 3.3, cz + s * 1.75);
-    roomGroup.add(arm);
-  });
+    // Chandelier: a gold ring hung from the ceiling, with pink lights
+    const chandelier = new THREE.Group();
+    chandelier.position.set(cx, H - 0.9, cz);
+    roomGroup.add(chandelier);
+    const ring = new THREE.Mesh(track(new THREE.TorusGeometry(0.9, 0.05, 10, 36)), gold);
+    ring.rotation.x = Math.PI / 2;
+    chandelier.add(ring);
+    const rod = new THREE.Mesh(track(new THREE.CylinderGeometry(0.02, 0.02, 0.9, 8)), gold);
+    rod.position.y = 0.45;
+    chandelier.add(rod);
+    const bulbMat = track(new THREE.MeshBasicMaterial({ color: environment.hall.roomBulb }));
+    for (let k = 0; k < 8; k += 1) {
+      const a = (k / 8) * Math.PI * 2;
+      const bulb = new THREE.Mesh(track(new THREE.SphereGeometry(0.07, 10, 8)), bulbMat);
+      bulb.position.set(Math.cos(a) * 0.9, -0.05, Math.sin(a) * 0.9);
+      chandelier.add(bulb);
+    }
+    const chandLight = new THREE.PointLight(environment.hall.roomLight, 6, 14, 2);
+    chandLight.position.set(cx, H - 1.4, cz);
+    roomGroup.add(chandLight);
+    // A second light over the far half, so the longer room is lit evenly
+    const chandLight2 = new THREE.PointLight(environment.hall.roomLight, 5, 12, 2);
+    chandLight2.position.set(x0 + 3.5, H - 1.4, cz);
+    roomGroup.add(chandLight2);
+
+    // The video frame at the end of the corridor: a little bigger than the photos. It keeps the video's proportions.
+    const roomVideo = document.createElement('video');
+    roomVideo.loop = true;
+    roomVideo.muted = true;
+    roomVideo.defaultMuted = true;
+    roomVideo.playsInline = true;
+    // Not autoplay: the clip is started by the loop when the couple comes near the screen. An autoplaying
+    // video is a live decoder for the whole game, including the two minutes of the gate, for a screen
+    // nobody is looking at yet.
+    roomVideo.autoplay = false;
+    // But it is downloaded from the first moment: the clip is 1.08 MB, it is the only film in the house,
+    // and waiting until the couple reached its screen meant the poster (or a black rectangle) was what
+    // they saw for the first seconds. `auto` fetches it through the page's start-up; the gate is two
+    // minutes long, which is more than enough on any connection.
+    roomVideo.preload = 'auto';
+    // iOS only treats a video as inline when it is also marked this way in markup, and it only
+    // decodes a video that is in the document: keep it attached, invisible, 1px in a corner.
+    // The clip has no sound track at all; muted is what lets a phone start it on its own.
+    roomVideo.setAttribute('muted', '');
+    roomVideo.setAttribute('playsinline', '');
+    roomVideo.setAttribute('webkit-playsinline', '');
+    roomVideo.setAttribute('aria-hidden', 'true');
+    roomVideo.tabIndex = -1;
+    roomVideo.style.cssText = 'position:fixed;width:1px;height:1px;opacity:0;pointer-events:none;left:-2px;top:-2px;';
+    if (soloVideo.poster) roomVideo.poster = soloVideo.poster;
+    document.body.appendChild(roomVideo);
+    roomVideo.src = soloVideo.src;
+    // The texture re-uploads only real video frames (three.js asks the browser for them), never
+    // the whole picture every render frame.
+    const videoTex = track(new THREE.VideoTexture(roomVideo));
+    videoTex.colorSpace = THREE.SRGBColorSpace;
+    videoTex.minFilter = THREE.LinearFilter;
+    videoTex.magFilter = THREE.LinearFilter;
+    videoTex.generateMipmaps = false;
+    const videoPlayback = createVideoPlayback(roomVideo, document, window);
+    const videoWorld = new THREE.Vector3();
+    // The video fits inside a box of at most 2.8 m wide and 3.0 m high, keeping its own proportions
+    const fitW = 2.8;
+    const fitH = 3.0;
+    let screenW = fitW;
+    let screenH = fitH;
+    const videoY = 2.6;
+    const screen = new THREE.Mesh(
+      track(new THREE.PlaneGeometry(1, 1)),
+      new THREE.MeshBasicMaterial({ map: videoTex, toneMapped: false })
+    );
+    const screenFrame = new THREE.Mesh(unitBox, gold);
+    // The frame is sized from the clip's own proportions, which are not known until its metadata lands,
+    // and the poster is swapped in later: both are posed after the world is built, so both keep their own
+    // mesh. (Welded into the shared gold material, the frame would keep the 16:9 it was born with.)
+    markDynamic(screenFrame);
+    screen.position.set(x0 + 0.12, videoY, cz); // in front of its frame
+    screen.rotation.y = Math.PI / 2; // face into the room
+    // A still picture in front of the screen until the first video frame is ready, so the gold
+    // frame is never a black rectangle while the clip buffers.
+    const posterMesh = new THREE.Mesh(
+      track(new THREE.PlaneGeometry(1, 1)),
+      track(new THREE.MeshBasicMaterial({ transparent: true, toneMapped: false }))
+    );
+    markDynamic(posterMesh);
+    posterMesh.position.set(x0 + 0.13, videoY, cz);
+    posterMesh.rotation.y = Math.PI / 2;
+    posterMesh.visible = false;
+    roomGroup.add(screen, posterMesh, screenFrame);
+    const sizeScreen = (aspect) => {
+      if (aspect >= fitW / fitH) {
+        screenW = fitW;
+        screenH = fitW / aspect;
+      } else {
+        screenH = fitH;
+        screenW = fitH * aspect;
+      }
+      screen.scale.set(screenW, screenH, 1);
+      posterMesh.scale.set(screenW, screenH, 1);
+      screenFrame.position.set(x0 + 0.07, videoY, cz);
+      screenFrame.scale.set(0.04, screenH + 0.3, screenW + 0.3);
+    };
+    sizeScreen(16 / 9);
+    roomVideo.addEventListener('loadedmetadata', () => {
+      sizeScreen(roomVideo.videoWidth / roomVideo.videoHeight || 16 / 9);
+    });
+    // The poster is a photo like the others, so it comes through the same cache (and is already on its
+    // way from the first line of the page). It is 61 KB; the screen is never blank without it.
+    const posterTexture = soloVideo.poster ? new THREE.Texture() : null;
+    if (soloVideo.poster) {
+      track(posterTexture);
+      photoImage(soloVideo.poster).then(
+        (image) => {
+          posterTexture.image = image;
+          posterTexture.colorSpace = THREE.SRGBColorSpace;
+          posterTexture.needsUpdate = true;
+          posterMesh.material.map = posterTexture;
+          posterMesh.material.needsUpdate = true;
+          // Keep the screen's proportions until the clip reports its own
+          if (!roomVideo.videoWidth) sizeScreen(image.width / image.height);
+          if (roomVideo.readyState < 2) posterMesh.visible = true;
+        },
+        () => {}
+      );
+    }
+    // From the first decoded frame on, the video itself is what is on the screen.
+    roomVideo.addEventListener('loadeddata', () => { posterMesh.visible = false; }, { once: true });
+    // The clip is asked for as soon as the world exists, so it has the whole gate to arrive; it starts
+    // *playing* when the couple comes near the screen (videoPlayback.sync) and the poster is what is on
+    // the screen until the first frame has decoded.
+    let roomVideoStarted = false;
+    function startRoomVideo() {
+      if (roomVideoStarted) return false;
+      roomVideoStarted = true;
+      // the download is asked for here; the poster is on the screen until the first frame has decoded
+      videoPlayback.arm();
+      roomVideo.load();
+      return true;
+    }
+    // asked for now, not when the couple reaches the screen: the clip gets the whole gate to arrive
+    startRoomVideo();
+    scene.updateMatrixWorld(true);
+    screen.getWorldPosition(videoWorld);
+
+    // Two small sconces beside the video frame
+    const sconceMat = track(new THREE.MeshBasicMaterial({ color: environment.hall.roomBulb }));
+    const sconceGeo = track(new THREE.SphereGeometry(0.1, 12, 10));
+    const armGeo = track(new THREE.BoxGeometry(0.1, 0.5, 0.1));
+    [-1, 1].forEach((s) => {
+      const glow = new THREE.Mesh(sconceGeo, sconceMat);
+      glow.position.set(x0 + 0.15, 3.55, cz + s * 1.75);
+      roomGroup.add(glow);
+      const arm = new THREE.Mesh(armGeo, gold);
+      arm.position.set(x0 + 0.1, 3.3, cz + s * 1.75);
+      roomGroup.add(arm);
+    });
+    return {
+      screen, videoWorld, videoPlayback,
+      get videoStarted() { return roomVideoStarted; },
+      dispose() {
+        videoPlayback.dispose();
+        posterMesh.material.map?.dispose();
+        roomVideo.removeAttribute('src');
+        roomVideo.load();
+        roomVideo.remove();
+      },
+    };
+  }
 
   // Rising hearts (pooled sprites) used when the love button is pressed
   const heartTex = canvasTexture(128, 128, (ctx) => {
@@ -2013,12 +2036,15 @@ export function buildWorld(scene, camera) {
 
   function update(t, dt, highlightIndex, playerPosition = null, grassActors = []) {
     gardenGrass.update(t, dt, grassActors);
-    // The room's video: plays when the couple is near the screen and the camera can see it.
-    videoPlayback.sync(shouldPlayVideo({
-      distance: playerPosition ? playerPosition.distanceTo(videoWorld) : null,
-      cameraDistance: camera.position.distanceTo(videoWorld),
-      playing: videoPlayback.playing,
-    }));
+    bedrooms.update(t);
+    if (annex) {
+      const { videoPlayback, videoWorld } = annex;
+      videoPlayback.sync(shouldPlayVideo({
+        distance: playerPosition ? playerPosition.distanceTo(videoWorld) : null,
+        cameraDistance: camera.position.distanceTo(videoWorld),
+        playing: videoPlayback.playing,
+      }));
+    }
     hallProgress = advanceHallProgress(hallProgress, playerPosition, LAYOUT.hallHalfWidth, LAYOUT.hallLength);
     castle.update(t, dt);
     town.update(t, dt); // the clock and the town's windows keep their own, slow time
@@ -2109,11 +2135,7 @@ export function buildWorld(scene, camera) {
       frame.photo.material.map?.dispose();
       frame.photo.material.dispose();
     });
-    videoPlayback.dispose();
-    posterMesh.material.map?.dispose();
-    roomVideo.removeAttribute('src');
-    roomVideo.load();
-    roomVideo.remove();
+    annex?.dispose();
   }
 
   // Fewer draw calls, the same picture (see src/perf.js and merge-static.js). Nothing added after this
@@ -2125,9 +2147,9 @@ export function buildWorld(scene, camera) {
   return {
     frames,
     get mergedDrawCalls() { return mergedCalls; },
-    // Every photo is already downloading, and so is the clip.
+    bedrooms,
     photos: {
-      get videoStarted() { return roomVideoStarted; },
+      get videoStarted() { return annex?.videoStarted ?? false; },
     },
     castle,
     setDedication,
@@ -2144,12 +2166,12 @@ export function buildWorld(scene, camera) {
     // The room's video screen, for the interact prompt and the big player. The big panel plays the clip
     // in its own <video> element (index.html), which is already downloading, so tapping the screen does
     // not start a download and the wall screen does not have to be decoded twice.
-    video: {
-      screen,
+    video: !annex ? null : {
+      screen: annex.screen,
       // Where the couple has to be for the prompt to appear
-      get centre() { return videoWorld; },
+      get centre() { return annex.videoWorld; },
       isNear(x, z, radius) {
-        return Math.hypot(x - videoWorld.x, z - videoWorld.z) <= radius;
+        return Math.hypot(x - annex.videoWorld.x, z - annex.videoWorld.z) <= radius;
       },
     },
     get frontDoorOpen() { return frontDoor.isOpen; },

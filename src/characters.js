@@ -10,6 +10,7 @@ import { guest, GUEST_LOOK, assetUrl } from './guest.js';
 import { LIKENESS, addHerHair, addHerFace, addHisHair, addHisFace } from './likeness.js';
 import { buildHerOutfit, buildHisOutfit, poseHerLegs, placeLimb } from './outfits.js';
 import { mergeStaticMeshes, markDynamic } from './merge-static.js';
+import { createRidePose } from './ride-pose.js';
 import { createRideHelmet } from './ride-helmet.js';
 import { perf } from './perf.js';
 
@@ -1436,6 +1437,11 @@ const TURN_ACCEL = 60; // radians/second squared: the ramp at the start and the 
     if (rideAmount > 0.001) rideNow(rideAmount);
     updateBirthdayCharacterAnimations(step, t, moving, airborne, dancing, walked / Math.max(step, 1e-4));
     if (rideAmount > 0.03 && ride?.bike?.pegs) {
+      const tuck = THREE.MathUtils.smoothstep(Math.abs(ride.speed || 0), 1, 21);
+      riderPose.seat(birthdayMahshidRig, ride.bike, true, rideAmount, tuck);
+      riderPose.seat(birthdayFatemehRig, ride.bike, false, rideAmount, tuck);
+      riderPose.hands(birthdayMahshidRig, ride.bike, true, rideAmount);
+      riderPose.hands(birthdayFatemehRig, ride.bike, false, rideAmount);
       applyBirthdayCharacterLegIK(birthdayFatemehRig, ride.bike.pegs.pillion, rideAmount);
       applyBirthdayCharacterLegIK(birthdayMahshidRig, ride.bike.pegs.rider, rideAmount);
       // Keep the procedural fallback's feet on the same real pillion pegs.
@@ -1552,6 +1558,7 @@ const TURN_ACCEL = 60; // radians/second squared: the ramp at the start and the 
 
   function updateBirthdayCharacterRig(rig, clipName, dt, headMotion) {
     if (!rig?.mixer) return;
+    rig.root.position.copy(rig.restPosition);
     for (const [name, rest] of rig.armRestPose) {
       const bone = rig.bones.get(name);
       if (bone) bone.quaternion.copy(rest);
@@ -1575,9 +1582,9 @@ const TURN_ACCEL = 60; // radians/second squared: the ramp at the start and the 
     // These supplied rigs have Idle, Walk, Run and Wave clips. Use the closest authored movement
     // for jumps/seated pauses instead of asking the mixer for clips the models do not contain.
     const locomotion = moving || airborne ? (speed > 4.8 ? 'Run' : 'Walk') : 'Idle';
-    const fatemehClip = dancing ? 'Wave' : locomotion;
+    const fatemehClip = ride ? 'Idle' : dancing ? 'Wave' : locomotion;
     const mahshidWaves = waveAmount > 0.22 && !moving && !airborne && !dancing && !holding;
-    const mahshidClip = dancing || mahshidWaves ? 'Wave' : locomotion;
+    const mahshidClip = ride ? 'Idle' : dancing || mahshidWaves ? 'Wave' : locomotion;
     updateBirthdayCharacterRig(birthdayFatemehRig, fatemehClip, dt, head);
     updateBirthdayCharacterRig(birthdayMahshidRig, mahshidClip, dt, boyHead);
     root.updateMatrixWorld(true);
@@ -1636,65 +1643,9 @@ const TURN_ACCEL = 60; // radians/second squared: the ramp at the start and the 
 
   const rideLegTargetWorld = new THREE.Vector3();
   const rideLegTargetLocal = new THREE.Vector3();
-  const rideLegDirection = new THREE.Vector3();
-  const rideLegPole = new THREE.Vector3();
-  const rideLegBend = new THREE.Vector3();
-  const rideLegKnee = new THREE.Vector3();
-  const rideLegUpperDirection = new THREE.Vector3();
-  const rideLegLowerDirection = new THREE.Vector3();
-  const rideLegUpperAxis = new THREE.Vector3();
-  const rideLegLowerAxis = new THREE.Vector3();
-  const rideLegUpperRotation = new THREE.Quaternion();
-  const rideLegLowerRotation = new THREE.Quaternion();
-  const rideLegInverseUpper = new THREE.Quaternion();
-
+  const riderPose = createRidePose();
   function applyBirthdayCharacterLegIK(rig, pegs, weight) {
-    if (!rig || !pegs || weight < 0.03 || rideAmount < 0.03) return;
-    root.updateMatrixWorld(true);
-    rig.root.updateMatrixWorld(true);
-    ['L', 'R'].forEach((side, index) => {
-      const upper = rig.bones.get('UpperLeg_' + side);
-      const lower = rig.bones.get('LowerLeg_' + side);
-      const foot = rig.bones.get('Foot_' + side);
-      const peg = pegs[index];
-      if (!upper || !lower || !foot || !peg) return;
-      peg.getWorldPosition(rideLegTargetWorld);
-      rideLegTargetWorld.y += 0.045;
-      upper.parent.updateWorldMatrix(true, false);
-      rideLegTargetLocal.copy(rideLegTargetWorld);
-      upper.parent.worldToLocal(rideLegTargetLocal);
-      rideLegDirection.subVectors(rideLegTargetLocal, upper.position);
-      const requestedDistance = rideLegDirection.length();
-      const upperLength = lower.position.length();
-      const lowerLength = foot.position.length();
-      if (requestedDistance < 1e-5 || upperLength < 1e-5 || lowerLength < 1e-5) return;
-      const minDistance = Math.abs(upperLength - lowerLength) + 0.004;
-      const maxDistance = upperLength + lowerLength - 0.004;
-      const distance = THREE.MathUtils.clamp(requestedDistance, minDistance, maxDistance);
-      rideLegDirection.normalize();
-      rideLegTargetLocal.copy(upper.position).addScaledVector(rideLegDirection, distance);
-      const along = (upperLength * upperLength + distance * distance - lowerLength * lowerLength) / (2 * distance);
-      const height = Math.sqrt(Math.max(0, upperLength * upperLength - along * along));
-      // Knees bend forward and outward, away from the fairing and exhaust.
-      rideLegPole.set(side === 'L' ? -1 : 1, 0, 0.42);
-      rideLegBend.copy(rideLegPole).addScaledVector(rideLegDirection, -rideLegPole.dot(rideLegDirection));
-      if (rideLegBend.lengthSq() < 1e-8) rideLegBend.set(side === 'L' ? -1 : 1, 0, 0);
-      rideLegBend.normalize();
-      rideLegKnee.copy(upper.position)
-        .addScaledVector(rideLegDirection, along)
-        .addScaledVector(rideLegBend, height);
-      rideLegUpperDirection.subVectors(rideLegKnee, upper.position).normalize();
-      rideLegLowerDirection.subVectors(rideLegTargetLocal, rideLegKnee).normalize();
-      rideLegUpperAxis.copy(lower.position).normalize();
-      rideLegLowerAxis.copy(foot.position).normalize();
-      rideLegUpperRotation.setFromUnitVectors(rideLegUpperAxis, rideLegUpperDirection);
-      rideLegInverseUpper.copy(rideLegUpperRotation).invert();
-      rideLegLowerDirection.applyQuaternion(rideLegInverseUpper).normalize();
-      rideLegLowerRotation.setFromUnitVectors(rideLegLowerAxis, rideLegLowerDirection);
-      upper.quaternion.slerp(rideLegUpperRotation, weight);
-      lower.quaternion.slerp(rideLegLowerRotation, weight);
-    });
-    root.updateMatrixWorld(true);
+    riderPose.legs(rig, pegs, ride.bike, weight);
   }
 
   function applyBirthdayMahshidHandIK(weight) {
@@ -1742,6 +1693,7 @@ const TURN_ACCEL = 60; // radians/second squared: the ramp at the start and the 
     model.userData.birthdayCharacter = true;
     const rig = {
       root: model,
+      restPosition: model.position.clone(),
       bones,
       headBone: bones.get('Head'),
       mixer: gltf.animations.length ? new THREE.AnimationMixer(model) : null,
@@ -1759,7 +1711,7 @@ const TURN_ACCEL = 60; // radians/second squared: the ramp at the start and the 
     if (helmet && rig.headBone) {
       helmet.removeFromParent();
       rig.headBone.add(helmet);
-      helmet.position.set(0, 0.11, 0.009);
+      helmet.position.set(0, 0.096, 0.001);
       helmet.scale.setScalar(helmetScale);
     }
     applyBirthdayModelEnvironment(rig);
@@ -1778,7 +1730,7 @@ const TURN_ACCEL = 60; // radians/second squared: the ramp at the start and the 
           name: 'Fatemeh_GLTF',
           targetHeight: 2.22,
           helmet: princessHelmet,
-          helmetScale: 0.44,
+          helmetScale: 0.645,
         });
         if (!rig) return;
         birthdayFatemehRig = rig;
@@ -1798,7 +1750,7 @@ const TURN_ACCEL = 60; // radians/second squared: the ramp at the start and the 
           name: 'Mahshid_Steampunk_GLTF',
           targetHeight: 1.82,
           helmet: boyHelmet,
-          helmetScale: 0.38,
+          helmetScale: 0.66,
           hideExtra: [innerArm, innerHand, innerSleeve],
         });
         if (rig) birthdayMahshidRig = rig;

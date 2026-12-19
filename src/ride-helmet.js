@@ -44,6 +44,8 @@ export function createRideHelmet({ accent = '#42e500', scale = 1 } = {}) {
   const shell = new THREE.Mesh(new THREE.SphereGeometry(SHELL_R, 48, 28, (5 * Math.PI) / 6, (4 * Math.PI) / 3, 0, 1.66), shellMat);
   shell.name = 'ride-helmet-shell';
   helmet.add(shell);
+  // Fill the omitted sector above the visor, including the underside of the racing stripe.
+  helmet.add(new THREE.Mesh(new THREE.SphereGeometry(SHELL_R, 24, 12, Math.PI / 6, 2 * Math.PI / 3, 0, 1.06), shellMat));
 
   // A thin green rim follows the lower opening around the back and sides, stopping at the visor hinges.
   const rimPoints = [];
@@ -82,16 +84,15 @@ export function createRideHelmet({ accent = '#42e500', scale = 1 } = {}) {
   const rows = 12;
   const positions = [];
   const indices = [];
-  for (let row = 0; row <= rows; row += 1) {
-    const v = row / rows;
+  function visorPoint(u, v) {
     const y = -0.12 + v * 0.252;
+    const angle = (u - 0.5) * 2.035;
+    const radius = 0.273 - 0.033 * (y / 0.132) ** 2;
+    return [Math.sin(angle) * radius, y, Math.cos(angle) * radius];
+  }
+  for (let row = 0; row <= rows; row += 1) {
     for (let col = 0; col <= columns; col += 1) {
-      const u = col / columns;
-      const x = -0.184 + u * 0.368;
-      const across = 1 - (x / 0.184) ** 2;
-      const vertical = 1 - ((y - 0.006) / 0.132) ** 2;
-      const z = 0.244 + 0.025 * across + 0.004 * Math.max(0, vertical);
-      positions.push(x, y, z);
+      positions.push(...visorPoint(col / columns, row / rows));
     }
   }
   for (let row = 0; row < rows; row += 1) {
@@ -112,13 +113,18 @@ export function createRideHelmet({ accent = '#42e500', scale = 1 } = {}) {
   visor.renderOrder = 2;
   helmet.add(visor);
   const visorEdge = tube([
-    [-0.184, -0.12, 0.247], [-0.184, 0.02, 0.249], [-0.165, 0.112, 0.25], [0, 0.132, 0.273],
-    [0.165, 0.112, 0.25], [0.184, 0.02, 0.249], [0.184, -0.12, 0.247],
+    visorPoint(0, 0), visorPoint(0, 0.5), visorPoint(0, 0.95),
+    ...Array.from({ length: columns + 1 }, (_, i) => visorPoint(i / columns, 1)),
+    visorPoint(1, 0.95), visorPoint(1, 0.5), visorPoint(1, 0),
   ], 0.0028, trimMat, 48);
   visorEdge.name = 'ride-helmet-visor-edge';
   helmet.add(visorEdge);
 
   [-1, 1].forEach((side) => {
+    helmet.add(tube([
+      [side * 0.218, -0.015, 0.145], [side * 0.201, -0.103, 0.135],
+      [side * 0.17, -0.148, 0.145], [side * 0.119, -0.177, 0.16],
+    ], 0.022, innerMat, 16));
     const hinge = new THREE.Mesh(new THREE.CylinderGeometry(0.021, 0.021, 0.018, 24), accentMat);
     hinge.name = `ride-helmet-visor-hinge-${side}`;
     hinge.rotation.z = Math.PI / 2;

@@ -35,33 +35,45 @@ function drawPaper(ctx, w, h, fromName, toName, paragraphs) {
   // The same paper, ink and border as the reader in style.css (dialog.letter-sheet), so the 3D sheet
   // and the page that takes over from it are one material. If one of these colours changes, the other
   // has to change with it — tests/envelope.test.js compares them.
-  ctx.fillStyle = '#fff6ea';
+  const moonlit = edition.envelopeTheme === 'moonlit-birthday';
+  ctx.fillStyle = moonlit ? '#171128' : '#fff6ea';
   ctx.fillRect(0, 0, w, h);
   // the reader's paper is a wash of two creams, not a flat fill
   const wash = ctx.createLinearGradient(0, 0, w, h);
-  wash.addColorStop(0, 'rgba(255,255,255,0.55)');
-  wash.addColorStop(1, 'rgba(243,229,210,0.55)');
+  wash.addColorStop(0, moonlit ? '#382047' : 'rgba(255,255,255,0.55)');
+  wash.addColorStop(1, moonlit ? '#100f23' : 'rgba(243,229,210,0.55)');
   ctx.fillStyle = wash;
   ctx.fillRect(0, 0, w, h);
-  ctx.strokeStyle = '#e6b86f';
+  ctx.strokeStyle = moonlit ? '#e9c38b' : '#e6b86f';
   ctx.lineWidth = 6;
   ctx.strokeRect(26, 26, w - 52, h - 52);
-  ctx.strokeStyle = 'rgba(150,104,87,0.22)';
+  ctx.strokeStyle = moonlit ? '#8b6889' : 'rgba(150,104,87,0.22)';
   ctx.lineWidth = 2;
   ctx.strokeRect(44, 44, w - 88, h - 88);
+  if (moonlit) {
+    for (const x of [80, w - 80]) for (const y of [80, h - 80]) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(Math.PI / 4);
+      ctx.fillStyle = '#e9c38b';
+      ctx.fillRect(-10, -10, 20, 20);
+      ctx.strokeRect(-17, -17, 34, 34);
+      ctx.restore();
+    }
+  }
   ctx.direction = 'rtl';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
 
-  ctx.fillStyle = '#9c5b60';
+  ctx.fillStyle = moonlit ? '#e9c38b' : '#9c5b60';
   ctx.font = `700 26px ${FONT}`;
   ctx.fillText('نامه‌ای از طرف ' + fromName, w / 2, 70);
 
-  ctx.fillStyle = '#553542';
+  ctx.fillStyle = moonlit ? '#fff0c9' : '#553542';
   ctx.font = `900 58px ${FONT}`;
   ctx.fillText(`برای ${toName}`, w / 2, 128);
 
-  ctx.strokeStyle = 'rgba(150,104,87,0.2)';
+  ctx.strokeStyle = moonlit ? '#8b6889' : 'rgba(150,104,87,0.2)';
   ctx.lineWidth = 2;
   ctx.beginPath();
   ctx.moveTo(96, 176);
@@ -73,7 +85,7 @@ function drawPaper(ctx, w, h, fromName, toName, paragraphs) {
   // The paragraph that used to be drawn here was a third of the letter pulled out of the middle and set on
   // the paper; the rest of it only appeared once the reader opened over the top, so the sheet and the page
   // disagreed. They are the same letter now: every paragraph, in order, with the signature below.
-  ctx.fillStyle = '#70545a';
+  ctx.fillStyle = moonlit ? '#eee6fa' : '#70545a';
   ctx.font = `500 22px ${FONT}`;
   const lines = [];
   for (const part of paragraphs) {
@@ -90,7 +102,7 @@ function drawPaper(ctx, w, h, fromName, toName, paragraphs) {
     if (line) ctx.fillText(line, w / 2, BODY_TOP + i * LEADING);
   });
 
-  ctx.fillStyle = '#9c5b60';
+  ctx.fillStyle = moonlit ? '#e9c38b' : '#9c5b60';
   ctx.font = `700 30px ${FONT}`;
   ctx.fillText(`${edition.letterSignPrefix ?? 'با تمام قلب و وجودم،'} ${fromName}`, w / 2, h - 78);
 }
@@ -119,7 +131,9 @@ export function createEnvelope(scene, { fromName, toName, paragraphs = null, aud
   paperCanvas.height = 720;
   const paperTex = new THREE.CanvasTexture(paperCanvas);
   paperTex.colorSpace = THREE.SRGBColorSpace;
-  const paperMat = new THREE.MeshStandardMaterial({ map: paperTex, roughness: 0.92, side: THREE.DoubleSide });
+  const paperMat = edition.envelopeTheme === 'moonlit-birthday'
+    ? new THREE.MeshBasicMaterial({ map: paperTex, side: THREE.DoubleSide, toneMapped: false })
+    : new THREE.MeshStandardMaterial({ map: paperTex, roughness: 0.92, side: THREE.DoubleSide });
 
   // three panels, hinged on the fold lines, chained so one move carries all of them
   const paperRoot = new THREE.Group();

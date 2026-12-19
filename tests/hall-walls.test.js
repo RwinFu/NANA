@@ -32,7 +32,7 @@ test('every piece of the hall envelope has metric UVs', () => {
   assert.match(src, /const sideWallGeo = \(openings\) =>/);
   assert.match(src, /new THREE\.ExtrudeGeometry\(shape, \{ depth: wallThickness, bevelEnabled: false \}\)/);
   assert.match(src, /uv\.setXY\(i, uv\.getX\(i\) \/ HALL_TILE, uv\.getY\(i\) \/ HALL_TILE\)/);
-  assert.match(src, /sideWallGeo\(\[DR, privateWest\.door\]\)/);
+  assert.match(src, /sideWallGeo\(DR \? \[DR, privateWest\.door\] : \[privateWest\.door\]\)/);
   assert.match(src, /sideWallGeo\(\[privateEast\.door\]\)/);
   // the vault: its own UVs, by arc length
   assert.match(src, /vUv\.push\(\(R_HALL \* t\) \/ HALL_TILE/, 'the vault needs UVs along its arc');

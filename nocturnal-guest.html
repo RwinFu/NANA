@@ -52,6 +52,7 @@
     <link rel="icon" type="image/png" href="/icon-192.png" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <meta name="apple-mobile-web-app-title" content="خانه‌ی ما" />
+    <link rel="stylesheet" href="/src/nocturnal-interiors.css" />
     <title>شبِ آرزوها · تولد فاطمه و مهشید</title>
     <style>
       .birthday-film :is(#hud, #prompt, #joystick, #jump-btn, #toast) {
@@ -178,9 +179,23 @@
         </div>
       </dialog>
 
-      <dialog class="sheet letter-sheet" id="letter-dialog" aria-labelledby="letter-title">
+      <dialog class="sheet" id="pc-dialog" aria-labelledby="pc-title" aria-describedby="pc-hint">
         <button class="close" type="button" data-close aria-label="بستن">×</button>
-        <p class="finale-kicker">نامه</p>
+        <p class="pc-owner"></p>
+        <h2 id="pc-title"></h2>
+        <p class="pc-hint" id="pc-hint"></p>
+        <div class="pc-board"></div>
+        <p role="status"></p>
+        <button type="button" class="pc-exit" data-close>برگشت به اتاق</button>
+      </dialog>
+
+      <dialog class="sheet letter-sheet moon-letter" id="letter-dialog" aria-labelledby="letter-title">
+        <button class="close" type="button" data-close aria-label="بستن">×</button>
+        <svg class="letter-moon" viewBox="0 0 220 50" fill="none" aria-hidden="true">
+          <path stroke="currentColor" d="M2 25h58l10-4 10 4-10 4-10-4m158 0h-58l-10-4-10 4 10 4 10-4"/>
+          <path fill="currentColor" d="M113 5a20 20 0 1 0 17 26A19 19 0 0 1 113 5Zm9 4 2.5 7 6.5 2-6.5 2.5L122 27l-2-6.5-7-2.5 7-2Z"/>
+        </svg>
+        <p class="finale-kicker">نامه‌ای از شبِ آرزوها</p>
         <h2 id="letter-title"></h2>
         <div class="letter-body" id="letter-body"></div>
         <p class="letter-sign"><span id="letter-sign-prefix">با مهر،</span><strong id="letter-from-sign"></strong></p>
@@ -204,6 +219,7 @@
         <button class="close" type="button" data-close aria-label="بستن">×</button>
         <h2 id="help-title">راهنما</h2>
         <ul class="help-list">
+          <li>توی اتاق‌های دو طرف راهرو، کنار کامپیوتر <kbd>E</kbd> رو بزن یا دکمه‌ی روی صفحه رو لمس کن.</li>
           <li><kbd>W A S D</kbd> یا کلیدهای جهت‌نما برای حرکت</li>
           <li><kbd>Shift</kbd> برای دویدن</li>
           <li><kbd>E</kbd> نزدیک قاب‌ها، تعامل را شروع می‌کند</li>

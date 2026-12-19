@@ -1,0 +1,148 @@
+/* Only the birthday entry point loads these rooms and the illuminated letter. */
+#letter-dialog.moon-letter, #pc-dialog {
+  --gold: #e9c38b;
+  --ink: #eee6fa;
+  color: var(--ink);
+  text-align: center;
+  background:
+    radial-gradient(ellipse at 50% 0%, #87468040, transparent 53%),
+    linear-gradient(140deg, #302042 0%, #1c142f 43%, #100f23 100%);
+  border: 1px solid #d5ab76;
+  border-radius: 26px 26px 12px 12px;
+  box-shadow: inset 0 0 0 6px #191226, inset 0 0 0 7px #aa7f675c, 0 18px 90px #070412d6;
+  padding: clamp(24px, 4vw, 42px) clamp(26px, 5vw, 56px);
+  scrollbar-color: #9c7d97 #181229;
+  scrollbar-width: thin;
+  overscroll-behavior: contain;
+}
+#letter-dialog.moon-letter::after { display: none; }
+#letter-dialog.moon-letter::backdrop, #pc-dialog::backdrop {
+  background: #0e0722b8;
+  backdrop-filter: blur(7px);
+}
+#letter-dialog.moon-letter .close, #pc-dialog .close {
+  color: var(--gold);
+  border: 1px solid #e9c38b55;
+  background: #160e2394;
+  z-index: 1;
+}
+#letter-dialog.moon-letter .close:hover, #pc-dialog .close:hover { background: #674361; }
+#letter-dialog.moon-letter { width: min(670px, 94vw); }
+.moon-letter .letter-moon { width: min(210px, 52vw); color: var(--gold); }
+#letter-dialog.moon-letter .finale-kicker, #pc-dialog .pc-owner {
+  margin: 6px 0 3px;
+  color: var(--gold);
+  font-size: 15px;
+}
+#letter-dialog.moon-letter h2, #pc-dialog h2 {
+  margin: 4px 0 16px;
+  font-size: clamp(26px, 5vw, 36px);
+  color: #fff0c9;
+  text-shadow: 0 2px 22px #efb56f38;
+}
+#letter-dialog.moon-letter .letter-body {
+  border-block: 1px solid #ddb47a5c;
+  text-align: start;
+  padding-block: 20px 6px;
+}
+#letter-dialog.moon-letter .letter-body p {
+  font-size: clamp(16px, 1.5vw, 18px);
+  max-width: none;
+  color: var(--ink);
+  margin: 0 0 13px;
+  line-height: 2;
+}
+#letter-dialog.moon-letter .letter-sign {
+  margin-top: 15px;
+  display: flex;
+  gap: 7px;
+  justify-content: flex-end;
+  align-items: baseline;
+  color: #dbbedd;
+}
+#letter-dialog.moon-letter .letter-sign strong { color: var(--gold); }
+#pc-dialog {
+  width: min(600px, 95vw);
+  --light: #ceaeff;
+  --sky: #140f2b;
+}
+#pc-dialog[data-owner=mahshid] {
+  --sky: #0e2426;
+  --light: #f9bf75;
+  background: linear-gradient(150deg,#352821,#162424 60%,#0e181d);
+}
+#pc-dialog .pc-hint { margin: 0 auto 18px; line-height: 1.85; }
+#pc-dialog .pc-board {
+  direction: ltr;
+  position: relative;
+  height: clamp(170px, 28vh, 240px);
+  display: flex;
+  justify-content: space-evenly;
+  align-items: center;
+  border-radius: 14px;
+  border: 1px solid #ebc79250;
+  background:
+    radial-gradient(circle,#ffffff40 1px, transparent 1.4px) 5px 9px / 41px 36px,
+    radial-gradient(ellipse at bottom,#bc84df2e,transparent 70%), var(--sky);
+}
+#pc-dialog svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+#pc-dialog polyline { fill: none; stroke: var(--light); stroke-width: 2; vector-effect: non-scaling-stroke; }
+#pc-dialog button { font: inherit; cursor: pointer; }
+#pc-dialog .close { font-size: 26px; }
+#pc-dialog button:focus-visible { outline: 3px solid white; outline-offset: 4px; }
+#pc-dialog .pc-board button {
+  position: relative;
+  background: var(--sky);
+  color: var(--light);
+  border: 2px solid currentColor;
+  border-radius: 50%;
+  font-size: 19px;
+  font-weight: bold;
+  width: 46px; height: 46px;
+}
+#pc-dialog[data-owner=fatemeh] .pc-board button {
+  position: absolute;
+  transform: translate(-50%, -50%);
+}
+#pc-dialog .pc-board button.lit {
+  background: var(--light);
+  color: var(--sky);
+  box-shadow: 0 0 23px var(--light);
+}
+#pc-dialog[data-owner=mahshid] .pc-board button {
+  width: clamp(54px, 19vw, 98px);
+  height: auto;
+  aspect-ratio: 1;
+  outline: 4px dashed var(--light);
+  outline-offset: 1px;
+}
+#pc-dialog[data-owner=mahshid] .pc-board button:focus-visible { outline-color: white; }
+#pc-dialog[data-owner=mahshid] .pc-board button::before {
+  content: '';
+  position: absolute;
+  bottom: 50%; left: calc(50% - 2px);
+  height: 39%; width: 4px;
+  transform-origin: bottom;
+  transform: rotate(var(--angle));
+  border-radius: 4px;
+  background: currentColor;
+}
+#pc-dialog[data-owner=mahshid] .pc-board button::after {
+  content: '';
+  position: absolute;
+  inset: 42%;
+  border-radius: 50%;
+  background: currentColor;
+}
+#pc-dialog [role=status] { color: var(--light); }
+#pc-dialog .pc-exit {
+  background: #efd1a1;
+  color: #2b1933;
+  padding: 10px 24px;
+  border-radius: 24px;
+  border: 0;
+}
+@media (max-width: 480px) {
+  #pc-dialog .pc-owner { margin-top: 18px; }
+  #letter-dialog.moon-letter .letter-moon { margin-top: 9px; }
+}

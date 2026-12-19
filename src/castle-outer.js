@@ -95,7 +95,7 @@ export function buildCastleOuter(scene, track, { hallHalfWidth = 3.85, spring = 
   const eastAnnexRanges = privateRooms.filter((entry) => entry.side > 0).map((entry) => ({ door: { z0: entry.z0, z1: entry.z1 } }));
   const segments = {
     1: splitWallPieces([[0.35, -length]], eastAnnexRanges),
-    [-1]: splitWallPieces([[0.35, room.oz1], [room.oz0, -length]], westAnnexRanges),
+    [-1]: splitWallPieces(room ? [[0.35, room.oz1], [room.oz0, -length]] : [[0.35, -length]], westAnnexRanges),
   };
 
   Object.entries(segments).forEach(([key, pieces]) => {
@@ -134,8 +134,10 @@ export function buildCastleOuter(scene, track, { hallHalfWidth = 3.85, spring = 
       group.add(foot);
       // rain streaks running down from the eaves, darker at the top, faded out by mid-wall
       for (let k = 1; k < 6; k += 1) {
-        const zz = za - (len * k) / 6 + 0.4;
-        const g = new THREE.Mesh(new THREE.PlaneGeometry(0.5 + (k % 3) * 0.35, 3.6), streakMat);
+        // The narrow span between two annexes can be shorter than a full weathering strip.
+        const width = Math.min(len, 0.5 + (k % 3) * 0.35);
+        const zz = THREE.MathUtils.clamp(za - (len * k) / 6 + 0.4, zb + width / 2, za - width / 2);
+        const g = new THREE.Mesh(new THREE.PlaneGeometry(width, 3.6), streakMat);
         g.position.set(side * (wallX + wallT + 0.006), spring - 1.9, zz);
         g.rotation.y = side > 0 ? Math.PI / 2 : -Math.PI / 2;
         group.add(g);

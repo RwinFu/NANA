@@ -301,7 +301,8 @@ export function createCats(scene, hero, { butterflies = () => [], frames = [] } 
       }
 
       if (welcomeStage === 'room-guide') {
-        const roomZ = (LAYOUT.room.door.z0 + LAYOUT.room.door.z1) / 2;
+        const door = LAYOUT.room?.door ?? LAYOUT.privateRooms[0].door;
+        const roomZ = (door.z0 + door.z1) / 2;
         const player = hero.root.position;
         // If the player stays in the garden, accompany them instead of abandoning them.
         const inGarden = player.z > 2.5;
@@ -335,7 +336,7 @@ export function createCats(scene, hero, { butterflies = () => [], frames = [] } 
       // Take turns pointing out nearby memories; stay in the hall and close to the couple.
       if (cat.state === 'follow' && cat.guideCooldown <= 0 && leadIdle[leadName] < 0.5 &&
           Math.hypot(lead.x - cat.pos.x, lead.z - cat.pos.z) < 3) {
-        const target = nextGuideTarget(lead, frames, guidedTargets, LAYOUT.hallHalfWidth, LAYOUT.hallLength, LAYOUT.room.door);
+        const target = nextGuideTarget(lead, frames, guidedTargets, LAYOUT.hallHalfWidth, LAYOUT.hallLength, LAYOUT.room?.door ?? LAYOUT.privateRooms[0].door);
         if (target) {
           cat.guide = target;
           guidedTargets.add(target.key);

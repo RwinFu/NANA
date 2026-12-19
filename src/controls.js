@@ -1,11 +1,15 @@
 import * as THREE from 'three';
 import { isCastleSolid } from './castle.js';
 import { LAYOUT } from './world.js';
+import { deskLocation } from './bedroom-pc.js';
+import { edition } from './memories.js';
 import { FOUNTAIN, GARDEN_BENCH } from './decor.js';
 import { inLane, inPlaza, STREET, PLAZA, TOWN_HOUSES, GATE, TOWN_WALL_Z, GATE_HALF_WIDTH, TOWN_WALL_HEIGHT } from './town-night.js';
 import { behindCastleBlocked } from './walk-rules.js';
 import { SHOP, stallCorners } from './flower-shop.js';
 
+const birthday = edition.id === 'nocturnal-think';
+const desks = birthday ? LAYOUT.privateRooms.map(deskLocation) : [];
 const PLAYER_RADIUS = 0.3;
 // How quickly the *intended* walk direction follows the stick. The visible turning of the character is eased
 // separately, in characters.js, so this only has to keep the walk itself responsive.
@@ -120,7 +124,7 @@ export function isSolid(x, y, z, margin = PLAYER_RADIUS) {
   }
   // Hall side walls and ceiling. The west wall has a doorway into the photo room.
   const R = LAYOUT.room;
-  const throughPhotoDoor = x < 0 && z <= R.door.z1 - margin && z >= R.door.z0 + margin && y < R.door.top;
+  const throughPhotoDoor = R && x < 0 && z <= R.door.z1 - margin && z >= R.door.z0 + margin && y < R.door.top;
   const throughPrivateDoor = LAYOUT.privateRooms.some((room) => (room.side < 0 ? x < 0 : x > 0)
     && z <= room.door.z1 - margin && z >= room.door.z0 + margin && y < room.door.top);
   const throughDoor = throughPhotoDoor || throughPrivateDoor;
@@ -157,14 +161,18 @@ export function isSolid(x, y, z, margin = PLAYER_RADIUS) {
     return true;
   }
   // The photo room: its walls, and the doorway in the hall's west wall
-  const inBox = x >= R.ox0 - margin && x <= R.ox1 + margin && z >= R.oz0 - margin && z <= R.oz1 + margin;
-  if (y < R.height) {
+  const inBox = R && x >= R.ox0 - margin && x <= R.ox1 + margin && z >= R.oz0 - margin && z <= R.oz1 + margin;
+  if (inBox && y < R.height) {
     const inside = x >= R.x0 + margin && x <= R.x1 - margin && z >= R.z0 + margin && z <= R.z1 - margin;
     const doorway = x >= R.x1 - margin && z >= R.door.z0 + margin && z <= R.door.z1 - margin;
-    if (inBox && !inside && !doorway) return true;
+    if (!inside && !doorway) return true;
   }
   // The room's ceiling: the camera must not rise above it and look in from the top
   if (inBox && y >= R.height - margin && y < R.height + 0.3) return true;
+  for (const desk of desks) {
+    if (y < 1.15 && Math.abs(x - desk.x) < 1.63 + margin && Math.abs(z - desk.z) < 0.63 + margin) return true;
+    if (y < 1.21 && Math.abs(x - desk.x) < 0.4 + margin && Math.abs(z - desk.z + 1.15) < 0.4 + margin) return true;
+  }
   // Each private annex has a single open hall doorway; its other three sides stay solid.
   for (const room of LAYOUT.privateRooms) {
     const inRoomBox = x >= room.x0 - margin && x <= room.x1 + margin && z >= room.z0 - margin && z <= room.z1 + margin;
@@ -191,7 +199,7 @@ export function isSolid(x, y, z, margin = PLAYER_RADIUS) {
   //
   // It also has to leave the hall alone: the zone starts at z = -1, a step past the doorway, so an
   // exception for the hall is what keeps the front door usable. See src/walk-rules.js.
-  const throughFrontDoor = Math.abs(x) < hall + 0.2 && z > -len - margin;
+  const throughFrontDoor = Math.abs(x) < hall + (R ? 0.2 : 0.3) && z > -len - margin;
   const inPrivateRoom = LAYOUT.privateRooms.some((room) => x >= room.x0 - margin && x <= room.x1 + margin && z >= room.z0 - margin && z <= room.z1 + margin);
   if (behindCastleBlocked({ z, y, onLane: onLane || onTrackGround, inHall: throughFrontDoor, inRoom: inBox || inPrivateRoom })) return true;
   // A couple of metres either side of the lane are a soft shoulder, nothing more
@@ -427,6 +435,11 @@ export function createControls({ camera, canvas, player, playerModel, isBlocked,
       iy += ky;
     });
     const len = Math.hypot(ix, iy);
+    if (ride && birthday) {
+      // Independent throttle and steering for diagonals. Dampen small stick movements near centre.
+      const turn = Math.min(1, Math.max(0, (Math.abs(ix) - 0.055) / 0.945));
+      return [Math.sign(ix) * turn * (0.65 + 0.35 * turn), THREE.MathUtils.clamp(iy, -1, 1)];
+    }
     if (len > 1) {
       ix /= len;
       iy /= len;
@@ -464,10 +477,14 @@ export function createControls({ camera, canvas, player, playerModel, isBlocked,
 
   // Riding: up/down are throttle and brake, left/right steer (relative to the bike, not to the camera, the way a
   // handlebar works). The ride integrates the bike; the couple's position and facing are copied from it.
+  const rideCollision = (x, z) => isSolid(x, 0, z, 0.12) || bikeBlocked(x, z);
   function updateRide(dt, ix, iy) {
     const st = ride.state;
     const offroad = bikeOffroad(st.x, st.z);
-    ride.step(dt, { throttle: Math.max(0, iy), brake: Math.max(0, -iy), steer: ix, offroad }, (x, z) => isSolid(x, 0, z, 0.12) || bikeBlocked(x, z));
+    // Short physics steps keep a dropped frame from jumping a kerb or snapping the steering.
+    const steps = birthday ? Math.max(1, Math.ceil(dt * 90)) : 1;
+    const input = { throttle: Math.max(0, iy), brake: Math.max(0, -iy), steer: ix, offroad };
+    for (let i = 0; i < steps; i++) ride.step(dt / steps, input, rideCollision);
     pos.set(st.x, 0, st.z);
     heading = st.heading;
     moving = false;
