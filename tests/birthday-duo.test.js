@@ -43,7 +43,7 @@ test('Fatemeh keeps a curved sternum tattoo and Mahshid wears a black leather su
   assert.match(characters, /const bodiceMat = birthdayTattoo \? dressMat : skinMat/);
   assert.match(characters, /leatherGuest \? 0\.24/);
   assert.match(guest, /leather:\s*true/);
-  assert.match(guest, /suit:\s*'#15141a'/);
+  assert.match(guest, /suit:\s*'#101014'/);
 });
 
 test('Fatemeh alone gets the gothic face, a closed sweetheart bodice with a tattoo peek, and leather boots', async () => {
@@ -54,6 +54,9 @@ test('Fatemeh alone gets the gothic face, a closed sweetheart bodice with a tatt
   assert.equal(edition.likeness.her.lip, '#08070a');
   assert.equal(edition.likeness.him.gothic, undefined, 'Mahshid should keep her own face style');
   assert.equal(edition.likeness.him.glasses, undefined, 'the round glasses belong only to Fatemeh');
+  assert.equal(edition.likeness.him.natural, true, 'Mahshid uses the low-makeup portrait treatment');
+  assert.equal(edition.likeness.her.natural, undefined, 'Fatemeh keeps her separate Gothic face treatment');
+  assert.equal(GUEST_LOOK.him.skin, '#a87564');
   assert.equal(GUEST_LOOK.her.dress, '#111014');
   assert.equal(GUEST_LOOK.her.shoe, '#101014');
   assert.equal(GUEST_LOOK.him.leather, true, 'Mahshid keeps the existing leather suit');
@@ -72,18 +75,4 @@ test('Fatemeh alone gets the gothic face, a closed sweetheart bodice with a tatt
   assert.match(characters, /GOTHIC_SKIRT_SCALE|gothicSkirtScale/);
   assert.match(likeness, /if \(L\.glasses\) addRoundGlasses\(head, R, L\)/);
   assert.match(likeness, /L\.eyeliner/);
-});
-
-test('the loading fallback stays scoped to Mahshid, and the reference GLB replaces it only for her', async () => {
-  const { GUEST_LOOK } = await import('../src/nocturnal-guest.js');
-  const blocky = readFileSync(new URL('../src/mahshid-blocky.js', import.meta.url), 'utf8');
-  assert.equal(GUEST_LOOK.him.blocky, true);
-  assert.equal(GUEST_LOOK.him.shoe, '#1b1a1f');
-  assert.equal(GUEST_LOOK.him.trousers, '#a9d6f0');
-  assert.match(blocky, /export function buildBlockyHead\(/);
-  assert.match(blocky, /export function buildBlockyGift\(/);
-  assert.match(characters, /const blocky = !!\(guest && GUEST_LOOK\.him\.blocky\)/);
-  assert.match(characters, /if \(blocky\) \{\n\s+boyBlinks = buildBlockyHead\(boyHead, 0\.23\);/);
-  assert.match(characters, /if \(blocky\) buildBlockyGift\(innerHand\)/);
-  assert.equal(GUEST_LOOK.her.blocky, undefined, 'Fatemeh keeps her own look');
 });

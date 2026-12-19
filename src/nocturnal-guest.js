@@ -95,22 +95,17 @@ export const GUEST_LOOK = {
     hair: '#0b090e',
   },
   him: {
-
-    // white sneakers and a maroon shoulder bag. Her face and her own hair are her likeness, not this table.
-    // used only as the lightweight loading fallback while the photo-inspired GLB is fetched
-    blocky: true,
-    suit: '#15141a',
-    suitLight: '#17161c', // the jacket's trim: lapels and seams, the same black
-    shirt: '#f7f4ef',
-    tie: '#c02a44', // red, with white bands (characters.js)
-    vest: '#15141a',
-    trousers: '#a9d6f0', // pale blue jeans
-    denim: true, // wide legs, a matte cloth instead of the leather's sheen
-    bag: '#8e1f3a',
+    // Mahshid's black leather jacket and matching trousers, with a dark shirt and plain tie.
+    // Skin and espresso hair are tuned to the selected close-up portrait in memories/mahshid.jpg.
+    suit: '#101014',
+    suitLight: '#29272e',
+    shirt: '#17161b',
+    tie: '#101015',
+    skin: '#a87564',
     feminine: true,
     leather: true,
-    shoe: '#1b1a1f', // black sneakers with white soles
-    hair: '#241a17',
+    shoe: '#111116',
+    hair: '#211917',
   },
 };
 

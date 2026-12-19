@@ -76,7 +76,7 @@ test('the NAZI look: their own faces and hair, and nobody else changes', async (
 test('the likeness is opt-in: characters.js keeps the storybook heads when an edition has none', () => {
   const src = readFileSync(local('src/characters.js'), 'utf8');
   assert.match(src, /if \(HER_LIKE\) \{[\s\S]{0,200}addHerHair[\s\S]{0,1200}addPrincessFace\(head\)/);
-  assert.match(src, /if \(HIS_LIKE\) \{[\s\S]{0,200}addHisHair[\s\S]{0,400}addBoyFace\(boyHead, skinMat\)/);
+  assert.match(src, /else if \(HIS_LIKE\) \{[\s\S]{0,240}addHisHair[\s\S]{0,240}addHisFace[\s\S]{0,240}\} else \{[\s\S]{0,240}addBoyHair[\s\S]{0,240}addBoyFace/);
   assert.match(src, /\(HER_LIKE \? \[\] : \[-1, 1\]\)\.map/, 'braids only without a likeness');
 });
 
