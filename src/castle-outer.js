@@ -112,7 +112,8 @@ export function buildCastleOuter(scene, track, { hallHalfWidth = 3.85, spring = 
       stoneBox(group, trimStone, wallT + 0.2, 0.1, len, x, plinthTop + 0.05, zc);
       // string course, and the eaves the roof sits on
       stoneBox(group, trimStone, wallT + 0.1, 0.16, len, x, courseY, zc);
-      stoneBox(group, trimStone, wallT + 0.26, 0.2, len + 0.2, x, spring - 0.1, zc);
+      // Keep this cap within the wall segment; its old 10 cm overhang poked into the adjoining bedroom annex.
+      stoneBox(group, trimStone, wallT + 0.26, 0.2, len, x, spring - 0.1, zc);
 
       // buttresses, with a slit window between each pair
       const step = 4.4;
