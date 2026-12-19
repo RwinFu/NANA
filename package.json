@@ -18,7 +18,8 @@
     "build:nocturnal": "vite build --config vite.nocturnal.config.js && node scripts/build-nocturnal.mjs",
     "build:reference-character": "node tools/nocturnal-media/build-reference-character.mjs",
     "dev:nocturnal": "node scripts/extract-gallery-assets.mjs && vite --config vite.nocturnal.config.js --host 0.0.0.0",
-    "prebuild:nocturnal": "node scripts/extract-gallery-assets.mjs"
+    "prebuild:nocturnal": "node scripts/extract-gallery-assets.mjs",
+    "pretest": "node scripts/extract-gallery-assets.mjs"
   },
   "dependencies": {
     "@fontsource-variable/vazirmatn": "^5.3.0",

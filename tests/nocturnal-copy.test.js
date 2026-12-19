@@ -109,6 +109,6 @@ test('birthday motorbike markings use friendship copy instead of the unrelated c
 
 test('the nocturnal birthday edition keeps its intro fairy but disables the return necklace present', () => {
   assert.equal(edition.present, false);
-  assert.match(main, /if \\(edition\\.present === false\\) return;/);
-  assert.match(main, /if \\(house\\.present\\) introFairy = createFairy\\(scene\\)/);
+  assert.ok(main.includes('if (edition.present === false) return;'));
+  assert.ok(main.includes('if (house.present) introFairy = createFairy(scene)'));
 });

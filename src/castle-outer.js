@@ -385,7 +385,7 @@ export function buildCastleOuter(scene, track, { hallHalfWidth = 3.85, spring = 
     });
     gableRoof({
       parent: group, tiles: roomTiles, stone: trimStone, w: width + t * 2, d: depth + t * 2,
-      rise: 1.0, x: xc, y: H + 0.22, z: zc, along: 'x',
+      rise: 1.0, x: xc, y: H + 0.52, z: zc, along: 'x',
       overhangs: side < 0 ? { x0: 0.42, x1: 0, z0: 0.42, z1: 0.42 } : { x0: 0, x1: 0.42, z0: 0.42, z1: 0.42 },
     });
   }

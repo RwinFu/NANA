@@ -10,14 +10,24 @@ const selectedPhotos = [
   'friends-mirror.jpg',
   'friends-plaid-selfie.jpg',
   'friends-white-sweater.jpg',
+  'friends-art.jpg',
+  'friends-clay.jpg',
+  'friends-cowboy.jpg',
+  'friends-eyes.jpg',
+  'friends-gilt.jpg',
+  'friends-glasses.jpg',
+  'friends-pixel.jpg',
+  'friends-roses.jpg',
+  'friends-shoes.jpg',
+  'friends-swing.jpg',
 ];
 const localPhoto = (name) => fileURLToPath(new URL(`../nocturnal-public/memories/${name}`, import.meta.url));
 
-test('the birthday hall uses four distinct shared photos, with Fatemeh and Mahshid portraits in the photo room', () => {
+test('the birthday hall uses fourteen distinct shared photos, with Fatemeh and Mahshid portraits in the photo room', () => {
   assert.deepEqual(memories.map((memory) => basename(new URL(memory.image).pathname)), selectedPhotos);
   assert.equal(new Set(memories.map((memory) => memory.image)).size, memories.length);
   assert.deepEqual(soloMemories.map((memory) => basename(new URL(memory.image).pathname)), ['fatemeh.jpg', 'mahshid.jpg']);
-  assert.equal(allMemories.length, 6, 'the birthday gallery stays a small, curated set');
+  assert.equal(allMemories.length, 16, 'fourteen shared memories and two character portraits are available');
   for (const filename of [...selectedPhotos, 'fatemeh.jpg', 'mahshid.jpg']) {
     assert.ok(existsSync(localPhoto(filename)), `missing nocturnal-public/memories/${filename}`);
   }
