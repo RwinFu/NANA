@@ -449,3 +449,13 @@
 #moon-map.expanded>button {width:min(92vw,66dvh)}
 #pool-skip {position:fixed;z-index:10001;bottom:calc(12px + env(safe-area-inset-bottom));left:12px;font:13px sans-serif}
 @media(max-height:500px){#moon-map:not(.expanded){top:60px}#moon-map:not(.expanded,.folded)>button{width:80px}}
+
+/* Keep the entrance choices and the two friends in view on short displays. */
+@media(max-height:600px) {
+  #intro .intro-inner {width:min(46vw,390px);margin:0 3vw 0 auto;padding:4vh 0}
+  #intro #intro-title {font-size:clamp(18px,5.1vh,28px);max-width:100%;margin-bottom:10px}
+  #intro #person-row .person-nocturnal {min-height:0;width:92px;padding:4px;gap:4px}
+  #intro #person-row .person-art {height:16vh;width:14vh}
+  #intro #setup {gap:10px}
+  #intro #enter-btn {min-height:40px;padding:7px 14px;margin:0}
+}

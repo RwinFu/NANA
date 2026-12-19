@@ -428,6 +428,7 @@ export function createControls({ camera, canvas, player, playerModel, isBlocked,
   canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 
   function computeMoveInput() {
+    if (rising > 0) return [0, 0];
     let ix = joystick.x;
     let iy = joystick.y;
     keys.forEach((code) => {
@@ -498,7 +499,7 @@ export function createControls({ camera, canvas, player, playerModel, isBlocked,
   }
 
   function update(dt) {
-    const [ix, iy] = isBlocked() || benchSeated || rising>0 || filmRunning ? [0, 0] : computeMoveInput();
+    const [ix, iy] = isBlocked() || benchSeated || filmRunning ? [0, 0] : computeMoveInput();
     if (ride) {
       updateRide(dt, ix, iy);
       player.position.set(pos.x, 0, pos.z);
