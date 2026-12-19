@@ -35,8 +35,8 @@ test('rain ambience and distant thunder are available after the start gesture', 
   const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
   assert.match(audio, /kind === 'rain'/);
   assert.match(audio, /createPanner/);
-  assert.match(audio, /setListener\\(position/);
-  assert.match(main, /audio\\.setListener\\(camera\\.position/);
+  assert.match(audio, /setListener\(position/);
+  assert.match(main, /audio\.setListener\(camera\.position/);
   assert.match(audio, /thunder\(x = 0/);
   assert.match(main, /audio\.ambience\('rain'\)/);
   assert.match(main, /gothicNight\?\.update\(dt, t, started\)/);
