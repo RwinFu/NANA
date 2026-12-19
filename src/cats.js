@@ -9,6 +9,10 @@ import { LAYOUT } from './world.js';
 import { nextGuideTarget, roomGuideWaypoint } from './house-reactivity.js';
 import { isSolid } from './controls.js';
 import { catPlayPhase } from './cat-play.js';
+import { edition } from './memories.js';
+
+// Which cats live in the house. The original editions have the pair; the birthday edition has one white cat.
+const HOUSE_CAT_KEYS = edition.houseCats ?? ['pastil', 'ani'];
 
 // Stop this far from the one we follow
 const STOP_DIST = 1.05;
@@ -112,7 +116,7 @@ export function createCats(scene, hero, { butterflies = () => [], frames = [] } 
   let built = null;
   function buildCats() {
     if (built) return built;
-    built = ['pastil', 'ani'].map((key, idx) => {
+    built = HOUSE_CAT_KEYS.map((key, idx) => {
       const cat = buildCat(key);
       group.add(cat.root);
       return {
@@ -234,7 +238,7 @@ export function createCats(scene, hero, { butterflies = () => [], frames = [] } 
       cat.crouch = 0;
       cat.hop = 0;
       if (seated) {
-        const other = list[1 - cat.idx];
+        const other = list.length > 1 ? list[1 - cat.idx] : null;
         const phase = catPlayPhase(playTime);
         const butterfly = flyers.length ? flyers[phase.cycle % flyers.length] : null;
         let x = lead.x + (cat.idx ? 2 : -2);
@@ -248,7 +252,7 @@ export function createCats(scene, hero, { butterflies = () => [], frames = [] } 
           cat.lie = THREE.MathUtils.clamp(cat.lie + (d < 0.5 ? dt : -dt * 2), 0, 1);
         } else {
           cat.lie = Math.max(0, cat.lie - dt * 2);
-          if (phase.name === 'chase' && other.placed) {
+          if (phase.name === 'chase' && other?.placed) {
             // Alternate the leader every cycle instead of both cats chasing themselves.
             const chaser = phase.cycle % 2;
             if (cat.idx === chaser) {

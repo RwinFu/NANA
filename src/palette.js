@@ -68,11 +68,12 @@ const MOONLIT_GOTHIC_CASTLE = Object.freeze({
   archMetal: '#d0ccdf',
   archRose: '#766383',
   archJewel: '#d1a4da',
+  // Dark oak leaves with silver straps and a lancet of violet glass: the gothic door, not a pale one
   door: Object.freeze({
-    leaf: '#a8a9ba', panel: '#70637f', glass: '#9a83b5', glow: '#ffc88f', glassGlowIntensity: 0.68,
-    heart: '#a27caf', heartGlow: '#56405f', heartGlowIntensity: 0.2,
-    bow: '#d1cedd', bowGlow: '#79638e', bowGlowIntensity: 0.16,
-    jewel: '#d8b8eb', jewelGlow: '#a978d1', jewelGlowIntensity: 0.28, jamb: '#c6c5d2', sill: '#b4b3c3',
+    leaf: '#3a2f3d', panel: '#2a2233', glass: '#8a78c2', glow: '#ffb866', glassGlowIntensity: 0.72,
+    heart: '#c9c3dc', heartGlow: '#6a5b8f', heartGlowIntensity: 0.22,
+    bow: '#c9c5d8', bowGlow: '#5c4b82', bowGlowIntensity: 0.16,
+    jewel: '#e6dcff', jewelGlow: '#b79cff', jewelGlowIntensity: 0.3, jamb: '#4a4256', sill: '#5a5268',
   }),
   details: Object.freeze({
     flag: '#66527a', spire: '#c7c3dc', spireGlow: '#514966', petal: '#b597c4', flowerBox: '#374847',
