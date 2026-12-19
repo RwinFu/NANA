@@ -655,7 +655,7 @@ const pct = (equity) => {
   return `${sign}${formatNumber(Math.abs(Math.round(change)))}٪`;
 };
 
-export function createChartDuel({ onDone = () => {}, onDeparture = () => {}, seed = DUEL.seed } = {}) {
+export function createChartDuel({ portraits = {}, onDone = () => {}, onDeparture = () => {}, seed = DUEL.seed } = {}) {
   const rezaAvatarMarkup = () => edition.rezaImage
     ? `<img class="duel-reza-avatar" src="${edition.rezaImage}" alt="" aria-hidden="true" decoding="async">`
     : '<span class="duel-reza-avatar" aria-hidden="true">ر</span>';
@@ -903,8 +903,10 @@ export function createChartDuel({ onDone = () => {}, onDeparture = () => {}, see
   };
 
   // ---------- the two player cards and the two decks ----------
-  // Their own photographs are in the house everywhere else; these cards pair each face with her live balance.
-  const faceOf = (id) => edition.personImages?.[id] || '';
+  // Use isolated SVG images so the title, balance cards and selector never share gradient IDs.
+  const faceOf = (id) => portraits[id]
+    ? `data:image/svg+xml;charset=utf-8,${encodeURIComponent(portraits[id])}`
+    : edition.personImages?.[id] || '';
   function faceMarkup(id, name) {
     const face = faceOf(id);
     return face

@@ -2563,6 +2563,7 @@ if (house.rescue && edition.id === 'nocturnal-think') {
   rescueActive = true;
   audio.preloadSong();
   rescue = createChartDuel({
+    portraits: NOCTURNAL_PERSON_ART,
     // Unlock on the shared portal tap so browser autoplay rules still allow the castle music to start.
     // The golden route begins in the glitch and hands directly into the castle flight.
     onDeparture() {
