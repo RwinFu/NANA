@@ -106,12 +106,22 @@ export const letterParagraphs = [
 const asset = (file) => assetUrl(`memories/${file}`);
 export const memoryImage = (file) => asset(file);
 const frame = (name,color,glow)=>({name,color,glow});
-const memory = (id,title,caption,chapter,file,color,glow)=>({id,title,caption,chapter,image:asset(file),frame:frame('شب‌تاب',color,glow)});
+const memory = (id,title,caption,chapter,file,color,glow,crop=null)=>({id,title,caption,chapter,image:asset(file),...(crop ? {crop} : {}),frame:frame('شب‌تاب',color,glow)});
 export const memories = [
   memory('birthday-together','خاطره‌ی گل‌ها','یک دسته‌گل، دو دوست و لحظه‌ای که شایسته‌ی ماندن در قاب است.','دوستی','friends-sunflowers.jpg','#b78654','#ffe0a3'),
   memory('birthday-wish','آینه‌ی خاطره‌ها','یک سلفیِ آینه‌ای از روزی معمولی که با رفاقت خاص شد.','رفاقت','friends-mirror.jpg','#597b76','#a4e4d6'),
   memory('friends-in-plaid','یه عکسِ شیطون','یک سلفیِ نزدیک و یک لحظه‌ی بامزه کنار هم.','رفاقت','friends-plaid-selfie.jpg','#785c97','#cbb2ff'),
   memory('shoulder-to-shoulder','کنارِ هم','یک قاب آرام از وقتی که کنار هم بودن کافی است.','رفاقت','friends-white-sweater.jpg','#8c5b81','#e4a8d3'),
+  memory('friends-art','یک خاطره‌ی خودمانی','یک قاب صمیمی از گشت‌وگذار و شیطنت‌های دونفره.','رفاقت','friends-art.jpg','#826b58','#e8c99e'),
+  memory('friends-clay','قابِ دست‌ساز','یک آینه‌ی کوچک که خاطره‌ی دونفره‌ای را نگه داشته.','یادگاری','friends-clay.jpg','#927957','#f0d7aa'),
+  memory('friends-cowboy','رفیق‌های ماجراجو','یک عکس خودمانی با حال‌وهوای غرب وحشی و کلی لبخند.','ماجراجویی','friends-cowboy.jpg','#68705f','#c8d3ad'),
+  memory('friends-eyes','از نگاهِ هم','گاهی یک نگاه، خودش تمامِ قصه‌ی رفاقت است.','نگاه','friends-eyes.jpg','#7b6c66','#d9c7bc',{x:0,y:410,w:1079,h:300}),
+  memory('friends-gilt','آینه‌ی طلایی','یک سلفی در قاب آینه‌ای که خودش هم بخشی از خاطره شد.','رفاقت','friends-gilt.jpg','#9a7448','#efd39a'),
+  memory('friends-glasses','شیطنتِ دوست‌داشتنی','یک لحظه‌ی بامزه و لبخندی که از قاب بیرون می‌زند.','شیطنت','friends-glasses.jpg','#75658b','#cbb9ef'),
+  memory('friends-pixel','حالتِ پیکسلی','یک قاب تاریک و بامزه با عینک‌های پیکسلی.','شیطنت','friends-pixel.jpg','#647889','#b9d5eb'),
+  memory('friends-roses','رزهای رفاقت','گل‌های سفید و یک لحظه‌ی آرام کنار هم.','دوستی','friends-roses.jpg','#8a6575','#e9c2d0'),
+  memory('friends-shoes','قدم‌به‌قدم','یک جزئیات کوچک از قدم‌هایی که کنار هم برداشته‌اید.','خاطره','friends-shoes.jpg','#766252','#d4b895'),
+  memory('friends-swing','لحظه‌ی تاب','یک خاطره از روزی ساده که با هم بودن قشنگش کرده.','رفاقت','friends-swing.jpg','#65747c','#c2d9e2'),
 ];
 export const soloMemories = [
   memory('portrait-fatemeh','پرتره‌ی فاطمه','لبخند و درخششِ فاطمه.','پرتره','fatemeh.jpg','#b16e7a','#f4b8c4'),

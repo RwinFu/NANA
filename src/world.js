@@ -1622,7 +1622,17 @@ export function buildWorld(scene, camera) {
       frame.requested = true;
       photoImage(frame.memory.image).then(
         (image) => {
-          const tex = new THREE.Texture(image);
+          let photoSource = image;
+          if (frame.memory.crop) {
+            const { x, y, w, h } = frame.memory.crop;
+            const cropCanvas = document.createElement('canvas');
+            cropCanvas.width = w;
+            cropCanvas.height = h;
+            const cropContext = cropCanvas.getContext('2d', { alpha: false });
+            cropContext.drawImage(image, x, y, w, h, 0, 0, w, h);
+            photoSource = cropCanvas;
+          }
+          const tex = new THREE.Texture(photoSource);
           tex.colorSpace = THREE.SRGBColorSpace;
           tex.anisotropy = 4;
           tex.needsUpdate = true;
