@@ -58,15 +58,15 @@ export function buildPrivateRoomInteriors(scene, track, rooms) {
     orb(g, glass, x, y + h * 0.72, z, 0.06, 0.06, 0.06);
   };
   const pendant = (g, p, x, z) => {
-    cylinder(g, p.metal, x, 6.05, z, 0.018, 0.7, 0.018, 8);
-    torus(g, p.metal, x, 5.55, z, 0.72, 0.045, { x: Math.PI / 2 });
+    cylinder(g, p.metal, x, 5.68, z, 0.018, 0.5, 0.018, 8);
+    torus(g, p.metal, x, 5.25, z, 0.72, 0.045, { x: Math.PI / 2 });
     for (let i = 0; i < 8; i += 1) {
       const a = i * Math.PI / 4;
       const bx = x + Math.cos(a) * 0.72, bz = z + Math.sin(a) * 0.72;
-      cylinder(g, p.metal, bx, 5.55, bz, 0.018, 0.2, 0.018, 8);
-      orb(g, p.glow, bx, 5.39, bz, 0.07, 0.07, 0.07);
+      cylinder(g, p.metal, bx, 5.25, bz, 0.018, 0.18, 0.018, 8);
+      orb(g, p.glow, bx, 5.09, bz, 0.07, 0.07, 0.07);
     }
-    orb(g, p.metal, x, 5.5, z, 0.14, 0.12, 0.14);
+    orb(g, p.metal, x, 5.22, z, 0.14, 0.12, 0.14);
   };
   const palette = {
     mahshid: {
@@ -100,7 +100,8 @@ export function buildPrivateRoomInteriors(scene, track, rooms) {
     scene.add(g);
 
     box(g, p.floor, cx, -0.09, cz, width - 0.22, 0.18, depth - 0.22, 'private-room-floor');
-    box(g, p.ceiling, cx, room.height + 0.01, cz, width - 0.2, 0.12, depth - 0.2, 'private-room-ceiling');
+    // A dropped coffered ceiling hides the castle roof's eave lip and gives the pendant a clean mount.
+    box(g, p.ceiling, cx, room.height - 0.4, cz, width - 0.2, 0.16, depth - 0.2, 'private-room-ceiling');
     box(g, p.metal, cx, 0.025, cz, 4.7, 0.035, 5.7, 'private-room-rug');
     box(g, p.metal, cx, 0.05, cz - 2.76, 4.45, 0.02, 0.035);
     box(g, p.metal, cx, 0.05, cz + 2.76, 4.45, 0.02, 0.035);

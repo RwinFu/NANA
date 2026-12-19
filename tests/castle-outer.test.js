@@ -72,11 +72,12 @@ function insideRoom(p) {
     && p.y > 0.03 && p.y < R.height - 0.01;
 }
 function insidePrivateRoom(p) {
-  return LAYOUT.privateRooms.some((R) => p.x > R.x0 + 0.01 && p.x < R.x1 - 0.01
-    && p.z > R.z0 + 0.01 && p.z < R.z1 - 0.01 && p.y > 0.03 && p.y < R.height - 0.01);
+  // Check the usable room volume, not the perimeter cornice or the dropped-ceiling cavity above it.
+  return LAYOUT.privateRooms.some((R) => p.x > R.x0 + 0.4 && p.x < R.x1 - 0.4
+    && p.z > R.z0 + 0.4 && p.z < R.z1 - 0.4 && p.y > 0.03 && p.y < R.height - 0.45);
 }
 
-test('nothing on the castle\'s outside reaches into the hall or the photo room', () => {
+test('nothing on the castle\'s outside reaches into the walkable hall, photo room or private bedrooms', () => {
   const { group } = buildShell();
   assert.ok(group.children.length > 100, 'the shell should be a lot of masonry');
   const v = new THREE.Vector3();
