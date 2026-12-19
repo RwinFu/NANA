@@ -585,6 +585,40 @@ export function buildWorld(scene, camera) {
   bounceLight.position.set(0, -6, 8);
   scene.add(bounceLight);
 
+  // A gradual dawn is an opt-in controller for the nocturnal birthday route.
+  const dawnBase = {
+    top: domeMat.uniforms.topColor.value.clone(),
+    mid: domeMat.uniforms.midColor.value.clone(),
+    horizon: domeMat.uniforms.horizonColor.value.clone(),
+    glow: domeMat.uniforms.glowColor.value.clone(),
+    hemi: hemi.color.clone(),
+    ground: hemi.groundColor.clone(),
+    moon: moonLight.color.clone(),
+    fill: fillLight.color.clone(),
+    bounce: bounceLight.color.clone(),
+    fog: scene.fog.color.clone(),
+  };
+  const dawnTarget = {
+    top: new THREE.Color('#66738e'),
+    mid: new THREE.Color('#b57f88'),
+    horizon: new THREE.Color('#e3a47f'),
+    glow: new THREE.Color('#e9a17c'),
+    hemi: new THREE.Color('#f0c4ae'),
+    ground: new THREE.Color('#75636c'),
+    moon: new THREE.Color('#e6bda8'),
+    fill: new THREE.Color('#b8c5df'),
+    bounce: new THREE.Color('#e3a782'),
+    fog: new THREE.Color('#b9959b'),
+  };
+  const dawnBaseLight = {
+    hemi: hemi.intensity,
+    moon: moonLight.intensity,
+    fill: fillLight.intensity,
+    bounce: bounceLight.intensity,
+    fogNear: scene.fog.near,
+    fogFar: scene.fog.far,
+  };
+
   const hallLights = [];
   [-8, -19, -30].forEach((z) => {
     const light = new THREE.PointLight('#ffb771', 22, 15, 1.6);
@@ -1417,7 +1451,7 @@ export function buildWorld(scene, camera) {
   scene.add(entranceLight);
 
   // Fireflies in the garden
-  const fireflyCount = 46;
+  const fireflyCount = environment.style === 'moonlit-gothic' ? 72 : 46;
   const fireflyGeo = track(new THREE.SphereGeometry(0.06, 6, 5));
   const fireflyMat = new THREE.MeshBasicMaterial({
     color: environment.garden.firefly, fog: false,
@@ -2034,6 +2068,29 @@ export function buildWorld(scene, camera) {
   let hallProgress = -1;
   const hallLightLevels = hallLights.map(() => 0.12);
 
+  function setDawn(progress = 0) {
+    const p = THREE.MathUtils.clamp(progress, 0, 1);
+    const mix = (key, uniform) => uniform.value.copy(dawnBase[key]).lerp(dawnTarget[key], p);
+    mix('top', domeMat.uniforms.topColor);
+    mix('mid', domeMat.uniforms.midColor);
+    mix('horizon', domeMat.uniforms.horizonColor);
+    mix('glow', domeMat.uniforms.glowColor);
+    scene.background.copy(dawnBase.horizon).lerp(dawnTarget.horizon, p);
+    scene.fog.color.copy(dawnBase.fog).lerp(dawnTarget.fog, p);
+    scene.fog.near = THREE.MathUtils.lerp(dawnBaseLight.fogNear, 58, p);
+    scene.fog.far = THREE.MathUtils.lerp(dawnBaseLight.fogFar, 215, p);
+    hemi.color.copy(dawnBase.hemi).lerp(dawnTarget.hemi, p);
+    hemi.groundColor.copy(dawnBase.ground).lerp(dawnTarget.ground, p);
+    moonLight.color.copy(dawnBase.moon).lerp(dawnTarget.moon, p);
+    fillLight.color.copy(dawnBase.fill).lerp(dawnTarget.fill, p);
+    bounceLight.color.copy(dawnBase.bounce).lerp(dawnTarget.bounce, p);
+    hemi.intensity = THREE.MathUtils.lerp(dawnBaseLight.hemi, 1.55, p);
+    moonLight.intensity = THREE.MathUtils.lerp(dawnBaseLight.moon, 0.42, p);
+    fillLight.intensity = THREE.MathUtils.lerp(dawnBaseLight.fill, 0.62, p);
+    bounceLight.intensity = THREE.MathUtils.lerp(dawnBaseLight.bounce, 0.2, p);
+    fireflyMat.opacity = THREE.MathUtils.lerp(0.86, 0.1, p);
+  }
+
   function update(t, dt, highlightIndex, playerPosition = null, grassActors = []) {
     gardenGrass.update(t, dt, grassActors);
     bedrooms.update(t);
@@ -2155,6 +2212,7 @@ export function buildWorld(scene, camera) {
     setDedication,
     burstHearts,
     update,
+    setDawn,
     dispose,
     hallLights,
     heartWindow,

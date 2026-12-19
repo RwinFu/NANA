@@ -496,7 +496,7 @@ if (renderer) {
   renderer.sortObjects = false;
 
   world = buildWorld(scene, camera);
-  gothicNight = edition.id === 'nocturnal-think' ? addGothicNight(scene) : null;
+  gothicNight = edition.id === 'nocturnal-think' ? addGothicNight(scene, world, audio) : null;
   candleShow = edition.id === 'nocturnal-think' ? createCandleShow(scene) : null;
   if (edition.id === 'nocturnal-think') {
     // the cake on its stand in the hall, and the cake stand by the fountain: the couple walks round them
@@ -1219,6 +1219,14 @@ function tapFrame(ndc) {
   raycaster.setFromCamera(ndc, camera);
   // in a memory: the golden frame is the way home, and nothing of the castle is there to be tapped
   if (trips?.active) return trips.tap(raycaster);
+  if (edition.id === 'nocturnal-think') {
+    const petted = cats?.pet(raycaster);
+    if (petted) {
+      audio.catPurr(petted === 'barfi' ? 0 : (petted === 'pastil' ? -0.22 : 0.22));
+      toast(petted === 'barfi' ? 'برفی از نوازشت خوشش آمد 🐾' : (petted === 'pastil' ? 'پاستیل از نوازشت خوشش آمد 🐾' : 'پشمک با رضایت خرخر کرد 🐾'), 1900);
+      return true;
+    }
+  }
   const pc = nearbyComputer();
   if (pc && raycaster.intersectObject(pc.screen, false).length) {
     useComputer(pc);
@@ -2092,6 +2100,7 @@ function start(state) {
   if (edition.mouseLook) controls?.lockLook();
   townVisited = false;
   audio.unlock();
+  if (edition.id === 'nocturnal-think') audio.ambience('rain');
   setMusicUi();
 
   // The guest house is not theirs: its HUD keeps the line its page gives it, and never their names.
@@ -2121,6 +2130,9 @@ function start(state) {
   }, 900);
   const touchHint = edition.stickLeft ? 'با جوی‌استیک سمت چپ راه برو · با انگشت راست صفحه رو بکش تا دوربین بچرخه' : 'با جوی‌استیک پایین صفحه حرکت کن';
   toast(coarse ? touchHint : 'با W A S D حرکت کن و با E نزدیک قاب‌ها بشو', 4200);
+  if (edition.id === 'nocturnal-think') {
+    window.setTimeout(() => toast('برفی و پشمک همراهتان می‌آیند؛ نزدیکشان شوید و رویشان بزنید تا نوازش شوند 🐾', 3600), 4500);
+  }
 }
 
 store.subscribe((state) => {
@@ -2298,6 +2310,7 @@ function placeBirds(dt) {
 }
 
 const clock = new THREE.Clock();
+const audioForward = new THREE.Vector3();
 // The castle entrance, see buildWorld (the front doors are centred on this z)
 const DOOR_Z = 0.12;
 let lastDoorZ = null;
@@ -2325,7 +2338,7 @@ function frame() {
       return;
     }
   }
-  gothicNight?.update(dt, t);
+  gothicNight?.update(dt, t, started);
 
   if (started) {
     // The letter's camera. While it is moving, or while the letter is open, the follow camera is not
@@ -2461,6 +2474,10 @@ function frame() {
   adaptQuality(dt);
   // the castle's far side of the front doorway, only as much of it as can be seen through it (src/zone-cull.js)
   if (!trips?.scene) zoneCull?.update();
+  if (started) {
+    camera.getWorldDirection(audioForward);
+    audio.setListener(camera.position, audioForward, camera.up);
+  }
   // in a memory, the place is its own scene (its own sky, light and fog): the castle is not drawn at all
   if (trips?.scene) renderer.render(trips.scene, camera);
   else if (frameCost) frameCost.measureDraw(() => renderer.render(scene, camera), frameStart);

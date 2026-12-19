@@ -237,6 +237,25 @@ export function createCats(scene, hero, { butterflies = () => [], frames = [] } 
       cat.attentive = seated || cat.state === 'stalk' || cat.state === 'chase' || cat.nearPerson;
       cat.crouch = 0;
       cat.hop = 0;
+      if (cat.state === 'petting') {
+        cat.timer -= dt;
+        cat.root.position.copy(cat.pos);
+        cat.root.rotation.y = cat.yaw;
+        animateCat(cat, dt, t, 0, cat.idx);
+        // A small head lean, slow blinks, and a raised, softly waving tail make the touch feel acknowledged.
+        cat.head.rotation.x = -0.2 + Math.sin(t * 5.2 + cat.idx) * 0.035;
+        cat.head.rotation.y = Math.sin(t * 2.4 + cat.idx) * 0.12;
+        cat.tail.rotation.x = -1.18;
+        cat.tail.rotation.y = Math.sin(t * 5.1 + cat.idx) * 0.38;
+        cat.tailMiddle.rotation.z = Math.sin(t * 6.1 + cat.idx) * 0.24;
+        cat.tailTip.rotation.z = Math.sin(t * 7.2 + cat.idx) * 0.28;
+        if (cat.timer <= 0) {
+          cat.state = 'follow';
+          cat.cooldown = 1.8;
+          cat.lookAngle = null;
+        }
+        continue;
+      }
       if (seated) {
         const other = list.length > 1 ? list[1 - cat.idx] : null;
         const phase = catPlayPhase(playTime);
@@ -458,6 +477,30 @@ export function createCats(scene, hero, { butterflies = () => [], frames = [] } 
     }
   }
 
-  // building them is not done at start-up; `warm()` lets a caller pay for it at a chosen moment
-  return { update, group, warm: () => buildCats() };
+  // Raycast the visible cat models so a click/tap can give one a brief, affectionate reaction.
+  function pet(raycaster, maxDistance = 9) {
+    if (!group.visible || !raycaster) return null;
+    const list = buildCats();
+    const hits = raycaster.intersectObjects(group.children, true);
+    const hit = hits.find((item) => item.distance <= maxDistance);
+    if (!hit) return null;
+    let root = hit.object;
+    while (root.parent && root.parent !== group) root = root.parent;
+    const cat = list.find((item) => item.root === root);
+    if (!cat || !cat.root.visible) return null;
+    if (cat.guide) guidedTargets.delete(cat.guide.key);
+    cat.guide = null;
+    cat.target = null;
+    cat.state = 'petting';
+    cat.timer = 3.2;
+    cat.lie = 0;
+    cat.crouch = 0;
+    cat.hop = 0;
+    cat.attentive = true;
+    cat.cooldown = 2.5;
+    return cat.key;
+  }
+
+  // Building them is not done at start-up; warm() lets a caller pay for it at a chosen moment.
+  return { update, group, warm: () => buildCats(), pet };
 }

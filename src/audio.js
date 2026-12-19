@@ -89,7 +89,7 @@ export function createAudio() {
   }
 
   // A short burst of filtered noise: the body of every non-tonal effect here.
-  function noiseBurst(when, duration, freq, volume, q = 1) {
+  function noiseBurst(when, duration, freq, volume, q = 1, destination = sfx) {
     const src = ctx.createBufferSource();
     src.buffer = noiseBuffer();
     const band = ctx.createBiquadFilter();
@@ -100,7 +100,8 @@ export function createAudio() {
     gain.gain.setValueAtTime(0.0001, when);
     gain.gain.exponentialRampToValueAtTime(volume, when + duration * 0.2);
     gain.gain.exponentialRampToValueAtTime(0.0001, when + duration);
-    src.connect(band); band.connect(gain); gain.connect(sfx);
+    src.connect(band); band.connect(gain); gain.connect(destination);
+    src.loop = duration > 0.95;
     src.start(when, 0, duration + 0.02);
     src.stop(when + duration + 0.04);
   }
@@ -209,6 +210,26 @@ export function createAudio() {
       ensureSong();
       if (musicOn && !songActive) startLoop();
     },
+    // Keep the 3D sound listener aligned with the actual game camera.
+    setListener(position, forward, up = { x: 0, y: 1, z: 0 }) {
+      if (!ctx || !position || !forward) return;
+      const listener = ctx.listener;
+      const now = ctx.currentTime;
+      if (listener.positionX) {
+        listener.positionX.setTargetAtTime(position.x, now, 0.045);
+        listener.positionY.setTargetAtTime(position.y, now, 0.045);
+        listener.positionZ.setTargetAtTime(position.z, now, 0.045);
+        listener.forwardX.setTargetAtTime(forward.x, now, 0.045);
+        listener.forwardY.setTargetAtTime(forward.y, now, 0.045);
+        listener.forwardZ.setTargetAtTime(forward.z, now, 0.045);
+        listener.upX.setTargetAtTime(up.x, now, 0.045);
+        listener.upY.setTargetAtTime(up.y, now, 0.045);
+        listener.upZ.setTargetAtTime(up.z, now, 0.045);
+      } else if (listener.setPosition) {
+        listener.setPosition(position.x, position.y, position.z);
+        listener.setOrientation(forward.x, forward.y, forward.z, up.x, up.y, up.z);
+      }
+    },
     setMusic(on) {
       musicOn = on;
       if (songActive) {
@@ -251,6 +272,66 @@ export function createAudio() {
       const t = context.currentTime;
       tone(freq, t, 0.9, 0.22, sfx);
       tone(freq * 1.5, t + 0.09, 1.1, 0.12, sfx);
+    },
+    // Distant thunder uses a real Web Audio PannerNode, so its rumble comes from a position in the garden.
+    thunder(x = 0, y = 12, z = -18, delay = 0.55) {
+      const context = ensureContext();
+      if (!context) return;
+      if (context.state === 'suspended') context.resume();
+      const when = context.currentTime + Math.max(0, delay);
+      const spatial = context.createPanner ? context.createPanner() : context.createStereoPanner();
+      if (spatial.panningModel) spatial.panningModel = 'HRTF';
+      if (spatial.distanceModel) spatial.distanceModel = 'inverse';
+      if ('refDistance' in spatial) spatial.refDistance = 5;
+      if ('maxDistance' in spatial) spatial.maxDistance = 90;
+      if ('rolloffFactor' in spatial) spatial.rolloffFactor = 1.15;
+      if (spatial.positionX) {
+        spatial.positionX.setValueAtTime(x, when);
+        spatial.positionY.setValueAtTime(y, when);
+        spatial.positionZ.setValueAtTime(z, when);
+      } else if (spatial.setPosition) spatial.setPosition(x, y, z);
+      else if (spatial.pan) spatial.pan.setValueAtTime(Math.max(-1, Math.min(1, x / 24)), when);
+      spatial.connect(sfx);
+      noiseBurst(when, 4.2, 92, 0.26, 0.28, spatial);
+      noiseBurst(when + 0.08, 2.8, 245, 0.11, 0.5, spatial);
+      const sub = context.createOscillator();
+      const subGain = context.createGain();
+      sub.type = 'sine';
+      sub.frequency.setValueAtTime(58, when);
+      sub.frequency.exponentialRampToValueAtTime(29, when + 3.2);
+      subGain.gain.setValueAtTime(0.0001, when);
+      subGain.gain.exponentialRampToValueAtTime(0.12, when + 0.18);
+      subGain.gain.exponentialRampToValueAtTime(0.0001, when + 3.7);
+      sub.connect(subGain).connect(spatial);
+      sub.start(when); sub.stop(when + 3.8);
+    },
+    // A short, close purr for the house cats; it stays audible even with the music muted.
+    catPurr(pan = 0) {
+      const context = ensureContext();
+      if (!context) return;
+      if (context.state === 'suspended') context.resume();
+      const when = context.currentTime;
+      const spatial = context.createStereoPanner ? context.createStereoPanner() : context.createGain();
+      if ('pan' in spatial) spatial.pan.setValueAtTime(Math.max(-1, Math.min(1, pan)), when);
+      spatial.connect(sfx);
+      const src = context.createBufferSource();
+      src.buffer = noiseBuffer();
+      src.loop = true;
+      const filter = context.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.value = 170;
+      const gain = context.createGain();
+      gain.gain.setValueAtTime(0.0001, when);
+      gain.gain.exponentialRampToValueAtTime(0.055, when + 0.16);
+      gain.gain.exponentialRampToValueAtTime(0.0001, when + 1.25);
+      const tremolo = context.createOscillator();
+      const depth = context.createGain();
+      tremolo.frequency.value = 24;
+      depth.gain.value = 0.018;
+      tremolo.connect(depth).connect(gain.gain);
+      src.connect(filter).connect(gain).connect(spatial);
+      src.start(when); src.stop(when + 1.3);
+      tremolo.start(when); tremolo.stop(when + 1.3);
     },
     shutter() {
       const context = ensureContext();
@@ -800,6 +881,24 @@ export function createAudio() {
       } else if (kind === 'fog') {
         bed('lowpass', 700, 0.4, 0.07, 0.5);
         every(1.6, 4.5, (w) => tone(1700 + Math.random() * 1100, w, 0.18, 0.018, gain));
+      } else if (kind === 'rain') {
+        // A close, soft rain bed: low roof-and-leaf wash, with a finer hiss above it.
+        bed('lowpass', 1450, 0.45, 0.12, 0.28);
+        bed('highpass', 3200, 0.35, 0.035, 0.22);
+        every(0.16, 0.42, (w) => {
+          const drop = context.createBufferSource();
+          drop.buffer = noiseBuffer();
+          const filter = context.createBiquadFilter();
+          filter.type = 'bandpass';
+          filter.frequency.value = 1900 + Math.random() * 1700;
+          filter.Q.value = 1.4;
+          const g = context.createGain();
+          g.gain.setValueAtTime(0.0001, w);
+          g.gain.exponentialRampToValueAtTime(0.006 + Math.random() * 0.006, w + 0.008);
+          g.gain.exponentialRampToValueAtTime(0.0001, w + 0.055);
+          drop.connect(filter); filter.connect(g); g.connect(gain);
+          drop.start(w); drop.stop(w + 0.07);
+        });
       } else if (kind === 'birds') {
         bed('lowpass', 900, 0.3, 0.035, 0.6);
         every(1.2, 3.8, (w) => {

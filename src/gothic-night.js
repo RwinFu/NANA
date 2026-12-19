@@ -1,9 +1,9 @@
 // The gothic night of the nocturnal birthday house: what sits around the castle and over it.
 //
 // Only the nocturnal edition calls `addGothicNight` (see src/main.js). It adds, in one place:
-//   - a storm that flashes now and then (a short cold lightning bloom over the whole scene),
-//   - a deep snowfall in three layers (far flakes, near flakes that gust, and frost glints on the ground),
-//   - white snow caps on the bare branches,
+//   - a storm that flashes now and then, with delayed, stereo-spatialised thunder,
+//   - a layered night rain, wet stone and puddles that catch the garden lights,
+//   - drifting ground mist between the trees,
 //   - a faint aurora behind the castle, moving slowly through violet and teal,
 //   - violet-blue torches with flickering flames beside the garden path,
 //   - bare, gnarled trees along the garden edges,
@@ -16,9 +16,10 @@
 import * as THREE from 'three';
 import { LAYOUT } from './world.js';
 
-// Budget for the whole snowfall. Kept as numbers so tests/gothic-night.test.js can hold them.
-export const SNOW_LAYERS = Object.freeze({ far: 2600, near: 240, glints: 520 });
-const SNOW_BOX = { x: 26, yTop: 18, zNear: 28, zFar: -30 };
+// One combined far/near rain budget, kept low enough for mobile GPUs.
+export const RAIN_LAYERS = Object.freeze({ far: 640, near: 240 });
+export const DAWN_TIMING = Object.freeze({ waitSeconds: 360, transitionSeconds: 180 });
+const WEATHER_BOX = { x: 26, yTop: 18, zNear: 28, zFar: -30 };
 
 function glowTexture(inner, outer) {
   const c = document.createElement('canvas');
@@ -36,7 +37,7 @@ function glowTexture(inner, outer) {
 }
 
 // A gnarled tree with no leaves: a tapered trunk and branches that split, shorter each time.
-function bareTree(seed, snowCapGeo, snowCapMat) {
+function bareTree(seed) {
   const group = new THREE.Group();
   const bark = new THREE.MeshStandardMaterial({ color: '#2b2330', roughness: 0.95 });
   let s = seed;
@@ -49,14 +50,7 @@ function bareTree(seed, snowCapGeo, snowCapMat) {
     geo.translate(0, len / 2, 0);
     const m = new THREE.Mesh(geo, bark);
     parent.add(m);
-    if (depth <= 0) {
-      // a soft cap of snow on the last twig
-      const cap = new THREE.Mesh(snowCapGeo, snowCapMat);
-      cap.position.y = len;
-      cap.scale.set(1.5 + radius * 6, 0.45, 1.5 + radius * 6);
-      parent.add(cap);
-      return;
-    }
+    if (depth <= 0) return;
     for (let i = 0; i < 2 + (depth > 2 ? 1 : 0); i += 1) {
       const branch = new THREE.Group();
       branch.position.y = len * (0.7 + 0.25 * rnd());
@@ -66,11 +60,6 @@ function bareTree(seed, snowCapGeo, snowCapMat) {
     }
   };
   limb(group, 3.2, 0.2, 3);
-  // a crown of snow along the trunk's top
-  const crown = new THREE.Mesh(snowCapGeo, snowCapMat);
-  crown.position.y = 3.2;
-  crown.scale.set(0.9, 0.35, 0.9);
-  group.add(crown);
   return group;
 }
 
@@ -79,75 +68,144 @@ export const GARDEN_SOLIDS = Object.freeze([
   { x: LAYOUT.fountainSquare.x + 2.1, z: LAYOUT.fountainSquare.z + 0.6, r: 0.6, h: 1.4 },
 ]);
 
-export function addGothicNight(scene) {
+export function addGothicNight(scene, world = null, audio = null) {
   const disposables = [];
   const track = (o) => {
     disposables.push(o);
     return o;
   };
+  const sceneObjects = [];
+  const addToScene = (...objects) => {
+    scene.add(...objects);
+    sceneObjects.push(...objects);
+  };
 
   // ---- 1. storm: a cold ambient flash that blooms and fades ----------------------------------
   const flash = new THREE.AmbientLight('#dfe6ff', 0);
   flash.userData.noDim = true; // the candle show's hall dimming leaves the storm alone
-  scene.add(flash);
+  addToScene(flash);
   let nextFlash = 6;
   let flashLevel = 0;
   let flashTime = 0;
+  let activeElapsed = 0;
+  let dawnProgress = 0;
+  const smoothstep = (value) => {
+    const k = THREE.MathUtils.clamp(value, 0, 1);
+    return k * k * (3 - 2 * k);
+  };
 
-  // ---- 4. snow: far flakes, near gusting flakes, and frost glints on the ground ----------------
-  const flakeTex = track(glowTexture('rgba(255,255,255,1)', 'rgba(232,238,255,0.55)'));
-  const makeFlakes = (count, minSpeed, spread) => {
-    const pos = new Float32Array(count * 3);
+  // ---- 2. rain, wet ground and low drifting mist ---------------------------------------------
+  const makeRainLayer = (count, minSpeed, speedSpread, minLength, lengthSpread) => {
+    const pos = new Float32Array(count * 6);
     const speed = new Float32Array(count);
+    const length = new Float32Array(count);
+    const x = new Float32Array(count);
+    const y = new Float32Array(count);
+    const z = new Float32Array(count);
     for (let i = 0; i < count; i += 1) {
-      pos[i * 3] = (Math.random() * 2 - 1) * SNOW_BOX.x;
-      pos[i * 3 + 1] = Math.random() * SNOW_BOX.yTop;
-      pos[i * 3 + 2] = SNOW_BOX.zFar + Math.random() * (SNOW_BOX.zNear - SNOW_BOX.zFar);
-      speed[i] = minSpeed + Math.random() * spread;
+      x[i] = (Math.random() * 2 - 1) * WEATHER_BOX.x;
+      y[i] = Math.random() * WEATHER_BOX.yTop;
+      z[i] = WEATHER_BOX.zFar + Math.random() * (WEATHER_BOX.zNear - WEATHER_BOX.zFar);
+      speed[i] = minSpeed + Math.random() * speedSpread;
+      length[i] = minLength + Math.random() * lengthSpread;
+      const k = i * 6;
+      pos[k] = x[i]; pos[k + 1] = y[i]; pos[k + 2] = z[i];
+      pos[k + 3] = x[i] + 0.035; pos[k + 4] = y[i] - length[i]; pos[k + 5] = z[i];
     }
-    return { pos, speed, count };
+    return { pos, speed, length, x, y, z, count };
   };
-  const far = makeFlakes(SNOW_LAYERS.far, 0.8, 0.5);
-  const near = makeFlakes(SNOW_LAYERS.near, 1.9, 0.9);
-  const flakeLayer = (layer, size, opacity) => {
-    const geo = track(new THREE.BufferGeometry());
-    geo.setAttribute('position', new THREE.BufferAttribute(layer.pos, 3));
-    const mat = track(new THREE.PointsMaterial({
-      color: '#f4f6ff', size, map: flakeTex, transparent: true, opacity, depthWrite: false, sizeAttenuation: true,
+  const makeRainMesh = (layer, opacity) => {
+    const geometry = track(new THREE.BufferGeometry());
+    geometry.setAttribute('position', new THREE.BufferAttribute(layer.pos, 3));
+    const material = track(new THREE.LineBasicMaterial({
+      color: '#c4d6ef', transparent: true, opacity, depthWrite: false,
+      blending: THREE.AdditiveBlending,
     }));
-    const points = new THREE.Points(geo, mat);
-    points.frustumCulled = false;
-    scene.add(points);
-    return { geo, mat, layer };
+    const lines = new THREE.LineSegments(geometry, material);
+    lines.frustumCulled = false;
+    addToScene(lines);
+    return { ...layer, geometry, material, lines };
   };
-  const farLayer = flakeLayer(far, 0.07, 0.75);
-  const nearLayer = flakeLayer(near, 0.22, 0.9);
+  const farRain = makeRainMesh(makeRainLayer(RAIN_LAYERS.far, 7.5, 3.8, 0.12, 0.15), 0.28);
+  const nearRain = makeRainMesh(makeRainLayer(RAIN_LAYERS.near, 12, 6, 0.28, 0.26), 0.56);
 
-  // frost glints: small bright points lying on the garden ground, twinkling through their colour
-  const glintPos = new Float32Array(SNOW_LAYERS.glints * 3);
-  const glintPhase = new Float32Array(SNOW_LAYERS.glints);
-  const glintColor = new Float32Array(SNOW_LAYERS.glints * 3);
-  for (let i = 0; i < SNOW_LAYERS.glints; i += 1) {
-    glintPos[i * 3] = (Math.random() * 2 - 1) * LAYOUT.gardenHalfWidth;
-    glintPos[i * 3 + 1] = 0.04;
-    glintPos[i * 3 + 2] = Math.random() * LAYOUT.gardenDepth;
-    glintPhase[i] = Math.random() * Math.PI * 2;
-  }
-  const glintGeo = track(new THREE.BufferGeometry());
-  glintGeo.setAttribute('position', new THREE.BufferAttribute(glintPos, 3));
-  glintGeo.setAttribute('color', new THREE.BufferAttribute(glintColor, 3));
-  const glintMat = track(new THREE.PointsMaterial({
-    size: 0.12, vertexColors: true, map: flakeTex, transparent: true, opacity: 0.9, depthWrite: false,
-    blending: THREE.AdditiveBlending,
+  // Broad, soft sprites make the mist read as moving ribbons between tree trunks rather than a flat fog wall.
+  const mistCanvas = document.createElement('canvas');
+  mistCanvas.width = 256; mistCanvas.height = 96;
+  const mistCtx = mistCanvas.getContext('2d');
+  const mistGradient = mistCtx.createRadialGradient(128, 48, 8, 128, 48, 126);
+  mistGradient.addColorStop(0, 'rgba(220,226,245,0.34)');
+  mistGradient.addColorStop(0.42, 'rgba(196,204,229,0.18)');
+  mistGradient.addColorStop(1, 'rgba(180,190,220,0)');
+  mistCtx.fillStyle = mistGradient; mistCtx.fillRect(0, 0, 256, 96);
+  const mistTexture = track(new THREE.CanvasTexture(mistCanvas));
+  mistTexture.colorSpace = THREE.SRGBColorSpace;
+  const fogBanks = [];
+  [[-5.8, 5.5], [5.4, 8.5], [-4.6, 13.5], [5.8, 17.5], [-6.2, 22], [3.8, 24.5]].forEach(([x, z], i) => {
+    const material = track(new THREE.SpriteMaterial({
+      map: mistTexture, color: '#c3c6df', transparent: true, opacity: 0.2,
+      depthWrite: false, fog: false, blending: THREE.NormalBlending,
+    }));
+    const sprite = new THREE.Sprite(material);
+    sprite.position.set(x, 0.7 + (i % 3) * 0.18, z);
+    sprite.scale.set(17 + (i % 2) * 3, 3.2 + (i % 3) * 0.45, 1);
+    addToScene(sprite);
+    fogBanks.push({ sprite, x, z, phase: i * 1.7, baseOpacity: 0.2 });
+  });
+
+  // Rain-darkened puddles and long, soft highlights reflect the lamps and lightning on the path.
+  const puddleGeo = track(new THREE.CircleGeometry(1, 28));
+  const puddleMat = track(new THREE.MeshPhysicalMaterial({
+    color: '#56677f', metalness: 0.38, roughness: 0.16, clearcoat: 1, clearcoatRoughness: 0.08,
+    transparent: true, opacity: 0.42, depthWrite: false, side: THREE.DoubleSide,
   }));
-  const glints = new THREE.Points(glintGeo, glintMat);
-  glints.frustumCulled = false;
-  scene.add(glints);
+  const reflectionGeo = track(new THREE.PlaneGeometry(0.82, 0.12));
+  const reflectionTex = track(glowTexture('rgba(255,232,202,0.78)', 'rgba(145,178,225,0.16)'));
+  const reflectionMat = track(new THREE.MeshBasicMaterial({
+    map: reflectionTex, color: '#b8cbed', transparent: true, opacity: 0.34,
+    depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+  }));
+  const puddleSpots = [];
+  for (let i = 0; i < 8; i += 1) {
+    puddleSpots.push({ x: 0.55 * Math.sin(i * 2.17) + 0.18, z: 2.5 + i * 2.75, y: 0.084, rx: 0.42 + (i % 3) * 0.1, rz: 0.22 + (i % 2) * 0.08 });
+  }
+  const square = LAYOUT.fountainSquare;
+  puddleSpots.push(
+    { x: square.x - 3.1, z: square.z - 1.8, y: 0.027, rx: 0.72, rz: 0.34 },
+    { x: square.x + 2.8, z: square.z - 1.1, y: 0.027, rx: 0.62, rz: 0.3 },
+    { x: square.x - 1.9, z: square.z + 2.6, y: 0.027, rx: 0.58, rz: 0.28 },
+    { x: square.x + 3.3, z: square.z + 2.2, y: 0.027, rx: 0.66, rz: 0.32 },
+  );
+  const puddles = new THREE.InstancedMesh(puddleGeo, puddleMat, puddleSpots.length);
+  const reflections = new THREE.InstancedMesh(reflectionGeo, reflectionMat, puddleSpots.length);
+  const puddleDummy = new THREE.Object3D();
+  puddleSpots.forEach((spot, i) => {
+    puddleDummy.position.set(spot.x, spot.y, spot.z);
+    puddleDummy.rotation.set(-Math.PI / 2, 0, (i % 3) * 0.24);
+    puddleDummy.scale.set(spot.rx, spot.rz, 1);
+    puddleDummy.updateMatrix(); puddles.setMatrixAt(i, puddleDummy.matrix);
+    puddleDummy.position.y = spot.y + 0.007;
+    puddleDummy.scale.set(spot.rx * 0.9, 0.085 + (i % 2) * 0.025, 1);
+    puddleDummy.updateMatrix(); reflections.setMatrixAt(i, puddleDummy.matrix);
+  });
+  puddles.instanceMatrix.needsUpdate = true;
+  reflections.instanceMatrix.needsUpdate = true;
+  addToScene(puddles, reflections);
+  const rippleGeo = track(new THREE.TorusGeometry(0.13, 0.006, 5, 24));
+  const ripples = [];
+  [1, 4, 7, 9].forEach((spotIndex, i) => {
+    const material = track(new THREE.MeshBasicMaterial({ color: '#c5d8f0', transparent: true, opacity: 0.18, depthWrite: false }));
+    const ring = new THREE.Mesh(rippleGeo, material);
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.set(puddleSpots[spotIndex].x, puddleSpots[spotIndex].y + 0.012, puddleSpots[spotIndex].z);
+    addToScene(ring);
+    ripples.push({ ring, phase: i * 0.23 });
+  });
 
   // a faint aurora far behind the castle: a shaded curtain that drifts through violet and teal
   const auroraMat = track(new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
-    uniforms: { uTime: { value: 0 } },
+    uniforms: { uTime: { value: 0 }, uDawn: { value: 0 } },
     vertexShader: `
       varying vec2 vUv;
       void main() {
@@ -156,6 +214,7 @@ export function addGothicNight(scene) {
       }`,
     fragmentShader: `
       uniform float uTime;
+      uniform float uDawn;
       varying vec2 vUv;
       float wave(float x, float t) {
         return sin(x * 3.1 + t) * 0.5 + sin(x * 7.3 - t * 1.7) * 0.25 + sin(x * 13.1 + t * 0.6) * 0.125;
@@ -168,12 +227,13 @@ export function addGothicNight(scene) {
         vec3 teal = vec3(0.25, 0.85, 0.80);
         vec3 col = mix(violet, teal, smoothstep(0.2, 0.8, vUv.x + 0.15 * sin(uTime * 0.4)));
         float fadeEdges = smoothstep(0.0, 0.15, vUv.x) * (1.0 - smoothstep(0.85, 1.0, vUv.x));
-        gl_FragColor = vec4(col * band * shimmer * fadeEdges * 0.55, band * fadeEdges * 0.5);
+        float nightFade = 1.0 - uDawn * 0.98;
+        gl_FragColor = vec4(col * band * shimmer * fadeEdges * 0.55 * nightFade, band * fadeEdges * 0.5 * nightFade);
       }`,
   }));
   const aurora = new THREE.Mesh(track(new THREE.PlaneGeometry(340, 90, 1, 1)), auroraMat);
   aurora.position.set(0, 60, -170);
-  scene.add(aurora);
+  addToScene(aurora);
 
   // ---- 3. violet-blue torches along the garden path ------------------------------------------
   const flameTex = track(glowTexture('rgba(255,255,255,1)', 'rgba(150,120,255,0.55)'));
@@ -196,20 +256,18 @@ export function addGothicNight(scene) {
     flame.position.y = 2.7;
     flame.scale.setScalar(1.6);
     stand.add(flame);
-    scene.add(stand);
+    addToScene(stand);
     torches.push({ flame, phase: i * 1.7 });
   });
 
   // ---- 5. bare trees along the garden edges --------------------------------------------------
   const treeSpots = [[-LAYOUT.gardenHalfWidth + 2.2, 20], [LAYOUT.gardenHalfWidth - 2.2, 22], [-LAYOUT.gardenHalfWidth + 2.6, 4], [LAYOUT.gardenHalfWidth - 2.8, 6]];
-  const capGeo = track(new THREE.SphereGeometry(0.22, 12, 8));
-  const capMat = track(new THREE.MeshStandardMaterial({ color: '#eef2ff', roughness: 0.85 }));
   treeSpots.forEach(([x, z], i) => {
-    const tree = bareTree(31 + i * 97, capGeo, capMat);
+    const tree = bareTree(31 + i * 97);
     tree.position.set(x, 0, z);
     tree.rotation.y = i * 1.3;
     tree.scale.setScalar(1.1 + (i % 2) * 0.25);
-    scene.add(tree);
+    addToScene(tree);
   });
 
   // ---- 6. birthday touch at the fountain square: balloons and a small cake --------------------
@@ -225,19 +283,19 @@ export function addGothicNight(scene) {
       track(new THREE.MeshBasicMaterial({ color: '#cfc6d8' }))
     );
     string.position.set(bx, by / 2, bz);
-    scene.add(string);
+    addToScene(string);
     const ball = new THREE.Mesh(
       track(new THREE.SphereGeometry(0.28, 16, 12)),
       track(new THREE.MeshStandardMaterial({ color: c, roughness: 0.35, metalness: 0.1 }))
     );
     ball.scale.y = 1.2;
     ball.position.set(bx, by + 0.3, bz);
-    scene.add(ball);
+    addToScene(ball);
   });
   // a small stone stand with a cake: two tiers and a gold candle
   const stand = new THREE.Mesh(track(new THREE.CylinderGeometry(0.42, 0.5, 0.9, 12)), track(new THREE.MeshStandardMaterial({ color: '#5a5366', roughness: 0.9 })));
   stand.position.set(sq.x + 2.1, 0.45, sq.z + 0.6);
-  scene.add(stand);
+  addToScene(stand);
   const cakeLower = new THREE.Mesh(track(new THREE.CylinderGeometry(0.36, 0.36, 0.22, 16)), track(new THREE.MeshStandardMaterial({ color: '#f3e2e8', roughness: 0.6 })));
   cakeLower.position.set(sq.x + 2.1, 1.01, sq.z + 0.6);
   const cakeUpper = new THREE.Mesh(track(new THREE.CylinderGeometry(0.24, 0.24, 0.18, 16)), track(new THREE.MeshStandardMaterial({ color: '#b86a8b', roughness: 0.6 })));
@@ -247,14 +305,20 @@ export function addGothicNight(scene) {
   const cakeFlame = new THREE.Sprite(flameMat('#ffd77a'));
   cakeFlame.position.set(sq.x + 2.1, 1.55, sq.z + 0.6);
   cakeFlame.scale.setScalar(0.35);
-  scene.add(cakeLower, cakeUpper, candle, cakeFlame);
+  addToScene(cakeLower, cakeUpper, candle, cakeFlame);
 
   // ---- update ----------------------------------------------------------------------------------
-  function update(dt, t) {
-    // storm: a double flicker, then a long dark wait
-    if (t >= nextFlash) {
+  function update(dt, t, active = false) {
+    if (active) {
+      activeElapsed += dt;
+      dawnProgress = smoothstep((activeElapsed - DAWN_TIMING.waitSeconds) / DAWN_TIMING.transitionSeconds);
+      world?.setDawn?.(dawnProgress);
+    }
+    // Storm flashes become less frequent and stop as the garden reaches dawn.
+    if (dawnProgress < 0.9 && t >= nextFlash) {
       flashTime = t;
       nextFlash = t + 8 + Math.random() * 9;
+      if (active && audio?.thunder) audio.thunder(Math.sin(t * 0.31) * 0.72, 0.55 + Math.random() * 0.9);
     }
     const since = t - flashTime;
     let level = 0;
@@ -265,34 +329,42 @@ export function addGothicNight(scene) {
     flash.intensity = level * 1.4;
     flashLevel = level;
 
-    // wind: a slow base with occasional gusts that push the near flakes sideways
-    const gust = Math.max(0, Math.sin(t * 0.23) * 0.5 + Math.sin(t * 0.61) * 0.3 + 0.2);
-    const drift = (layer, wind) => {
-      const { pos, speed, count } = layer;
-      for (let i = 0; i < count; i += 1) {
-        const k = i * 3;
-        pos[k + 1] -= speed[i] * dt;
-        pos[k] += (wind + Math.sin(t * 0.7 + i) * 0.12) * dt;
-        if (pos[k + 1] < 0) pos[k + 1] = SNOW_BOX.yTop;
-        if (pos[k] > SNOW_BOX.x) pos[k] -= SNOW_BOX.x * 2;
-        else if (pos[k] < -SNOW_BOX.x) pos[k] += SNOW_BOX.x * 2;
+    // The gust is slow and irregular: rain slants with it, while the mist drifts more gently.
+    const gust = Math.sin(t * 0.23) * 0.62 + Math.sin(t * 0.61 + 0.7) * 0.34;
+    const dawn = dawnProgress;
+    const driftRain = (layer, horizontalWind) => {
+      for (let i = 0; i < layer.count; i += 1) {
+        layer.y[i] -= layer.speed[i] * dt;
+        layer.x[i] += horizontalWind * dt + Math.sin(t * 0.8 + i) * 0.018 * dt;
+        if (layer.y[i] < 0) {
+          layer.y[i] = WEATHER_BOX.yTop;
+          layer.x[i] = (Math.random() * 2 - 1) * WEATHER_BOX.x;
+          layer.z[i] = WEATHER_BOX.zFar + Math.random() * (WEATHER_BOX.zNear - WEATHER_BOX.zFar);
+        }
+        if (layer.x[i] > WEATHER_BOX.x) layer.x[i] -= WEATHER_BOX.x * 2;
+        else if (layer.x[i] < -WEATHER_BOX.x) layer.x[i] += WEATHER_BOX.x * 2;
+        const k = i * 6;
+        layer.pos[k] = layer.x[i]; layer.pos[k + 1] = layer.y[i]; layer.pos[k + 2] = layer.z[i];
+        layer.pos[k + 3] = layer.x[i] + horizontalWind * 0.035; layer.pos[k + 4] = layer.y[i] - layer.length[i]; layer.pos[k + 5] = layer.z[i];
       }
+      layer.geometry.attributes.position.needsUpdate = true;
     };
-    drift(far, 0.3 + gust * 0.4);
-    drift(near, 0.6 + gust * 1.6);
-    farLayer.geo.attributes.position.needsUpdate = true;
-    nearLayer.geo.attributes.position.needsUpdate = true;
-
-    // glints: each one twinkles on its own phase, the same white-blue as frost in the moon
-    for (let i = 0; i < SNOW_LAYERS.glints; i += 1) {
-      const b = Math.pow(Math.max(0, Math.sin(t * 2.2 + glintPhase[i])), 6);
-      const k = i * 3;
-      glintColor[k] = 0.35 + 0.65 * b;
-      glintColor[k + 1] = 0.45 + 0.55 * b;
-      glintColor[k + 2] = 0.7 + 0.3 * b;
-    }
-    glintGeo.attributes.color.needsUpdate = true;
-
+    driftRain(farRain, 0.55 + gust * 0.5);
+    driftRain(nearRain, 1.05 + gust * 1.15);
+    farRain.material.opacity = 0.28 * (1 - dawn * 0.42);
+    nearRain.material.opacity = 0.56 * (1 - dawn * 0.42);
+    fogBanks.forEach(({ sprite, x, z, phase, baseOpacity }) => {
+      sprite.position.x = x + Math.sin(t * 0.11 + phase) * 1.7;
+      sprite.position.z = z + Math.cos(t * 0.09 + phase) * 1.25;
+      sprite.position.y = 0.62 + Math.sin(t * 0.22 + phase) * 0.18;
+      sprite.material.opacity = baseOpacity * (1 - dawn * 0.68);
+    });
+    ripples.forEach(({ ring, phase }) => {
+      const pulse = (t * 0.34 + phase) % 1;
+      ring.scale.setScalar(0.5 + pulse * 2.2);
+      ring.material.opacity = (1 - pulse) * 0.18 * (1 - dawn * 0.3);
+    });
+    auroraMat.uniforms.uDawn.value = dawn;
     auroraMat.uniforms.uTime.value = t;
 
     // torches: each flame breathes at its own rhythm
@@ -301,13 +373,15 @@ export function addGothicNight(scene) {
       flame.scale.set(1.6 * f, 1.6 * f * (1 + 0.1 * Math.sin(t * 6 + phase)), 1);
     }
     cakeFlame.scale.setScalar(0.35 * (1 + 0.1 * Math.sin(t * 11)));
-    farLayer.mat.opacity = 0.7 + flashLevel * 0.2;
+    for (const { flame } of torches) flame.material.opacity = 1 - dawnProgress * 0.82;
+    cakeFlame.material.opacity = 1 - dawnProgress * 0.72;
   }
 
   return {
     update,
+    get dawnProgress() { return dawnProgress; },
     dispose() {
-      scene.remove(flash, ...scene.children.filter((o) => disposables.includes(o.geometry)));
+      scene.remove(...sceneObjects);
       disposables.forEach((o) => o.dispose?.());
     },
   };

@@ -1258,6 +1258,10 @@ const TURN_ACCEL = 60; // radians/second squared: the ramp at the start and the 
   function animate(dt, t, moving, airborne = false, cinematic = false) {
     if (alone) { holding = false; danceId = -1; }
     const step = Math.min(dt, 0.05);
+    // The birthday garden has a slow, changing cross-breeze; it moves loose hair and hems without changing navigation.
+    const wind = edition.id === 'nocturnal-think'
+      ? Math.sin(t * 0.21) * 0.035 + Math.sin(t * 0.57 + 1.4) * 0.018
+      : 0;
     // distance walked since the last frame (ignores large jumps such as teleports)
     root.getWorldPosition(rootPos);
     const walked = Math.min(rootPos.distanceTo(prevRoot), 3.6 * step * 1.5);
@@ -1368,8 +1372,8 @@ const TURN_ACCEL = 60; // radians/second squared: the ramp at the start and the 
     skirtPose.scale.x = 1 - 0.38 * rideAmount;
     body.rotation.y = spinAngle + turn * d - headLead * 0.55;
     body.rotation.z = s * 0.025 * amount * walk + m.roll * d + turnSwing * 0.12;
-    skirt.rotation.z = s * 0.05 * amount * walk + m.roll * d * 0.6 + turnSwing * 0.7;
-    skirt.rotation.x = Math.abs(s) * 0.03 * amount * walk - turnSwing * 0.3;
+    skirt.rotation.z = s * 0.05 * amount * walk + m.roll * d * 0.6 + turnSwing * 0.7 + wind * 0.7;
+    skirt.rotation.x = Math.abs(s) * 0.03 * amount * walk - turnSwing * 0.3 + wind * 0.22;
     shoeRest.forEach((x, i) => {
       const fw = phase + i * Math.PI;
       const fi = fd + i * Math.PI;
@@ -1395,7 +1399,7 @@ const TURN_ACCEL = 60; // radians/second squared: the ramp at the start and the 
     handBouquet.rotation.z = -0.33 - 0.10 * flowerPose + Math.sin(t * 0.9) * 0.03 * flowerPose;
     head.rotation.y = Math.sin(t * 0.7) * 0.08 * idle + headLead;
     head.rotation.z = m.roll * 0.5 * d;
-    updateHair(dt, Math.sin(phase) * amount * 0.12 + Math.sin(t * 1.3) * 0.02 * idle + m.roll * d + turnSwing * 1.6);
+    updateHair(dt, Math.sin(phase) * amount * 0.12 + Math.sin(t * 1.3) * 0.02 * idle + m.roll * d + turnSwing * 1.6 + wind * 2.2);
 
     // Boy: legs step in time with hers; knees bend in the forward swing
     legs.forEach((hip, i) => {
@@ -1407,7 +1411,7 @@ const TURN_ACCEL = 60; // radians/second squared: the ramp at the start and the 
       shins[i].rotation.x = THREE.MathUtils.lerp(shins[i].rotation.x, Math.PI * 0.48, sitAmount);
     });
     boyBody.position.y = Math.abs(s) * 0.035 * amount * walk + Math.sin(t * 1.4 + 1) * 0.01 * idle + bounce - 0.06 * sitAmount;
-    boyBody.rotation.z = s * 0.025 * amount * walk + m.roll * d + clamp(-boyVel * 0.045, -0.12, 0.12);
+    boyBody.rotation.z = s * 0.025 * amount * walk + m.roll * d + clamp(-boyVel * 0.045, -0.12, 0.12) + wind * 0.32;
     const wave = waveAmount;
     freeArm.rotation.x = -s * 0.5 * amount * (1 - wave) * walk;
     freeArm.rotation.z = wave * (-2.4 + Math.sin(t * 7) * 0.25) + freeZ * d;
@@ -1436,7 +1440,7 @@ const TURN_ACCEL = 60; // radians/second squared: the ramp at the start and the 
     freeArm.rotation.y = 0;
     legs.forEach((hip) => { hip.rotation.y = 0; hip.rotation.z = 0; });
     if (rideAmount > 0.001) rideNow(rideAmount);
-    updateBirthdayCharacterAnimations(step, t, moving, airborne, dancing, walked / Math.max(step, 1e-4));
+    updateBirthdayCharacterAnimations(step, t, moving, airborne, dancing, walked / Math.max(step, 1e-4), wind);
     if (rideAmount > 0.03 && ride?.bike?.pegs) {
       const tuck = THREE.MathUtils.smoothstep(Math.abs(ride.speed || 0), 1, 21);
       riderPose.seat(birthdayMahshidRig, ride.bike, true, rideAmount, tuck);
@@ -1557,12 +1561,13 @@ const TURN_ACCEL = 60; // radians/second squared: the ramp at the start and the 
     rig.actionName = clip.name;
   }
 
-  function updateBirthdayCharacterRig(rig, clipName, dt, headMotion) {
+  function updateBirthdayCharacterRig(rig, clipName, dt, headMotion, wind = 0) {
     if (!rig?.mixer) return;
     rig.root.position.copy(rig.restPosition);
     // Three skips writes for unchanged tracks. Restore the last sampled clip pose
     // before mixing, so a held key never flashes the bind pose or retains IK.
     for (const [bone, pose] of rig.clipPose) bone.quaternion.copy(pose);
+    for (const item of rig.windBones ?? []) item.bone.quaternion.copy(item.restQuaternion);
     const activeClipName = rig.clips.has(clipName) ? clipName : 'Idle';
     setBirthdayCharacterClip(rig, activeClipName);
     rig.mixer.update(dt);
@@ -1572,9 +1577,18 @@ const TURN_ACCEL = 60; // radians/second squared: the ramp at the start and the 
     if (rig.headBone && headMotion && activeClipName !== 'Wave') {
       rig.headBone.quaternion.multiply(headMotion.quaternion);
     }
+    if (wind) {
+      for (const item of rig.windBones ?? []) {
+        const hair = /hair|braid|ponytail|bang|fringe/i.test(item.name);
+        const sway = hair ? 1 : 0.55;
+        const gust = new THREE.Quaternion().setFromEuler(new THREE.Euler(wind * 0.45 * sway, 0, wind * 0.9 * sway));
+        item.bone.quaternion.multiply(gust);
+      }
+      if (rig.headBone) rig.headBone.rotation.z += wind * 0.12;
+    }
   }
 
-  function updateBirthdayCharacterAnimations(dt, t, moving, airborne, dancing, speed) {
+  function updateBirthdayCharacterAnimations(dt, t, moving, airborne, dancing, speed, wind = 0) {
     if (!birthdayCharacterPair) return;
     // These supplied rigs have Idle, Walk, Run and Wave clips. Use the closest authored movement
     // for jumps/seated pauses instead of asking the mixer for clips the models do not contain.
@@ -1582,8 +1596,8 @@ const TURN_ACCEL = 60; // radians/second squared: the ramp at the start and the 
     const fatemehClip = ride ? 'Idle' : dancing ? 'Wave' : locomotion;
     const mahshidWaves = waveAmount > 0.22 && !moving && !airborne && !dancing && !holding;
     const mahshidClip = ride ? 'Idle' : dancing || mahshidWaves ? 'Wave' : locomotion;
-    updateBirthdayCharacterRig(birthdayFatemehRig, fatemehClip, dt, head);
-    updateBirthdayCharacterRig(birthdayMahshidRig, mahshidClip, dt, boyHead);
+    updateBirthdayCharacterRig(birthdayFatemehRig, fatemehClip, dt, head, wind);
+    updateBirthdayCharacterRig(birthdayMahshidRig, mahshidClip, dt, boyHead, wind);
     root.updateMatrixWorld(true);
   }
 
@@ -1692,6 +1706,9 @@ const TURN_ACCEL = 60; // radians/second squared: the ramp at the start and the 
       root: model,
       restPosition: model.position.clone(),
       bones,
+      windBones: [...bones.entries()]
+        .filter(([key, node]) => node.isBone && /hair|braid|ponytail|bang|fringe|skirt|dress|coat|cloth|cape|hem/i.test(key))
+        .map(([name, bone]) => ({ name, bone, restQuaternion: bone.quaternion.clone() })),
       headBone: bones.get('Head'),
       mixer: gltf.animations.length ? new THREE.AnimationMixer(model) : null,
       clips: new Map(gltf.animations.map((clip) => [clip.name, clip])),

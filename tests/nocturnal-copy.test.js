@@ -64,6 +64,17 @@ test('the birthday character selector uses clear, illustrated portraits instead 
   assert.match(styles, /#person-row \.person-nocturnal\.person-him\[aria-pressed='true'\]/);
 });
 
+
+test('the nocturnal birthday route has one cat for each friend to follow and pet', () => {
+  assert.deepEqual(edition.houseCats, ['barfi', 'ani']);
+  const cats = read('src/cats.js');
+  const main = read('src/main.js');
+  assert.match(cats, /function pet\(raycaster, maxDistance = 9\)/);
+  assert.match(cats, /cat\.state = 'petting'/);
+  assert.match(main, /cats\?\.pet\(raycaster\)/);
+  assert.match(main, /audio\.catPurr/);
+});
+
 test('the birthday page offers friendly hand and dance interactions with birthday-specific copy', () => {
   assert.equal(edition.trips, undefined, 'the memory-trip dialogue and its name fallbacks are not part of this build');
   assert.equal(edition.lantern.storageKey, 'fatemeh-mahshid-birthday-v2:wishes');
