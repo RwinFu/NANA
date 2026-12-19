@@ -88,9 +88,13 @@ export function buildCastleOuter(scene, track, { hallHalfWidth = 3.85, spring = 
     }
     return result;
   };
+  // A private annex replaces the old hall exterior wall for its full depth; the hall wall itself
+  // remains in place and has its own arched doorway cut into it by src/world.js.
+  const westAnnexRanges = privateRooms.filter((entry) => entry.side < 0).map((entry) => ({ door: { z0: entry.z0, z1: entry.z1 } }));
+  const eastAnnexRanges = privateRooms.filter((entry) => entry.side > 0).map((entry) => ({ door: { z0: entry.z0, z1: entry.z1 } }));
   const segments = {
-    1: splitWallPieces([[0.35, -length]], privateRooms.filter((entry) => entry.side > 0)),
-    [-1]: splitWallPieces([[0.35, room.oz1], [room.oz0, -length]], privateRooms.filter((entry) => entry.side < 0)),
+    1: splitWallPieces([[0.35, -length]], eastAnnexRanges),
+    [-1]: splitWallPieces([[0.35, room.oz1], [room.oz0, -length]], westAnnexRanges),
   };
 
   Object.entries(segments).forEach(([key, pieces]) => {
