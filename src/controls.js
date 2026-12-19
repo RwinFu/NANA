@@ -120,7 +120,10 @@ export function isSolid(x, y, z, margin = PLAYER_RADIUS) {
   }
   // Hall side walls and ceiling. The west wall has a doorway into the photo room.
   const R = LAYOUT.room;
-  const throughDoor = x < 0 && z <= R.door.z1 - margin && z >= R.door.z0 + margin && y < R.door.top;
+  const throughPhotoDoor = x < 0 && z <= R.door.z1 - margin && z >= R.door.z0 + margin && y < R.door.top;
+  const throughPrivateDoor = LAYOUT.privateRooms.some((room) => (room.side < 0 ? x < 0 : x > 0)
+    && z <= room.door.z1 - margin && z >= room.door.z0 + margin && y < room.door.top);
+  const throughDoor = throughPhotoDoor || throughPrivateDoor;
   // This band only applies inside the hall (|x| < hall); the photo room beyond the wall has its own walls below.
   const inHall = Math.abs(x) < hall + 0.3;
   if (inHall && z <= 0.2 && z > -len - margin && Math.abs(x) > hall - margin - BOY_REACH && !throughDoor && y < LAYOUT.hallSpring) return true;
@@ -162,6 +165,17 @@ export function isSolid(x, y, z, margin = PLAYER_RADIUS) {
   }
   // The room's ceiling: the camera must not rise above it and look in from the top
   if (inBox && y >= R.height - margin && y < R.height + 0.3) return true;
+  // Each private annex has a single open hall doorway; its other three sides stay solid.
+  for (const room of LAYOUT.privateRooms) {
+    const inRoomBox = x >= room.x0 - margin && x <= room.x1 + margin && z >= room.z0 - margin && z <= room.z1 + margin;
+    if (inRoomBox && y < room.height) {
+      const insideRoom = x >= room.x0 + margin && x <= room.x1 - margin && z >= room.z0 + margin && z <= room.z1 - margin;
+      const atDoor = Math.abs(x - room.innerX) <= margin + 0.1
+        && z >= room.door.z0 + margin && z <= room.door.z1 - margin;
+      if (!insideRoom && !atDoor) return true;
+    }
+    if (inRoomBox && y >= room.height - margin && y < room.height + 0.3) return true;
+  }
   // The lane to town and the square in front of its gate are outside the garden's own limits
   const onLane = inLane(x, z, margin) || inPlaza(x, z, margin);
   // the motorbike track's field and the grass between it and the garden: open ground, but not the lane (whose
@@ -178,7 +192,8 @@ export function isSolid(x, y, z, margin = PLAYER_RADIUS) {
   // It also has to leave the hall alone: the zone starts at z = -1, a step past the doorway, so an
   // exception for the hall is what keeps the front door usable. See src/walk-rules.js.
   const throughFrontDoor = Math.abs(x) < hall + 0.2 && z > -len - margin;
-  if (behindCastleBlocked({ z, y, onLane: onLane || onTrackGround, inHall: throughFrontDoor, inRoom: inBox })) return true;
+  const inPrivateRoom = LAYOUT.privateRooms.some((room) => x >= room.x0 - margin && x <= room.x1 + margin && z >= room.z0 - margin && z <= room.z1 + margin);
+  if (behindCastleBlocked({ z, y, onLane: onLane || onTrackGround, inHall: throughFrontDoor, inRoom: inBox || inPrivateRoom })) return true;
   // A couple of metres either side of the lane are a soft shoulder, nothing more
   if (onLane && y < 2) {
     // ... and the houses that frame it are solid

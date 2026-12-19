@@ -22,6 +22,7 @@ import { castleStone, castleTheme, hallInterior, worldPalette } from './palette.
 import { masonryMap, masonryBump } from './castle-stone.js';
 import { photoImage, startPhotos } from './photo-cache.js';
 import { createSign } from './sign.js';
+import { buildPrivateRoomInteriors } from './private-rooms.js';
 
 // Layout (metres). The garden sits at z > 0, the house front is at z = 0,
 // and the gallery hall runs from z = 0 to z = -40 with the finale at its end.
@@ -42,6 +43,10 @@ export const LAYOUT = {
   // The big envelope standing in front of the heart window at the end of the hall
   envelope: { x: 0, y: 0.6, z: -38.9, w: 3.4, h: 2.2 },
   // The photo room: a bigger chamber west of the gallery hall, in the middle of the hall, entered through a doorway in its west wall.
+  privateRooms: [
+    { id: 'mahshid', name: 'اتاق مهشید', side: -1, x0: -12.0, x1: -4.15, innerX: -4.15, outerX: -12.0, z0: -13.2, z1: -4.8, height: 6.4, door: { z0: -10.55, z1: -7.45, top: 4.9 } },
+    { id: 'fatemeh', name: 'اتاق فاطمه', side: 1, x0: 4.15, x1: 12.0, innerX: 4.15, outerX: 12.0, z0: -13.2, z1: -4.8, height: 6.4, door: { z0: -10.55, z1: -7.45, top: 4.9 } },
+  ],
   room: {
     height: 6.4,
     // Outside faces, including the 0.34 m of masonry built around the room (castle-outer.js); the
@@ -174,6 +179,17 @@ function buildDoorPair({ scene, track, centre, rotY, halfWidth, spring, swing = 
   let ornamentShape;
   if (theme.motif === 'crescent') {
     ornamentShape = crescentShape();
+  } else if (theme.motif === 'gear') {
+    ornamentShape = new THREE.Shape();
+    const teeth = 12;
+    for (let i = 0; i < teeth * 4; i += 1) {
+      const a = (i / (teeth * 4)) * Math.PI * 2;
+      const r = i % 4 < 2 ? 0.32 : 0.25;
+      const x = Math.cos(a) * r;
+      const y = Math.sin(a) * r;
+      if (i === 0) ornamentShape.moveTo(x, y); else ornamentShape.lineTo(x, y);
+    }
+    ornamentShape.closePath();
   } else {
     ornamentShape = new THREE.Shape();
     for (let i = 0; i <= 48; i += 1) {
@@ -743,45 +759,50 @@ export function buildWorld(scene, camera) {
     bumpMap: vaultMat.bumpMap,
     bumpScale: 0.035,
     roughness: 0.88,
+    side: THREE.DoubleSide,
   });
   const wallThickness = 0.3;
-  // Right wall: one solid piece up to the springline of the vault
-  const sideWallGeo = track(boxUV(new THREE.BoxGeometry(wallThickness, SPRING, LAYOUT.hallLength), wallThickness, SPRING, LAYOUT.hallLength, HALL_TILE));
-  const rightWall = new THREE.Mesh(sideWallGeo, wallMat);
-  rightWall.position.set(LAYOUT.hallHalfWidth + wallThickness / 2, SPRING / 2, -LAYOUT.hallLength / 2);
-  scene.add(rightWall);
-  // Left wall: one shape with a round-topped doorway cut into it (the photo room)
   const DR = LAYOUT.room.door;
   const doorR = (DR.z1 - DR.z0) / 2;
   const doorZc = (DR.z0 + DR.z1) / 2;
   const doorSpring = DR.top - doorR;
-  const leftX = -(LAYOUT.hallHalfWidth + wallThickness / 2);
-  // Shape x is -z, so the extruded wall faces the hall after it is turned
-  const wallShape = new THREE.Shape();
-  wallShape.moveTo(-0.2, 0);
-  wallShape.lineTo(-DR.z1, 0);
-  wallShape.lineTo(-DR.z1, doorSpring);
-  for (let i = 0; i <= 24; i += 1) {
-    const a = (i / 24) * Math.PI;
-    wallShape.lineTo(-(doorZc + doorR * Math.cos(a)), doorSpring + doorR * Math.sin(a));
-  }
-  wallShape.lineTo(-DR.z0, 0);
-  wallShape.lineTo(LAYOUT.hallLength, 0);
-  wallShape.lineTo(LAYOUT.hallLength, SPRING);
-  wallShape.lineTo(-0.2, SPRING);
-  wallShape.closePath();
-  const leftWallGeo = track(new THREE.ExtrudeGeometry(wallShape, { depth: wallThickness, bevelEnabled: false }));
-  {
-    // ExtrudeGeometry's UVs are in shape units (metres here). The map is drawn at one tile per
-    // HALL_TILE metres, so divide them down to match the right wall's boxUV.
-    const uv = leftWallGeo.attributes.uv;
+  const privateWest = LAYOUT.privateRooms.find((room) => room.side < 0);
+  const privateEast = LAYOUT.privateRooms.find((room) => room.side > 0);
+  // One shared stone profile cuts all arched openings while keeping the hall's metric masonry UVs.
+  const sideWallGeo = (openings) => {
+    const shape = new THREE.Shape();
+    shape.moveTo(-0.2, 0);
+    [...openings].sort((a, b) => b.z1 - a.z1).forEach((opening) => {
+      const radius = (opening.z1 - opening.z0) / 2;
+      const centre = (opening.z0 + opening.z1) / 2;
+      const spring = opening.top - radius;
+      shape.lineTo(-opening.z1, 0);
+      shape.lineTo(-opening.z1, spring);
+      for (let i = 0; i <= 24; i += 1) {
+        const a = (i / 24) * Math.PI;
+        shape.lineTo(-(centre + radius * Math.cos(a)), spring + radius * Math.sin(a));
+      }
+      shape.lineTo(-opening.z0, 0);
+    });
+    shape.lineTo(LAYOUT.hallLength, 0);
+    shape.lineTo(LAYOUT.hallLength, SPRING);
+    shape.lineTo(-0.2, SPRING);
+    shape.closePath();
+    const geo = track(new THREE.ExtrudeGeometry(shape, { depth: wallThickness, bevelEnabled: false }));
+    const uv = geo.attributes.uv;
     for (let i = 0; i < uv.count; i += 1) uv.setXY(i, uv.getX(i) / HALL_TILE, uv.getY(i) / HALL_TILE);
     uv.needsUpdate = true;
-  }
-  const leftWall = new THREE.Mesh(leftWallGeo, wallMat);
+    return geo;
+  };
+  const leftWall = new THREE.Mesh(sideWallGeo([DR, privateWest.door]), wallMat);
   leftWall.rotation.y = Math.PI / 2;
-  leftWall.position.set(leftX - wallThickness / 2, 0, 0);
+  leftWall.position.set(-LAYOUT.hallHalfWidth - wallThickness, 0, 0);
   scene.add(leftWall);
+  const rightWall = new THREE.Mesh(sideWallGeo([privateEast.door]), wallMat);
+  rightWall.rotation.y = -Math.PI / 2;
+  rightWall.scale.x = -1;
+  rightWall.position.set(LAYOUT.hallHalfWidth + wallThickness, 0, 0);
+  scene.add(rightWall);
 
   // Gold trim around the doorway: jambs up to the springline, and a round gold arch on top
   const doorTrimMat = track(new THREE.MeshStandardMaterial({ color: castleTheme.archMetal, metalness: 0.8, roughness: 0.3, normalMap: giltNormal(4, 1), normalScale: new THREE.Vector2(0.8, 0.8) }));
@@ -806,6 +827,54 @@ export function buildWorld(scene, camera) {
     halfWidth: (DR.z1 - DR.z0) / 2,
     spring: doorSpring,
   });
+  const mahshidDoorTheme = {
+    ...castleTheme, style: 'storybook', motif: 'gear', doorMetal: '#bd8b4e',
+    door: { ...castleTheme.door, leaf: '#292725', panel: '#41352d', glass: '#617b6e', glow: '#e1b46c',
+      glassGlowIntensity: 0.46, heart: '#c28a4c', heartGlow: '#7c4828', heartGlowIntensity: 0.3,
+      bow: '#8e6747', bowGlow: '#5d3c2a', bowGlowIntensity: 0.18, jewel: '#d8b06c', jewelGlow: '#a06b38', jewelGlowIntensity: 0.28 },
+  };
+  const fatemehDoorTheme = {
+    ...castleTheme, style: 'moonlit-gothic', motif: 'crescent', doorMetal: '#d0c7e4',
+    door: { ...castleTheme.door, leaf: '#211a2d', panel: '#30243f', glass: '#9b82c9', glow: '#d9c0ff',
+      glassGlowIntensity: 0.78, heart: '#d8cde9', heartGlow: '#9277ba', heartGlowIntensity: 0.3,
+      bow: '#b7a4d6', bowGlow: '#78628f', bowGlowIntensity: 0.2, jewel: '#f0e8ff', jewelGlow: '#b79de7', jewelGlowIntensity: 0.38 },
+  };
+  const privateRoomDoors = LAYOUT.privateRooms.map((room) => {
+    const radius = (room.door.z1 - room.door.z0) / 2;
+    const centreZ = (room.door.z0 + room.door.z1) / 2;
+    const spring = room.door.top - radius;
+    const x = room.side * (LAYOUT.hallHalfWidth + 0.05);
+    const facing = room.side > 0 ? -Math.PI / 2 : Math.PI / 2;
+    const trimMat = track(new THREE.MeshStandardMaterial({
+      color: room.id === 'fatemeh' ? '#c8bde0' : '#bd8b4e', metalness: 0.82, roughness: 0.28,
+      emissive: room.id === 'fatemeh' ? '#6d578f' : '#63432a', emissiveIntensity: 0.16,
+    }));
+    [room.door.z0, room.door.z1].forEach((z) => {
+      const jamb = new THREE.Mesh(track(new THREE.BoxGeometry(0.1, spring, 0.16)), trimMat);
+      jamb.position.set(x, spring / 2, z); scene.add(jamb);
+    });
+    const arch = new THREE.Mesh(track(new THREE.TorusGeometry(radius, 0.065, 8, 36, Math.PI)), trimMat);
+    arch.rotation.y = facing; arch.position.set(x, spring, centreZ); scene.add(arch);
+    const plaqueCanvas = document.createElement('canvas');
+    plaqueCanvas.width = 640; plaqueCanvas.height = 160;
+    const ctx = plaqueCanvas.getContext('2d');
+    ctx.fillStyle = room.id === 'fatemeh' ? '#241b32' : '#292522';
+    ctx.fillRect(0, 0, 640, 160);
+    ctx.strokeStyle = room.id === 'fatemeh' ? '#c8bde0' : '#bd8b4e';
+    ctx.lineWidth = 9; ctx.strokeRect(12, 12, 616, 136);
+    ctx.fillStyle = '#f5efff'; ctx.font = 'bold 58px Vazirmatn, sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.direction = 'rtl';
+    ctx.fillText(room.name, 320, 80);
+    const texture = track(new THREE.CanvasTexture(plaqueCanvas));
+    texture.colorSpace = THREE.SRGBColorSpace;
+    const plaque = new THREE.Mesh(track(new THREE.PlaneGeometry(1.95, 0.48)), new THREE.MeshBasicMaterial({ map: texture, toneMapped: false }));
+    plaque.position.set(x - room.side * 0.035, 5.3, centreZ); plaque.rotation.y = facing; scene.add(plaque);
+    return buildDoorPair({
+      scene, track, centre: new THREE.Vector3(x, 0, centreZ), rotY: facing,
+      halfWidth: radius, spring, theme: room.id === 'fatemeh' ? fatemehDoorTheme : mahshidDoorTheme, swing: -1,
+    });
+  });
+
 
   // Royal hall decoration: gold ribs across the vault and a gold cornice where the walls meet it
   const hallGold = track(new THREE.MeshStandardMaterial({ color: environment.hall.floorInlay, metalness: 0.8, roughness: 0.3 }));
@@ -940,7 +1009,9 @@ export function buildWorld(scene, camera) {
     spring: LAYOUT.hallSpring,
     length: LAYOUT.hallLength,
     room: LAYOUT.room,
+    privateRooms: LAYOUT.privateRooms,
   });
+  buildPrivateRoomInteriors(scene, track, LAYOUT.privateRooms);
 
   // House front (facade) with the door opening
   // The front wall is ashlar like the rest of the castle, with the map in metres (a 9 m pier and a
@@ -1076,7 +1147,7 @@ export function buildWorld(scene, camera) {
     spring: dh,
     swing: -1, // swings into the hall, away from the garden path
   });
-  const doors = [frontDoor, roomDoor];
+  const doors = [frontDoor, roomDoor, ...privateRoomDoors];
 
   // Door panels (open), warm light spilling through the glass, and dressed stone jambs with metal plinths.
   const jambMat = track(new THREE.MeshStandardMaterial({ color: castleTheme.door.jamb, roughness: 0.5, normalMap: ribbonNormal(8, 1), normalScale: new THREE.Vector2(0.7, 0.7) }));

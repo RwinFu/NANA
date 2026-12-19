@@ -442,6 +442,7 @@ if (renderer) {
     interior: [
       new THREE.Box3(new THREE.Vector3(-LAYOUT.hallHalfWidth, -1, -LAYOUT.hallLength - 0.5), new THREE.Vector3(LAYOUT.hallHalfWidth, LAYOUT.hallHeight + 0.6, 0)),
       new THREE.Box3(new THREE.Vector3(LAYOUT.room.ix0, -1, LAYOUT.room.iz0), new THREE.Vector3(-LAYOUT.hallHalfWidth, LAYOUT.room.height + 0.4, LAYOUT.room.iz1)),
+      ...LAYOUT.privateRooms.map((room) => new THREE.Box3(new THREE.Vector3(room.x0, -1, room.z0), new THREE.Vector3(room.x1, room.height + 0.4, room.z1))),
     ],
     doors: [
       // the front doorway (round-topped: its rectangle holds the arch), and the slot above the front wall, where
@@ -449,6 +450,8 @@ if (renderer) {
       // the gothic door's pointed top reaches higher than the round one: its apex is √3 × half-width above the springline
       { x0: -LAYOUT.doorHalfWidth - 0.05, x1: LAYOUT.doorHalfWidth + 0.05, y0: -0.1, y1: LAYOUT.doorHeight + (edition.id === 'nocturnal-think' ? Math.sqrt(3) : 1) * LAYOUT.doorHalfWidth + 0.1, z: 0 },
       { x0: -LAYOUT.hallHalfWidth - 0.4, x1: LAYOUT.hallHalfWidth + 0.4, y0: 7.9, y1: LAYOUT.hallHeight + 0.8, z: 0 },
+      { axis: 'x', x: -LAYOUT.hallHalfWidth, y0: 0, y1: LAYOUT.room.door.top, z0: LAYOUT.room.door.z0, z1: LAYOUT.room.door.z1 },
+      ...LAYOUT.privateRooms.map((room) => ({ axis: 'x', x: room.side * LAYOUT.hallHalfWidth, y0: 0, y1: room.door.top, z0: room.door.z0, z1: room.door.z1 })),
     ],
   });
   introSparkles = createSparkles(scene);

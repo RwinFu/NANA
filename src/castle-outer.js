@@ -47,7 +47,7 @@ function arrowSlit(parent, dark, surround, x, y, z, facing = 1, rotY = 0) {
   return g;
 }
 
-export function buildCastleOuter(scene, track, { hallHalfWidth = 3.85, spring = 6.15, length = 40, room } = {}) {
+export function buildCastleOuter(scene, track, { hallHalfWidth = 3.85, spring = 6.15, length = 40, room, privateRooms = [] } = {}) {
   const group = new THREE.Group();
   group.name = 'castle-outer';
   scene.add(group);
@@ -77,9 +77,19 @@ export function buildCastleOuter(scene, track, { hallHalfWidth = 3.85, spring = 
   // ---- Side walls ---------------------------------------------------------
   // The hall's own walls run under the roof, so these are the visible outer faces. On the west the
   // memory room takes the middle of the run, and its own walls close that stretch.
+  const splitWallPieces = (pieces, openings) => {
+    const result = [];
+    for (const [za, zb] of pieces) {
+      let cursor = za;
+      const relevant = openings.filter((entry) => entry.door.z1 < cursor && entry.door.z0 > zb).sort((a, b) => b.door.z1 - a.door.z1);
+      for (const entry of relevant) { result.push([cursor, entry.door.z1]); cursor = entry.door.z0; }
+      result.push([cursor, zb]);
+    }
+    return result;
+  };
   const segments = {
-    1: [[0.35, -length]],
-    [-1]: [[0.35, room.oz1], [room.oz0, -length]],
+    1: splitWallPieces([[0.35, -length]], privateRooms.filter((entry) => entry.side > 0)),
+    [-1]: splitWallPieces([[0.35, room.oz1], [room.oz0, -length]], privateRooms.filter((entry) => entry.side < 0)),
   };
 
   Object.entries(segments).forEach(([key, pieces]) => {
@@ -344,6 +354,39 @@ export function buildCastleOuter(scene, track, { hallHalfWidth = 3.85, spring = 
       along: 'x',
       overhangs: { x0: 0.42, x1: 0, z0: 0.42, z1: 0.42 },
       // (with x1 = 0 the east gable and ridge stop 6 cm short of the hall wall)
+    });
+  }
+
+
+  // ---- The two private-room annexes ---------------------------------------
+  // Their hall-side wall is the gallery itself; these three walls and tiled roofs finish the wings.
+  for (const privateRoom of privateRooms) {
+    const H = privateRoom.height, t = 0.34, side = privateRoom.side;
+    const width = privateRoom.x1 - privateRoom.x0, depth = privateRoom.z1 - privateRoom.z0;
+    const xc = (privateRoom.x0 + privateRoom.x1) / 2, zc = (privateRoom.z0 + privateRoom.z1) / 2;
+    const outerWallX = privateRoom.outerX + side * t / 2;
+    stoneBox(group, wallStone, t, H, depth + t * 2, outerWallX, H / 2, zc);
+    stoneBox(group, wallStone, width, H, t, xc, H / 2, privateRoom.z0 - t / 2);
+    stoneBox(group, wallStone, width, H, t, xc, H / 2, privateRoom.z1 + t / 2);
+    stoneBox(group, plinthStone, t + 0.14, plinthTop, depth + t * 2 + 0.14, outerWallX, plinthTop / 2, zc);
+    stoneBox(group, plinthStone, width + 0.14, plinthTop, t + 0.14, xc, plinthTop / 2, privateRoom.z0 - t / 2);
+    stoneBox(group, plinthStone, width + 0.14, plinthTop, t + 0.14, xc, plinthTop / 2, privateRoom.z1 + t / 2);
+    stoneBox(group, trimStone, t + 0.18, 0.14, depth + t * 2, outerWallX, H - 0.24, zc);
+    const wx = outerWallX + side * (t / 2 + 0.035), wy = 3.25;
+    const glass = new THREE.Mesh(new THREE.PlaneGeometry(1.15, 1.75), paneMat);
+    glass.position.set(wx, wy, zc); glass.rotation.y = side > 0 ? Math.PI / 2 : -Math.PI / 2; group.add(glass);
+    const frameX = wx + side * 0.08;
+    stoneBox(group, trimStone, 0.18, 2.05, 0.16, frameX, wy, zc - 0.72);
+    stoneBox(group, trimStone, 0.18, 2.05, 0.16, frameX, wy, zc + 0.72);
+    stoneBox(group, trimStone, 0.2, 0.16, 1.65, frameX, wy - 0.98, zc);
+    stoneBox(group, trimStone, 0.2, 0.16, 1.65, frameX, wy + 0.98, zc);
+    [privateRoom.z0 + 0.9, privateRoom.z1 - 0.9].forEach((z) => {
+      buttress(group, plinthStone, trimStone, privateRoom.outerX, 0, H - 0.4, z, 0.42, 0.56, side);
+    });
+    gableRoof({
+      parent: group, tiles: roomTiles, stone: trimStone, w: width + t * 2, d: depth + t * 2,
+      rise: 1.0, x: xc, y: H + 0.22, z: zc, along: 'x',
+      overhangs: side < 0 ? { x0: 0.42, x1: 0, z0: 0.42, z1: 0.42 } : { x0: 0, x1: 0.42, z0: 0.42, z1: 0.42 },
     });
   }
 
