@@ -67,11 +67,11 @@ function drawPaper(ctx, w, h, fromName, toName, paragraphs) {
 
   ctx.fillStyle = moonlit ? '#e9c38b' : '#9c5b60';
   ctx.font = `700 26px ${FONT}`;
-  ctx.fillText('نامه‌ای از طرف ' + fromName, w / 2, 70);
+  ctx.fillText(edition.letterAuthor ? 'نامه‌ای از شبِ آرزوها' : 'نامه‌ای از طرف ' + fromName, w / 2, 70);
 
   ctx.fillStyle = moonlit ? '#fff0c9' : '#553542';
   ctx.font = `900 58px ${FONT}`;
-  ctx.fillText(`برای ${toName}`, w / 2, 128);
+  ctx.fillText(edition.letterGreeting ?? `برای ${toName}`, w / 2, 128);
 
   ctx.strokeStyle = moonlit ? '#8b6889' : 'rgba(150,104,87,0.2)';
   ctx.lineWidth = 2;
@@ -104,7 +104,7 @@ function drawPaper(ctx, w, h, fromName, toName, paragraphs) {
 
   ctx.fillStyle = moonlit ? '#e9c38b' : '#9c5b60';
   ctx.font = `700 30px ${FONT}`;
-  ctx.fillText(`${edition.letterSignPrefix ?? 'با تمام قلب و وجودم،'} ${fromName}`, w / 2, h - 78);
+  ctx.fillText(`${edition.letterSignPrefix ?? 'با تمام قلب و وجودم،'} ${edition.letterAuthor ? edition.letterAuthor + '.' : fromName}`, w / 2, h - 78);
 }
 
 // The letter's own words, as the sheet draws them: every paragraph, in order. Imported here rather than

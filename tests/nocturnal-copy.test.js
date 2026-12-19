@@ -25,7 +25,7 @@ const birthdayCopy = [
   edition.finaleTitle,
   edition.postcardNames,
   edition.postcardSubtitle,
-  edition.letterSignPrefix,
+  edition.letterGreeting,
   Object.values(edition.interactionCopy),
   edition.danceNames,
   Object.values(edition.lantern),
@@ -39,6 +39,13 @@ const birthdayCopy = [
   [...memories, ...soloMemories].flatMap(({ title, caption, chapter, frame }) => [title, caption, chapter, frame.name]),
   html,
 ].flat(Infinity).filter((value) => typeof value === 'string').join('\n');
+
+test('the final letter alone carries the personal signature, independent of saved names', () => {
+  assert.equal(edition.letterGreeting, 'فاطمه و مهشید عزیزم...');
+  assert.equal(`${edition.letterSignPrefix} ${edition.letterAuthor}.`, 'ساخته شده با عشق؛ ماهان.');
+  assert.equal(letterParagraphs.length, 5);
+  assert.equal(letterParagraphs[3], 'تولدتون مبارک.');
+});
 
 test('birthday-facing copy names Fatemeh and Mahshid without romantic or unrelated-person wording', () => {
   assert.match(birthdayCopy, /فاطمه/);

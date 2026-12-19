@@ -11,7 +11,8 @@ export const edition = {
   hudSubtitle: 'جشن تولد فاطمه و مهشید',
   songUrl: 'the_neighbourhood_sweater_weather 128.mp3', music: { bpm: 76 }, fairyLines: ['تولدتـون مبارک، فاطمه و مهشید!', 'آرزوهای قشنگتون توی این قلعه جا دارن ✨'],
   finaleTitle: 'فاطمه و مهشید، تولدتون مبارک!', postcardSubtitle: 'یادگاریِ جشن تولد · فاطمه و مهشید', postcardFile: 'birthday-card.png',
-  postcardNames: 'فاطمه و مهشید', letterSignPrefix: 'با مهر،', envelopeTheme: 'moonlit-birthday', townGreeting: birthdayTownGreeting,
+  postcardNames: 'فاطمه و مهشید', letterGreeting: 'فاطمه و مهشید عزیزم...',
+  letterSignPrefix: 'ساخته شده با عشق؛', letterAuthor: 'ماهان', envelopeTheme: 'moonlit-birthday', townGreeting: birthdayTownGreeting,
   interactionCopy: {
     bench: 'یه مکثِ دوستانه زیر نورهای باغ ✨',
     holdLabel: 'دست بگیر',
@@ -98,10 +99,11 @@ export const defaults = {
   anniversaryMsg: 'تولدتون مبارک، فاطمه و مهشید! امیدوارم سال تازه پر از خنده، تجربه‌های تازه و روزهای روشن باشه ✨', avatarColor: '#b86a8b',
 };
 export const letterParagraphs = [
-  'فاطمه و مهشید عزیز،',
-  'این خونه‌ی کوچیک رو برای تولدتون ساختم؛ امیدوارم قدم‌زدن بین قاب‌ها و گشت‌وگذار توی باغ، یه خاطره‌ی شیرین براتون بسازه.',
-  'هر کدومتون رو که انتخاب کنید، بازی از نگاه همون شخصیت شروع می‌شه. آماده‌اید؟',
-  'تولدتون مبارک! همیشه بخندید و بدرخشید؛ امیدوارم سال تازه پر از دوستی و اتفاق‌های قشنگ باشه ✨',
+  'این قلعه رو به همراه تک تک احساساتم برای تولدتون ساختم :)',
+  'امیدوارم قدم‌زدن بین قاب‌ها و گشت‌وگذار توی باغ، یه خاطره‌ی شیرین براتون بسازه.',
+  'راستشو بخوام بگم نمیدونم ایده‌ش از کجا شروع شد ولی دوست داشتم چیزی رو خلق کنم که همیشه تو ذهنتون بمونه و براتون لحظات قشنگی رقم بزنه...',
+  'تولدتون مبارک.',
+  'امیدوارم که همیشه بخندید و حالتون خوش باشه و امسال اتفاق‌های خوبی توی زندگی‌تون داشته باشید.',
 ];
 const asset = (file) => assetUrl(`memories/${file}`);
 export const memoryImage = (file) => asset(file);

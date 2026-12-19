@@ -1056,10 +1056,10 @@ $('#finale-photo').addEventListener('click', () => openPostcard());
 
 // Letter (shown after the envelope opens)
 function fillLetter(state) {
-  $('#letter-title').textContent = `برای ${state.toName}`;
+  $('#letter-title').textContent = edition.letterGreeting ?? `برای ${state.toName}`;
   const signaturePrefix = $('#letter-sign-prefix');
   if (signaturePrefix) signaturePrefix.textContent = edition.letterSignPrefix ?? 'با تمام قلب و وجودم،';
-  $('#letter-from-sign').textContent = state.fromName;
+  $('#letter-from-sign').textContent = edition.letterAuthor ? edition.letterAuthor + '.' : state.fromName;
   $('#letter-body').replaceChildren(
     ...letterParagraphs.map((text) => {
       const p = document.createElement('p');
