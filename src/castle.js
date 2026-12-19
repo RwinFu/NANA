@@ -1,3 +1,4 @@
+import { lancetTexture } from './nocturnal-tracery.js';
 import * as THREE from 'three';
 import { castleStone, castleTheme } from './palette.js';
 import { stoneNormal, giltNormal, leadedGlass } from './architecture.js';
@@ -156,10 +157,11 @@ export function buildCastle(scene, track) {
   };
   // A window: a glowing pane, a gold arch above it and a stone sill below it. The frame is built
   // around the origin and turned, so a window can also sit on the side of a round tower.
+  const tracery = gothic ? lancetTexture(track) : null;
   const addWindow = (w, h, x, y, z, rotY = 0, glow = null) => {
     const glass = leadedGlass(2, 3);
     const mat = track(new THREE.MeshStandardMaterial({
-      color: '#120e0c', emissive: (glow ?? dimWin).clone(), emissiveIntensity: 1, emissiveMap: glass.emissiveMap,
+      color: '#120e0c', emissive: (glow ?? dimWin).clone(), emissiveIntensity: gothic ? 1.65 : 1, emissiveMap: tracery ?? glass.emissiveMap,
       normalMap: glass.normalMap, normalScale: new THREE.Vector2(0.7, 0.7), roughness: 0.35, fog: false, side: THREE.DoubleSide,
     }));
     const group = new THREE.Group();

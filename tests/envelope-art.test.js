@@ -113,3 +113,18 @@ test('the anniversary letter is the letter the owner wrote', () => {
   ]);
   assert.ok(!lines.some((line) => line === 'آروین'), 'the signature is not a paragraph');
 });
+
+test('birthday filigree follows the opening flap, while the gold border stays on the pocket', () => {
+  const ordinary = createEnvelopeShell(3.4, 2.2, null, null);
+  const birthday = createEnvelopeShell(3.4, 2.2, null, null, 'moonlit-birthday');
+  assert.equal(ordinary.group.getObjectByName('hinged-filigree'), undefined);
+  const lace = birthday.group.getObjectByName('hinged-filigree');
+  const border = birthday.group.getObjectByName('letter-gilt-border');
+  assert.equal(lace.parent, birthday.flapPivot);
+  assert.equal(border.parent, birthday.group);
+  for (const mesh of [lace, border]) {
+    assert.ok(mesh.geometry.attributes.position.array.every(Number.isFinite));
+  }
+  ordinary.dispose();
+  birthday.dispose();
+});

@@ -1,3 +1,4 @@
+import { crownInlay, doorInlay, frameInlay, stainedGlass, lancetTexture } from './nocturnal-tracery.js';
 import * as THREE from 'three';
 import { weaveRunner, paintSlate } from './nocturnal-hall.js';
 import { edition, memories as memoryList, soloMemories, soloVideo } from './memories.js';
@@ -132,6 +133,7 @@ function buildDoorPair({ scene, track, centre, rotY, halfWidth, spring, swing = 
   group.rotation.y = rotY;
   scene.add(group);
 
+  const ornate = edition.id === 'nocturnal-think';
   const doorTheme = theme.door;
   const leafMat = track(new THREE.MeshStandardMaterial({
     color: doorTheme.leaf, roughness: 0.45, side: THREE.DoubleSide, normalMap: doorNormal(2, 2), normalScale: new THREE.Vector2(0.9, 0.9),
@@ -145,7 +147,7 @@ function buildDoorPair({ scene, track, centre, rotY, halfWidth, spring, swing = 
       color: doorTheme.glass,
       emissive: doorTheme.glow,
       emissiveIntensity: doorTheme.glassGlowIntensity,
-      emissiveMap: hg.emissiveMap,
+      emissiveMap: ornate ? lancetTexture(track) : hg.emissiveMap,
       normalMap: hg.normalMap,
       normalScale: new THREE.Vector2(0.8, 0.8),
       roughness: 0.2,
@@ -268,6 +270,7 @@ function buildDoorPair({ scene, track, centre, rotY, halfWidth, spring, swing = 
       panel.scale.set(p1 - p0, q1 - q0, 0.04);
       panel.position.copy(at(side, (p0 + p1) / 2, (q0 + q1) / 2, 0.09));
       face.add(panel);
+      if (ornate) doorInlay(panel, track);
       piping(face, [[p0, q0], [p1, q0], [p1, q1], [p0, q1]], side, 0.105, 0.025, true, true);
 
       // An arched window that glows, with a gold frame and two gold bars
@@ -282,6 +285,12 @@ function buildDoorPair({ scene, track, centre, rotY, halfWidth, spring, swing = 
       win.absarc(wc, wv1, ww / 2, 0, Math.PI, false);
       win.lineTo(wc - ww / 2, wv0);
       const winGeo = track(new THREE.ShapeGeometry(win, 24));
+      if (ornate) {
+        const { position, uv } = winGeo.attributes;
+        for (let i = 0; i < position.count; i++) {
+          uv.setXY(i, (position.getX(i) - wc) / ww + 0.5, (position.getY(i) - wv0) / (wv1 - wv0 + ww / 2));
+        }
+      }
       winGeo.scale(-side, 1, 1);
       winGeo.translate(0, 0, 0.09);
       face.add(new THREE.Mesh(winGeo, glassMat));
@@ -311,6 +320,7 @@ function buildDoorPair({ scene, track, centre, rotY, halfWidth, spring, swing = 
       crest.scale.x = -side; // mirror the asymmetric crescent so the two faces point toward the centre seam
       crest.position.copy(at(side, R * 0.5, spring + R * 0.42, 0.07));
       face.add(crest);
+      if (ornate) crownInlay(face, side, R, spring, track);
 
       // A pink bow between the lower panel and the window: two loops, a knot and two tails
       const bowV = spring * 0.515;
@@ -891,6 +901,7 @@ export function buildWorld(scene, camera) {
       windowGeo,
       new THREE.MeshBasicMaterial({
         map: canvasTexture(1024, 820, (ctx, w, h) => {
+          if (edition.id === 'nocturnal-think') return stainedGlass(ctx, w, h);
           const g = ctx.createRadialGradient(w / 2, h * 0.55, 40, w / 2, h / 2, w * 0.7);
           g.addColorStop(0, environment.hall.windowCore);
           g.addColorStop(0.6, environment.hall.windowMid);
@@ -1420,6 +1431,7 @@ export function buildWorld(scene, camera) {
       const frameMesh = new THREE.Mesh(frameGeo, frameMat);
       frameMesh.position.z = -0.02;
       group.add(frameMesh);
+      if (edition.id === 'nocturnal-think') markDynamic(frameInlay(frameMesh, track, index));
       const ornamentMat = track(new THREE.MeshStandardMaterial({
         color: memory.frame.glow, metalness: 0.5, roughness: 0.42,
         emissive: memory.frame.glow, emissiveIntensity: 0.08,

@@ -1,3 +1,4 @@
+import { illuminateLetter } from './nocturnal-tracery.js';
 import * as THREE from 'three';
 
 function shape(points) {
@@ -279,7 +280,10 @@ export function createEnvelopeShell(w, h, paperNormal, flapNormal, style = 'stor
     cracks.push(m);
   });
 
-  if (theme.birthdayStamp) addBirthdayStamp(root, w, h, theme, geo, mat);
+  if (theme.birthdayStamp) {
+    illuminateLetter(root, flapPivot, w, h, geo, mat);
+    addBirthdayStamp(root, w, h, theme, geo, mat);
+  }
 
   return {
     group: root,
