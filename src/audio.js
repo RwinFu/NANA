@@ -234,6 +234,16 @@ export function createAudio() {
       song.play().catch(() => {});
       rampSong(0.7, 3.8);
     },
+    // A soft four-chord music-box phrase over the quieted castle loop.
+    endingNote(beat) {
+      if (!musicOn || !ctx) return;
+      const chord = [[196, 246.94, 293.66, 369.99], [146.83, 220, 293.66, 329.63],
+        [164.81, 196, 246.94, 293.66], [130.81, 196, 246.94, 329.63]][Math.floor(beat / 8) % 4];
+      const index = [0, 2, 1, 3, 2, 1, 3, 2][beat % 8];
+      const note = chord[index] * (beat >= 106 && beat < 160 ? 4 : 2);
+      tone(note, ctx.currentTime, 2.2, 0.075, sfx);
+      if (beat % 4 === 0) tone(chord[0], ctx.currentTime, 3, 0.1, sfx);
+    },
     chime(freq = 659.25) {
       const context = ensureContext();
       if (!context) return;

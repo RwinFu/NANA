@@ -13,6 +13,7 @@ import { createFrameCost } from './frame-cost.js';
 import { buildWorld, LAYOUT } from './world.js';
 import { openComputer } from './bedroom-pc.js';
 import { createCouple } from './characters.js';
+import { startEnding } from './birthday-ending.js';
 import { createEnvelope } from './envelope.js';
 import { addSolidProp, createControls, isSolid, setGardenProps, setParkedBike, setSolidOverride, setTrack } from './controls.js';
 import { createTrips } from './memory-trips.js';
@@ -1046,8 +1047,34 @@ function watchLetter() {
   };
 }
 
+let ending = null;
+function playEnding() {
+  if (ending || !started || !envelope || candleShow?.active || trips?.active || riding || glitch) return;
+  releaseLook();
+  controls.setJoystick(0, 0, false);
+  transition = null;
+  if (dom.letter.open) dom.letter.close();
+  ending = startEnding({
+    scene, camera, hero, world, audio, dialog: $('#ending-film'),
+    finish() {
+      ending = null;
+      letterView = null;
+      readEnvelope();
+    },
+  });
+}
+$('#replay-ending')?.addEventListener('click', playEnding);
+
 function openEnvelope() {
-  if (!envelope) return;
+  if (!envelope || ending || envelope.isBusy || letterView) return;
+  if (edition.id === 'nocturnal-think' && !envelope.isOpen) {
+    playEnding();
+    return;
+  }
+  readEnvelope();
+}
+
+function readEnvelope() {
   if (envelope.isOpen) {
     // already opened once: come back to the letter and read it again
     watchLetter();
@@ -2224,6 +2251,14 @@ function frame() {
   if (frameCost) frameCost.end(realDt * 1000);
   if (!renderer) return;
   if (rescueActive) return; // the rescue game is on screen
+  if (ending) {
+    ending.update(Math.min(realDt, 0.5));
+    if (ending) {
+      zoneCull?.update();
+      renderer.render(scene, camera);
+      return;
+    }
+  }
   gothicNight?.update(dt, t);
 
   if (started) {
