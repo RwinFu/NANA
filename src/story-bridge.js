@@ -1,3 +1,4 @@
+import { drawCastleSignal } from './castle-signal.js';
 // The in-game signal becomes a star; its trail blooms across the screen and dissolves into the castle.
 // Coordinates are normalized to the viewport so the same curve survives a resize at hand-off.
 export const STORY_BRIDGE = Object.freeze({
@@ -164,7 +165,7 @@ function drawStoryBloom(ctx, center, width, height, state) {
 
   ctx.save();
   ctx.globalCompositeOperation = 'source-over';
-  ctx.globalAlpha = state.bloomOpacity;
+  ctx.globalAlpha = state.bloomOpacity * .32;
   ctx.fillStyle = light;
   ctx.fillRect(0, 0, width, height);
   ctx.restore();
@@ -242,12 +243,13 @@ export function createStoryBridge({ origin, progress = STORY_BRIDGE.handoffProgr
     const visual = storyBridgeState(p * STORY_BRIDGE.flightSeconds, reducedMotion, progress);
     const center = storyRoutePoint(origin, 1, width, height);
     ctx.clearRect(0, 0, width, height);
+    if (!reducedMotion) drawCastleSignal(ctx,width,height,p * STORY_BRIDGE.flightSeconds);
     drawStoryRoute(ctx, {
       origin, width, height, progress: visual.routeProgress, opacity: visual.routeOpacity, time,
     });
     drawStoryBloom(ctx, center, width, height, visual);
     drawStoryParticles(ctx, center, width, height, visual, time);
-    if (visual.done) dispose();
+    if (visual.done && (reducedMotion || p * STORY_BRIDGE.flightSeconds >= 3.45)) dispose();
   }
 
   resize();

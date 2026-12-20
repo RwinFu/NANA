@@ -2575,7 +2575,9 @@ if (house.rescue && edition.id === 'nocturnal-think') {
     // The golden route begins in the glitch and hands directly into the castle flight.
     onDeparture() {
       audio.unlock();
+      audio.musicLevel(0);
       audio.startSong();
+      window.setTimeout(() => audio.musicLevel(.62), 500);
       setMusicUi();
     },
     onDone(quick, handoff) {

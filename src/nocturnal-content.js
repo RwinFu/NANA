@@ -64,6 +64,7 @@ export const edition = {
     ],
   },
   present: false, stickLeft: true, mouseLook: true, keepPair: true,
+  gameFaces: { her: assetUrl('models/fatemeh-card.jpg'), him: assetUrl('models/mahshid-card.jpg') },
   personImages: { her: assetUrl('memories/fatemeh.jpg'), him: assetUrl('memories/mahshid.jpg') },
   rezaImage: assetUrl('memories/reza.png'), exchangeLogo: assetUrl('memories/tabdeal-logo.png'),
   // The house has one white cat, برفی. The rescue-game entries below are kept only because the rescue module reads them.

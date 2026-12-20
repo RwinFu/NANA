@@ -3016,3 +3016,182 @@ dialog.lantern-sheet {
   box-shadow: 0 2px 8px rgba(14, 12, 35, .32);
   font-size: 20px;
 }
+
+/* Night exchange and local story monitor */
+.chart-duel .duel-top{width:100%;max-width:none}
+.chart-duel .duel-ui{height:100%;overflow:hidden}
+.chart-duel .duel-exchange-nav{background:linear-gradient(95deg,#141925,#11151d);border-bottom:1px solid #ffffff19}
+.chart-duel .duel-market-strip .duel-card{background:#161c28;border:1px solid #ffffff17;border-radius:12px;padding:6px 10px;gap:10px}
+.chart-duel .duel-market-strip .duel-card.is-active-turn{border-color:var(--seat);background:linear-gradient(110deg,#161c28,color-mix(in srgb,var(--seat) 13%,#121623))}
+.chart-duel .portrait-clock{padding:3px;border-radius:50%;background:#ffffff1a;flex:none}
+.chart-duel .is-active-turn .portrait-clock{background:conic-gradient(var(--seat) var(--remaining,360deg),#303441 0)}
+.chart-duel .duel-market-strip .portrait-clock .duel-face{display:block;width:44px;height:44px;border:2px solid #161926;border-radius:50%;object-fit:cover}
+.chart-duel .duel-market-strip .duel-card-foot{font-size:10px}
+.chart-duel .duel-money,.chart-duel [data-pct]{transition:color .22s;font-variant-numeric:tabular-nums}
+.chart-duel .duel-panel{border:1px solid #efcc7f52;background:linear-gradient(145deg,#202634fa,#101521f7);box-shadow:0 20px 70px #0009}
+.chart-duel .duel-panel .candle-emblem{margin:0 auto 6px;width:42px;height:42px;display:grid;place-items:center;border:1px solid #fac96166;border-radius:50%;background:#e8bc5114;color:#ffcf63;font:700 26px sans-serif}
+.chart-duel .duel-panel .duel-keys>div{background:#ffffff06;border-color:#ffffff20}
+.chart-duel .duel-panel .duel-face{object-fit:cover;border-radius:50%}
+.chart-duel .duel-deck.is-active-turn{border-color:var(--seat);box-shadow:inset 0 2px var(--seat)}
+.chart-duel .duel-btn{transition:filter .15s,transform .15s}
+.chart-duel .duel-btn:enabled:hover{filter:brightness(1.16)}
+.chart-duel .duel-btn:enabled:active{transform:scale(.965)}
+.chart-duel .depth-meter{height:4px;background:#ed5972;border-radius:3px;margin:6px 0;flex:none}
+.chart-duel .depth-meter i{display:block;width:var(--ratio);height:100%;background:#33d89a;transition:width .25s;border-inline-end:3px solid #14151a}
+.chart-duel .trade-tape{font:12px/1.65 monospace;overflow:hidden;text-align:center;flex:none;white-space:pre}
+.chart-duel .trade-tape:before{content:'آخرین معاملات';font:600 12px 'Vazirmatn Variable',sans-serif;color:#c6cddd}
+.chart-duel .trade-tape span{display:block;color:#ff8192}
+.chart-duel .trade-tape .bid{color:#65dfb8}
+.chart-duel .is-anomaly i{background:#ff993b!important;box-shadow:0 0 9px #ff993b!important}
+.chart-duel.is-signal-anomaly .duel-book-asks li:last-child{font-size:0;background:#bc8afa2b}
+.chart-duel.is-signal-anomaly .duel-book-asks li:last-child:before{content:'?  ·  7A';font:bold 12px monospace;color:#d9afff}
+.chart-duel .chat-online{font-size:11px;color:#8ef3bf;margin-inline-start:auto}
+.chart-duel .chat-online:before{content:'●';margin:0 5px}
+.chart-duel .signal-time{font-size:11px;color:#a6afc8;float:left}
+.chart-duel .duel-incident{overflow:hidden;touch-action:pan-y}
+.chart-duel .duel-incident-card{min-width:0;max-width:100%;box-sizing:border-box;overflow-x:hidden;overscroll-behavior:contain;touch-action:pan-y}
+.chart-duel .duel-incident .duel-incident-static{opacity:.035}
+.chart-duel .duel-incident .duel-incident-scanlines{opacity:.09}
+.chart-duel .duel-incident:has(.duel-incident-card:not([hidden])) .duel-incident-terminal{filter:blur(4px);opacity:.28}
+.chart-duel .duel-incident .duel-incident-terminal{
+  --beam:#55f9cb;direction:ltr;display:grid;grid-template-columns:26fr 46fr 28fr;
+  grid-template-rows:6fr 39fr 27fr 18fr 10fr;
+  grid-template-areas:'hd hd hd' 'log map ids' 'mem map ids' 'mem wave wave' 'key key key';
+  padding:clamp(7px,1.3vw,26px);gap:clamp(5px,.8vw,15px);box-sizing:border-box;
+  background:radial-gradient(ellipse at 50% 35%,#153140,#080e18 75%);color:var(--beam);
+  transition:opacity .4s,color .4s;animation:open-signal 1.65s both;
+}
+.chart-duel .duel-incident-terminal.matched{background:radial-gradient(ellipse at 50% 35%,#332752,#0e0d1d 76%)}
+.chart-duel .signal-head{grid-area:hd;display:flex;align-items:center;justify-content:space-between;font:bold clamp(11px,1.1vw,18px) monospace}
+.chart-duel .signal-head small{font:12px 'Vazirmatn Variable',sans-serif;color:#bcc8d8}
+.chart-duel .signal-status{color:#ff818a}
+.chart-duel .matched .signal-status{color:#ffe7a3}
+.chart-duel .duel-incident-terminal .duel-terminal-code-pane{
+  display:flex;flex-direction:column;align-items:stretch;gap:6px;min-height:0;min-width:0;
+  background:linear-gradient(#0b1524dd,#070d17ee),repeating-linear-gradient(90deg,#418a8d 0 1px,transparent 1px 24px);
+  border:1px solid #7bb8c047;border-radius:10px;box-shadow:none;padding:clamp(7px,1vw,18px);
+}
+.chart-duel .duel-terminal-code-pane>b{font:600 clamp(10px,1vw,16px)/1.4 monospace;letter-spacing:.07em;padding-bottom:6px;border-bottom:1px solid #76bccb38}
+.chart-duel .duel-terminal-code-pane canvas{position:static;width:100%;height:0;min-height:0;flex:1}
+.chart-duel .duel-incident-terminal .duel-terminal-code-main{grid-area:map}
+.chart-duel .duel-incident-terminal .duel-terminal-code-side{grid-area:log}
+.chart-duel .duel-incident-terminal .duel-terminal-code-lower{grid-area:mem}
+.chart-duel .duel-incident-terminal .signal-scope{grid-area:wave}
+.chart-duel .duel-incident-terminal .signal-id{grid-area:ids}
+.chart-duel .duel-incident-terminal .duel-terminal-code-pattern{grid-area:key}
+.chart-duel .duel-terminal-cursor{display:none}
+.chart-duel .trace-info,.chart-duel .signal-id strong{text-align:center;font:600 clamp(10px,.92vw,16px) monospace;letter-spacing:.05em}
+.chart-duel .signal-events,.chart-duel .duel-terminal-code-lower .duel-terminal-code{margin:0;overflow:hidden;flex:1;font:clamp(10px,1vw,16px)/1.7 monospace;white-space:pre;color:#a1bbd3;text-shadow:none}
+.chart-duel .signal-events{color:#a6f4de;white-space:pre-wrap}
+.chart-duel .signal-pair{flex:1;min-height:0;display:grid;grid-template-rows:repeat(2,minmax(0,1fr));gap:7px}
+.chart-duel .signal-pair div{position:relative;overflow:hidden;display:flex;justify-content:center;min-height:0;background:#8efaff08}
+.chart-duel .signal-pair img{height:100%;object-fit:cover;max-width:100%;filter:grayscale(1) contrast(1.3) brightness(.42);transition:filter .7s}
+.chart-duel .signal-pair div:after{content:'';position:absolute;inset:0;background:linear-gradient(transparent 65%,#080b19eb),repeating-linear-gradient(transparent 0 3px,#0003 3px 4px);border-bottom:2px solid var(--beam);animation:scan-line 2s infinite alternate ease-in-out}
+.chart-duel .signal-pair b{position:absolute;bottom:4%;z-index:1;font:700 clamp(13px,1.2vw,20px) 'Vazirmatn Variable',sans-serif;color:white;text-shadow:0 1px 5px #000}
+.chart-duel .matched .signal-pair img{filter:none}
+.chart-duel .matched .signal-pair div:after{animation:none}
+.chart-duel .signal-id strong{color:#ffe4a0;visibility:hidden}
+.chart-duel .matched .signal-id strong{visibility:visible}
+.chart-duel .duel-incident-terminal:before{content:'';width:var(--scan);height:2px;background:var(--beam);position:absolute;top:0;left:0;box-shadow:0 0 12px var(--beam)}
+@keyframes open-signal{0%,54%{opacity:0;transform:scale(1.08)}100%{opacity:1;transform:none}}
+@keyframes scan-line{from{transform:translateY(-98%)}to{transform:none}}
+@media(max-height:700px),(max-width:1024px){.chart-duel .trade-tape{display:none}}
+@media(max-width:700px){
+ .chart-duel .duel-market-strip .duel-card{padding:4px;gap:5px}
+ .chart-duel .duel-market-strip .portrait-clock .duel-face{width:30px;height:30px}
+ .chart-duel .duel-market-strip .duel-card-foot{font-size:8px}
+ .chart-duel .duel-incident .duel-incident-terminal{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:5fr 36fr 23fr 16fr 10fr 8fr;grid-template-areas:'hd hd' 'map map' 'ids ids' 'log mem' 'wave wave' 'key key'}
+ .chart-duel .signal-pair{grid-template-columns:1fr 1fr;grid-template-rows:minmax(0,1fr)}
+ .chart-duel .signal-pair img{object-fit:contain}
+ .chart-duel .signal-head small{font-size:9px}
+ .chart-duel .trace-info{display:none}
+ .chart-duel .signal-events{font-size:10px;line-height:1.35}
+ .chart-duel .signal-scope{flex-direction:row!important;align-items:center!important}
+ .chart-duel .signal-scope canvas{height:100%!important;width:0!important}
+}
+@media(prefers-reduced-motion:reduce){
+ .chart-duel .duel-incident .duel-incident-terminal,.chart-duel .signal-pair div:after{animation:none}
+}
+.chart-duel .duel-signal-monitor{position:static;background:none;border:0;min-height:0;white-space:nowrap;backdrop-filter:none}
+.chart-duel .duel-exchange-nav{justify-content:space-between}
+.chart-duel .duel-panel{touch-action:pan-y}
+.chart-duel .duel-panel .candle-primary{width:100%;margin:0}
+.chart-duel .duel-panel .candle-copy{font-size:14px;line-height:1.75}
+.chart-duel .duel-panel .duel-keys{grid-template-columns:1fr 1fr}
+.chart-duel .duel-panel .duel-keys>div{min-width:0;display:flex;flex-direction:column;align-items:center;padding:8px;gap:4px}
+.chart-duel .duel-keys>div .duel-face{width:56px;height:56px}
+.chart-duel .duel-panel .duel-keys strong{font-size:17px}
+.chart-duel .duel-book-row{font-size:clamp(10px,.85vw,14px)}
+.chart-duel .duel-book-columns,.chart-duel .duel-orderbook-note{font-size:10px;color:#a6afbf}
+.chart-duel .duel-book-asks li:last-child{display:grid}
+.chart-duel.is-signal-anomaly .duel-book-asks li:last-child span{visibility:hidden}
+.chart-duel .duel-book-row.ask:last-child:before{display:flex;align-items:center;justify-content:center;min-width:40%}
+.chart-duel .duel-incident-card{background:#101425f7}
+.chart-duel .duel-incident.is-static:has(.duel-incident-card:not([hidden])){background:#080b17}
+.chart-duel.is-chart-glitch .duel-incident.is-glitching{opacity:0;animation:none}
+.chart-duel .duel-incident.is-glitching .duel-incident-terminal{animation:none;opacity:0}
+.chart-duel .duel-incident.is-static .duel-incident-terminal{animation-duration:.46s}
+.chart-duel.is-phishing-glitch .duel-ui{animation:market-collapse .95s .25s both}
+@keyframes market-collapse{to{transform:scale(.91) skewX(-5deg);filter:blur(7px);opacity:0}}
+@media(max-height:790px){
+ .chart-duel .duel-panel .candle-emblem,.chart-duel .duel-panel .candle-kicker{display:none}
+ .chart-duel .duel-panel h1{font-size:28px;margin:0}
+ .chart-duel .duel-panel .duel-keys>div{flex-direction:row;flex-wrap:wrap;justify-content:center}
+ .chart-duel .duel-keys>div .duel-face{width:36px;height:36px}
+ .chart-duel .duel-panel .duel-rules{margin:4px 0}
+ .chart-duel .duel-panel .duel-hint{margin-bottom:6px}
+}
+@media(max-width:1024px){
+ .chart-duel .duel-ui:has(.duel-panel:not([hidden])) .duel-orderbook,
+ .chart-duel .duel-ui:has(.duel-panel:not([hidden])) .duel-market-strip,
+ .chart-duel .duel-panel .duel-keys span{display:none}
+ .chart-duel .duel-ui:has(.duel-panel:not([hidden])){grid-template-rows:auto 0 minmax(0,1fr) 0 0}
+ .chart-duel .duel-ui .duel-orderbook{min-height:0;height:175px}
+ .chart-duel .duel-book-asks,.chart-duel .duel-book-bids{grid-template-rows:repeat(3,minmax(0,1fr));min-height:0}
+ .chart-duel .duel-book-asks li:nth-child(-n+2),.chart-duel .duel-book-bids li:nth-child(n+4),.chart-duel .duel-orderbook-note{display:none}
+ .chart-duel .duel-book-asks li:nth-child(n+3){display:grid}
+ .chart-duel .duel-book-columns{font-size:8px}
+ .chart-duel .duel-market-strip .duel-market-quote small{font-size:8px}
+ .chart-duel .duel-exchange-links{display:none}
+ .chart-duel .depth-meter{margin:2px 0}
+}
+@media(max-width:1024px) and (max-height:740px){
+ .chart-duel .duel-ui{grid-template-rows:auto auto minmax(0,1fr) auto auto}
+ .chart-duel .duel-ui .duel-orderbook{height:115px}
+ .chart-duel .duel-book-columns,.chart-duel .duel-orderbook-head,.chart-duel .duel-market-change,.chart-duel .duel-market-volume{display:none}
+ .chart-duel .duel-market-strip{grid-template-columns:1fr 1fr 48px;grid-template-areas:'pair current clock' 'cards cards cards'}
+ .chart-duel .duel-book-row{font-size:9px}
+ .chart-duel .duel-book-mid{min-height:18px}
+}
+@media(max-height:580px){
+ .chart-duel .duel-ui .duel-orderbook,.chart-duel .duel-market-strip .duel-market-quote,.chart-duel .duel-market-pair,.chart-duel .duel-turn:not([hidden]),.chart-duel .duel-deck-head,.chart-duel .duel-chart-toolbar small{display:none}
+ .chart-duel .duel-ui{grid-template-columns:1fr;grid-template-rows:auto 0 minmax(0,1fr) 0 auto}
+ .chart-duel .duel-ui .duel-stage{grid-column:1}
+ .chart-duel .duel-ui .duel-decks{grid-row:5}
+ .chart-duel .duel-market-strip{grid-template-columns:1fr 48px;grid-template-areas:'cards clock'}
+ .chart-duel .duel-buttons{grid-template-columns:repeat(4,1fr)}
+ .chart-duel .duel-panel .candle-primary{position:sticky;bottom:0}
+}
+@media(prefers-reduced-motion:reduce){
+ .chart-duel.is-phishing-glitch .duel-ui,.chart-duel .duel-incident.is-static .duel-incident-terminal{animation:none}
+}
+.chart-duel .duel-book-columns,.chart-duel .duel-book-row{direction:rtl;text-align:right}
+.chart-duel .duel-book-row span{direction:ltr}
+.chart-duel .duel-book-columns span:nth-child(2),.chart-duel .duel-book-row span:nth-child(2){text-align:center}
+.chart-duel .duel-phish-copy>strong{display:flex;align-items:center;text-align:right;direction:rtl;gap:8px;font:700 14px 'Vazirmatn Variable',sans-serif}
+.chart-duel .signal-time{margin-inline-start:auto}
+.chart-duel .duel-phish-body{direction:rtl;padding:14px}
+.chart-duel .duel-phish-copy p{font-size:13px;margin:6px 0 12px}
+.chart-duel .duel-phish-actions button{min-height:44px}
+.chart-duel .duel-incident.is-glitching{background:linear-gradient(130deg,#08162b88,#502450af);animation:signal-tear .84s steps(5) both}
+@keyframes signal-tear{
+  0%{clip-path:inset(20% 0 55%);transform:translateX(-1%)}
+  35%{clip-path:inset(42% 0 5%);transform:translateX(1%)}
+  78%{clip-path:inset(0);transform:none}
+  100%{clip-path:inset(0);background-color:#071322}
+}
+.chart-duel .duel-incident.is-glitching .duel-incident-static{opacity:.23}
+.chart-duel .duel-incident.is-glitching .duel-incident-scanlines{opacity:.19}
+@media(prefers-reduced-motion:reduce){
+ .chart-duel .duel-incident.is-glitching{animation:none}
+}

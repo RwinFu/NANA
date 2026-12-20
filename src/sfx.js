@@ -38,7 +38,7 @@ function tone(c, f0, f1, t0, dur, type, peak) {
 }
 
 // Filtered noise: a breath, a rumble or a crash
-function noise(c, t0, dur, peak, cutoff) {
+function noise(c, t0, dur, peak, cutoff, output=master) {
   const src = c.createBufferSource();
   src.buffer = noiseBuf;
   const filter = c.createBiquadFilter();
@@ -49,11 +49,30 @@ function noise(c, t0, dur, peak, cutoff) {
   gain.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
   src.connect(filter);
   filter.connect(gain);
-  gain.connect(master);
+  gain.connect(output);
   src.start(t0, Math.random() * 0.5, dur + 0.05);
 }
 
 const SOUNDS = {
+  notice(c,t) {
+    tone(c,659,659,t,.18,'sine',.17);
+    tone(c,988,988,t+.09,.26,'sine',.14);
+  },
+  key(c,t) {
+    noise(c,t,.036,.13,2600);
+    tone(c,420,130,t,.044,'triangle',.08);
+  },
+  pulse(c,t) {
+    tone(c,112,48,t,.36,'sine',.48);
+    tone(c,98,46,t+.23,.23,'sine',.32);
+  },
+  interference(c,t) {
+    for(const pan of [-1,1]){
+      const channel=c.createStereoPanner?.();
+      if(channel){channel.pan.value=pan;channel.connect(master);}
+      noise(c,t+(pan+1)*.047,.14,.18,3100,channel||master);
+    }
+  },
   // a bright sparkle when she throws a spark
   spark(c, t) {
     tone(c, 1400, 2100, t, 0.14, 'triangle', 0.22);
