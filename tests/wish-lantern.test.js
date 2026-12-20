@@ -48,8 +48,8 @@ test('the birthday edition has a friendship-focused wish lantern and its own ver
   assert.match(data.label, /با هم/);
   assert.match(data.hint, /فواره/);
   assert.deepEqual(data.lines, [
-    'فاطمه و مهشید، آرزوتون رو به نور بسپارید…',
-    'این ستاره یادآورِ رفاقت و جشن امشب‌تونه ✨',
+    'فاطمه، مهشید، با سه ولش کنین… یه، دو، سه!',
+    'اینم برای همه‌ی عکسایی که هنوز با هم نگرفتین.',
   ]);
   assert.doesNotMatch(JSON.stringify(data), /دانیال|نازنین|عاشق|با عشق/);
   assert.match(read('src/main.js'), /if \(edition\.lantern && \(!house\.person \|\| edition\.keepPair === true\)\)/,

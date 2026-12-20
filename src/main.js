@@ -1,4 +1,3 @@
-import { createCrow } from './crow.js';
 // FIRST: the photos (see preload-photos.js). Kept above the fonts and the stylesheet so the requests
 // go out before anything else in the page is worked on.
 import './preload-photos.js';
@@ -12,6 +11,7 @@ import { createStore, formatNumber } from './state.js';
 import { perf, showPerfBadge } from './perf.js';
 import { createFrameCost } from './frame-cost.js';
 import { buildWorld, LAYOUT } from './world.js';
+import { createCrow } from './crow.js';
 import { openComputer } from './bedroom-pc.js';
 import { createCouple } from './characters.js';
 import { startEnding } from './birthday-ending.js';
