@@ -45,31 +45,31 @@ export function portraitMotion(model, mah) {
     const geo = mesh.geometry, p = geo.attributes.position;
     for (let i=0;i<p.count;i++) {
       const jaw = 1 - THREE.MathUtils.smoothstep(p.getY(i),mah?1.49:1.45,mah?1.61:1.56);
-      p.setX(i,p.getX(i)*(1-jaw*(mah?.047:.023)));
+      p.setX(i,p.getX(i)*(1-jaw*(mah?.047:.049)));
     }
     geo.computeVertexNormals();
-    const face = mah ? new THREE.TextureLoader().load(assetUrl('models/mahshid-face.jpg')) : null;
-    if(face) {
-      face.flipY=false;
-      face.colorSpace=THREE.SRGBColorSpace;
-    }
-    m.customProgramCacheKey = () => face ? 'mahshid-v3' : 'portrait-v2';
+    // Keep the embedded GLB portrait visible until its higher-resolution map is ready.
+    const ready = {value:0};
+    const path = mah ? 'models/mahshid-face.jpg' : 'models/fatemeh-face.jpg';
+    const face = new THREE.TextureLoader().load(assetUrl(path), () => { ready.value=1; });
+    face.flipY=false;
+    face.colorSpace=THREE.SRGBColorSpace;
+    m.customProgramCacheKey = () => mah ? 'mahshid-v4' : 'fatemeh-v3';
     m.onBeforeCompile = shader => {
-      if(face){
-        shader.uniforms.newFace={value:face};
-        shader.fragmentShader='uniform sampler2D newFace;\n'+shader.fragmentShader;
-      }
+      shader.uniforms.newFace={value:face};
+      shader.uniforms.faceReady=ready;
+      shader.fragmentShader='uniform sampler2D newFace; uniform float faceReady;\n'+shader.fragmentShader;
       shader.uniforms.expression = {value:expression};
       shader.fragmentShader = 'uniform vec4 expression;\n'+shader.fragmentShader
         .replace('#include <map_fragment>',`
           vec2 sizePx=vec2(864.,1152.);
           vec2 p=vMapUv*sizePx;
-          vec2 eye=vec2(abs(p.x-431.)-22.,p.y-expression.w);
+          vec2 eye=vec2(abs(p.x-${mah ? "431." : "432."})-22.,p.y-expression.w);
           float oval=length(eye/vec2(14.,8.));
           float mask=1.-smoothstep(.52,1.15,oval);
           p.x-=expression.y*mask;
           p.y-=expression.x*mask*9.;
-          vec2 lip=vec2(abs(p.x-431.)-14.,p.y-expression.w-46.);
+          vec2 lip=vec2(abs(p.x-${mah ? "431." : "432."})-14.,p.y-expression.w-46.);
           p.y+=expression.z*3.1*(1.-smoothstep(0.,13.,length(lip)));
           vec2 uvFace=p/sizePx;
           vec4 texel=texture2D(map,uvFace);
@@ -82,11 +82,15 @@ export function portraitMotion(model, mah) {
             float brow=1.-smoothstep(0.,8.,abs(eye.y+13.));
             texel.rgb*=1.-.14*detail*max(brow,mask);
           }
-          ${face ? `
+          ${mah ? `
             vec2 q=vec2(254.+(p.x-431.)*3.23,229.+(p.y-203.)*3.42);
             float blend=(1.-smoothstep(33.,46.,abs(p.x-431.)))*smoothstep(158.,173.,p.y)*(1.-smoothstep(269.,277.,p.y));
-            texel.rgb=mix(texel.rgb,texture2D(newFace,q/512.).rgb*1.24,blend);
-          ` : ''}
+            texel.rgb=mix(texel.rgb,texture2D(newFace,q/512.).rgb*1.24,blend*faceReady);
+          ` : `
+            vec2 q=vec2(256.+(p.x-432.)*3.42,210.+(p.y-205.)*3.74);
+            float blend=(1.-smoothstep(35.,44.,abs(p.x-432.))*(1.-smoothstep(211.,237.,p.y)))*smoothstep(155.,174.,p.y)*(1.-smoothstep(266.,276.,p.y));
+            texel.rgb=mix(texel.rgb,texture2D(newFace,q/512.).rgb*1.24,blend*faceReady);
+          `}
           float lash=1.-smoothstep(.1,1.2,abs(eye.y-2.+.013*eye.x*eye.x));
           texel.rgb*=1.-.8*expression.x*mask*lash;
           diffuseColor*=texel;
