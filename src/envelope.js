@@ -329,7 +329,7 @@ export function createEnvelope(scene, { fromName, toName, paragraphs = null, aud
   function update(t, dt) {
     now = t;
     if (state === 'opening') {
-      stateTime += dt;
+      stateTime += dt * (edition.id === 'nocturnal-think' ? 2 : 1);
       const k = Math.min(1, stateTime / OPEN_TIME);
       const phase = setPhase(k);
 

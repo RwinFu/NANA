@@ -725,9 +725,9 @@ export function createChartDuel({ portraits = {}, onDone = () => {}, onDeparture
         <span class="duel-teams-more" aria-hidden="true">···</span>
       </header>
       <div class="duel-phish-body">
-        <span class="duel-notice-avatar" aria-hidden="true">✦</span>
+        ${rezaAvatarMarkup()}
         <div class="duel-phish-copy">
-          <strong id="duel-phish-sender">اعلان شب‌چارت <small>اعلان جدید</small></strong>
+          <strong id="duel-phish-sender">رضا <small dir="ltr">Reza Pirghomi</small></strong>
           <p>یک اعلان غیرمنتظره برای حساب نمایشی شما ثبت شده؛ برای دیدن جزئیات، انتخابش کنید.</p>
           <div class="duel-phish-actions">
             <button type="button" data-phish-action="claim"><span>مشاهده‌ی اعلان</span><small>باز کردن جزئیات</small></button>

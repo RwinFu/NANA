@@ -31,15 +31,15 @@ export const edition = {
     label: 'با هم فانوس آرزو هوا کنیم 🏮',
     hint: 'کنار فواره، روی میدانچه یه جعبه فانوس هست؛ با هم یه آرزو کنیم 🏮',
     title: 'فانوس آرزوهای تولد 🏮',
-    placeholder: 'آرزوی قشنگِ امشب‌تون…',
+    placeholder: 'یه چیزی که دلتون می‌خواد تا تولد بعدی اتفاق بیفته…',
     release: 'آرزومون رو هوا کنیم 🏮',
     cancel: 'بعداً',
     who: 'فاطمه و مهشید',
     lines: [
-      'فاطمه و مهشید، آرزوتون رو به نور بسپارید…',
-      'این ستاره یادآورِ رفاقت و جشن امشب‌تونه ✨',
+      'فاطمه، مهشید، با سه ولش کنین… یه، دو، سه!',
+      'اینم برای همه‌ی عکسایی که هنوز با هم نگرفتین.',
     ],
-    done: 'یه ستاره‌ی تازه برای رفاقتتون روشن شد ✨',
+    done: 'کاش سال بعد، همین‌جا، یادتون بیاد امشب چی خواستین.',
   },
   giftCopy: {
     lines: {
@@ -126,8 +126,8 @@ export const memories = [
   memory('friends-swing','لحظه‌ی تاب','یک خاطره از روزی ساده که با هم بودن قشنگش کرده.','رفاقت','friends-swing.jpg','#65747c','#c2d9e2'),
 ];
 export const soloMemories = [
-  memory('portrait-fatemeh','پرتره‌ی فاطمه','لبخند و درخششِ فاطمه.','پرتره','fatemeh.jpg','#b16e7a','#f4b8c4'),
-  memory('portrait-mahshid','پرتره‌ی مهشید','چهره‌ی مهشید در شبِ آرزوها.','پرتره','mahshid.jpg','#8470a7','#d6c6ff'),
+  memory('portrait-fatemeh','بال‌های سیاه','قاب اتاق فاطمه','عکس','fatemeh-wings.webp','#b16e7a','#f4b8c4'),
+  memory('portrait-mahshid','فیلم و کاست','قاب اتاق مهشید','عکس','mahshid-film.webp','#8470a7','#d6c6ff'),
 ];
 export const allMemories = [...memories, ...soloMemories];
 export const soloVideo = { src: '', poster: asset('fatemeh.jpg') };

@@ -95,7 +95,7 @@ test('the exchange-inspired screen stays fictional, responsive, and uses the sup
     'the market UI makes a real exchange link or request');
 });
 
-test('the anonymous Teams alert keeps Reza hidden until his staggered chat appears, then opens the co-op portal', () => {
+test('the Teams alert identifies Reza until his staggered chat appears, then opens the co-op portal', () => {
   assert.equal(PHISHING_EVENT.atSeconds, 22);
   assert.deepEqual([...PHISHING_EVENT.chartAnomalyAtSeconds], [17.7, 20.2]);
   assert.equal(PHISHING_EVENT.chartAnomalyDurationSeconds, 0.38);
@@ -140,10 +140,10 @@ test('the anonymous Teams alert keeps Reza hidden until his staggered chat appea
   const toastMarkup = source.slice(toastStart, toastEnd);
   assert.ok(toastStart >= 0 && toastEnd > toastStart, 'the fake Teams prompt is missing');
   assert.match(toastMarkup, /aria-modal="true"/);
-  assert.match(toastMarkup, /اعلان شب‌چارت/);
+  assert.match(toastMarkup, /رضا/);
   assert.match(toastMarkup, /یک اعلان غیرمنتظره/);
   assert.doesNotMatch(toastMarkup, /۲۰۰ دلار|واریزیِ اضافه/, 'the alert reveals the twist before the story message arrives');
-  assert.doesNotMatch(toastMarkup, /Reza|رضا|پیام رضا/, 'the sender is revealed before the actual chat arrives');
+  assert.match(toastMarkup, /rezaAvatarMarkup/);
   assert.match(toastMarkup, /data-phish-action="claim"/, 'there is no required in-game lure button');
   assert.doesNotMatch(toastMarkup, /data-phish-action="(?:report|dismiss)"/, 'the lure can be skipped before the glitch');
 

@@ -39,3 +39,17 @@ test('each bedroom has a separate, persistent puzzle and a reachable desk', () =
     assert.ok(Math.abs(x) > LAYOUT.hallHalfWidth + 3.35);
   }
 });
+
+import { bedAt, hitsBed, avoidBed } from '../src/bed-bounds.js';
+
+test('both mattresses and tall headboards block the pair and low cameras', () => {
+  for(const room of LAYOUT.privateRooms){
+    const bed=bedAt(room);
+    assert.ok(hitsBed(bed,bed.x,0,bed.z,.3));
+    assert.ok(hitsBed(bed,room.side*11.18,1.45,bed.z,.25));
+    assert.ok(!hitsBed(bed,bed.x,1.55,bed.z,.25));
+    const companion={x:room.side*8,z:bed.z};
+    avoidBed(bed,{x:room.side*7.4,z:bed.z},companion);
+    assert.ok(!hitsBed(bed,companion.x,0,companion.z,.26));
+  }
+});

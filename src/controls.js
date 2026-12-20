@@ -1,3 +1,4 @@
+import { bedAt, hitsBed } from './bed-bounds.js';
 import * as THREE from 'three';
 import { isCastleSolid } from './castle.js';
 import { LAYOUT } from './world.js';
@@ -10,6 +11,7 @@ import { SHOP, stallCorners } from './flower-shop.js';
 
 const birthday = edition.id === 'nocturnal-think';
 const desks = birthday ? LAYOUT.privateRooms.map(deskLocation) : [];
+const beds = birthday ? LAYOUT.privateRooms.map(bedAt) : [];
 const PLAYER_RADIUS = 0.3;
 // How quickly the *intended* walk direction follows the stick. The visible turning of the character is eased
 // separately, in characters.js, so this only has to keep the walk itself responsive.
@@ -169,6 +171,7 @@ export function isSolid(x, y, z, margin = PLAYER_RADIUS) {
   }
   // The room's ceiling: the camera must not rise above it and look in from the top
   if (inBox && y >= R.height - margin && y < R.height + 0.3) return true;
+  for (const bed of beds) if (hitsBed(bed,x,y,z,margin)) return true;
   for (const desk of desks) {
     if (y < 1.15 && Math.abs(x - desk.x) < 1.63 + margin && Math.abs(z - desk.z) < 0.63 + margin) return true;
     if (y < 1.21 && Math.abs(x - desk.x) < 0.4 + margin && Math.abs(z - desk.z + 1.15) < 0.4 + margin) return true;

@@ -1,3 +1,4 @@
+import { bedAt } from './bed-bounds.js';
 import * as THREE from 'three';
 import { buildComputer } from './bedroom-pc.js';
 import { markDynamic } from './merge-static.js';
@@ -124,8 +125,18 @@ export function buildPrivateRoomInteriors(scene, track, rooms, { computers = fal
     box(g, p.panel, outerFace, 3.05, cz, 0.1, 4.7, depth - 0.8);
     box(g, p.metal, outerFace - side * 0.07, 5.42, cz, 0.05, 0.08, depth - 1.0);
 
+    if (computers && isFatemeh) {
+      const x=11.45,z=-6.75;
+      cylinder(g,p.metal,x,.06,z,.27,.12,.19);
+      cylinder(g,p.wood,x,.81,z,.05,1.46);
+      for(const h of [.22,1.36,1.46])orb(g,p.metal,x,h,z,.083,.061,.083);
+      cylinder(g,p.wood,x,1.54,z,.04,.65).rotation.x=Math.PI/2;
+      for(const d of [-.32,.32])orb(g,p.glow,x,1.54,z+d,.047,.047,.047);
+      torus(g,p.metal,x+.13,1.92,z,.47,.014,{y:Math.PI/2});
+    }
+
     // Bed, padded headboard, pillows and a folded cover.
-    const bedX = side * 9.55, bedZ = cz - 0.85;
+    const {x:bedX,z:bedZ} = bedAt(room);
     box(g, p.wood, bedX, 0.23, bedZ, 3.45, 0.42, 2.55);
     box(g, p.bed, bedX, 0.49, bedZ, 3.3, 0.18, 2.42);
     box(g, p.quilt, bedX, 0.62, bedZ - 0.06, 3.22, 0.12, 2.28);

@@ -1,3 +1,4 @@
+import { bedAt, avoidBed } from './bed-bounds.js';
 import { portraitMotion } from './portrait-motion.js';
 import * as THREE from 'three';
 import { surfaceNormal, clothWeave } from './surface.js';
@@ -523,7 +524,8 @@ function addTiara(head, goldMat) {
 
 // The walking princess (you) and the boy who follows her and holds her hand.
 // Her front is +z; her two braids hang down her back (-z).
-export function createCouple(dressColor) {
+export function createCouple(dressColor, rooms = []) {
+  const beds = rooms.map(bedAt), companion = new THREE.Vector3();
   // A guest is not the princess, so she is not dressed as one: see src/guest.js. The two differences are
   // made here, at the two places that build them, rather than by a setting of colours alone -- a tiara is
   // geometry, not a colour, and so is a bow tie.
@@ -1442,6 +1444,12 @@ const TURN_ACCEL = 60; // radians/second squared: the ramp at the start and the 
     freeArm.rotation.y = 0;
     legs.forEach((hip) => { hip.rotation.y = 0; hip.rotation.z = 0; });
     if (rideAmount > 0.001) rideNow(rideAmount);
+    if (beds.length && !cinematic && Math.abs(root.position.x)>5 && root.position.z<0) {
+      const follower=activeBoy ? body : boy;
+      follower.getWorldPosition(companion);
+      for(const bed of beds) avoidBed(bed,rootPos,companion);
+      follower.position.copy(root.worldToLocal(companion));
+    }
     updateBirthdayCharacterAnimations(step, t, moving, airborne, dancing, walked / Math.max(step, 1e-4), wind);
     if(cinematic && holding){
       for(const rig of [birthdayMahshidRig,birthdayFatemehRig])rig?.headBone.rotateX(-.23*holdAmount);

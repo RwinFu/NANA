@@ -1,3 +1,4 @@
+import { createCrow } from './crow.js';
 // FIRST: the photos (see preload-photos.js). Kept above the fonts and the stylesheet so the requests
 // go out before anything else in the page is worked on.
 import './preload-photos.js';
@@ -398,6 +399,7 @@ let introFired = false;
 let nearFrame = -1;
 const audio = createAudio();
 const nightEdition=edition.id==='nocturnal-think';
+let crow;
 const mapHud=nightEdition?moonMap(LAYOUT,releaseLook,TRACK):null;
 let reflection=null, reflected=false;
 
@@ -544,7 +546,7 @@ if (renderer) {
     necklace.worn.visible = false;
     introFairy.attachGiftBox(giftBox, giftBox.setOpen);
   }
-  hero = createCouple(store.get().avatarColor);
+  hero = createCouple(store.get().avatarColor, nightEdition ? LAYOUT.privateRooms : []);
   // One of them is already chosen when the start screen opens (from ?as=, or her by default), so the two in
   // front of the castle already stand the way the visitor will walk them in. Here, not at the top of the file:
   // `hero` does not exist until this line, and reading it earlier throws (see tests/startup-order.test.js).
@@ -1127,7 +1129,7 @@ function playEnding() {
   transition = null;
   if (dom.letter.open) dom.letter.close();
   ending = startEnding({
-    scene, camera, hero, world, audio, dialog: $('#ending-film'),
+    scene, camera, hero, world, audio, crow, dialog: $('#ending-film'),
     finish() {
       ending = null;
       letterView = null;
@@ -1227,6 +1229,7 @@ function tapFrame(ndc) {
   // in a memory: the golden frame is the way home, and nothing of the castle is there to be tapped
   if (trips?.active) return trips.tap(raycaster);
   if (edition.id === 'nocturnal-think') {
+    if(crow?.pet(raycaster)){toast("سایه سرشو کج کرد تا بیشتر نازش کنی 🖤",1900);return true;}
     const petted = cats?.pet(raycaster);
     if (petted) {
       audio.catPurr(petted === 'barfi' ? 0 : (petted === 'pastil' ? -0.22 : 0.22));
@@ -2476,6 +2479,10 @@ function frame() {
   // footprints all live in the castle, and would otherwise run (or draw a line) across to the place and back.
   const away = !!trips?.inside;
   if (!away) cats?.update(dt, t, hero, started, benchSeated, { intro: introPlaying, doorOpen: world.frontDoorOpen });
+  if(nightEdition && started){
+    crow ??= createCrow(scene,hero,world,audio,toast);
+    crow.update(dt,t,walking,away || riding || frozen || !hero.root.visible,cats?.group);
+  }
   syncCoupleUi();
   if (!away) {
     trail?.update(dt, hero.root.position, walking, camera);

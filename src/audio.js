@@ -352,6 +352,19 @@ export function createAudio() {
       sub.connect(subGain).connect(spatial);
       sub.start(when); sub.stop(when + 3.8);
     },
+    caw() {
+      const ctx=ensureContext();
+      if(!ctx)return;
+      const t=ctx.currentTime, osc=ctx.createOscillator(), gain=ctx.createGain();
+      osc.type='triangle';
+      osc.frequency.setValueAtTime(660,t);
+      for(let i=1;i<=18;i++)osc.frequency.linearRampToValueAtTime(660-i*17+(i%2)*83,t+i*.013);
+      gain.gain.setValueAtTime(0,t);
+      gain.gain.linearRampToValueAtTime(.052,t+.038);
+      gain.gain.exponentialRampToValueAtTime(.0001,t+.27);
+      osc.connect(gain).connect(sfx);
+      osc.start(t);osc.stop(t+.28);
+    },
     // A short, close purr for the house cats; it stays audible even with the music muted.
     catPurr(pan = 0) {
       const context = ensureContext();

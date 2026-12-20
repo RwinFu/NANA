@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 import { OPEN_TIME } from './letter-open.js';
 
-export const END_TIME = 90 - OPEN_TIME;
+// Preserve the original cue sheet in score seconds.
+const SCORE_END = 90 - OPEN_TIME;
+export const END_TIME = SCORE_END / 2;
 const ease = (t, a, b) => THREE.MathUtils.smoothstep(t, a, b);
 const pulse = (t, a, b, d) => ease(t, a, a + d) * (1 - ease(t, b - d, b));
 const tau = Math.PI * 2;
@@ -24,7 +26,7 @@ export function shotAt(t) {
 
 export function veilAt(t) {
   const nearestCut = Math.min(Math.abs(t - 24), Math.abs(t - 39), Math.abs(t - 80));
-  return Math.max(1 - ease(t, 0, 0.4), ease(t, END_TIME - 0.35, END_TIME),
+  return Math.max(1 - ease(t, 0, 0.4), ease(t, SCORE_END - 0.35, SCORE_END),
     1 - ease(nearestCut, 0, 0.22));
 }
 
@@ -207,7 +209,7 @@ function sky(c, t, w, h, frames) {
   for (let i = 0; i < 18; i++) firework(c, t - 69 - i * 0.87, i, w, h);
 }
 
-export function startEnding({ scene, camera, hero, world, audio, dialog, finish }) {
+export function startEnding({ scene, camera, hero, world, audio, crow, dialog, finish }) {
   const canvas = dialog.querySelector('canvas'), c = canvas.getContext('2d');
   const title = dialog.querySelector('.ending-title'), veil = dialog.querySelector('.ending-veil');
   const origin = hero.root.position.clone(), rotation = camera.quaternion.clone(), eye = camera.position.clone();
@@ -226,6 +228,7 @@ export function startEnding({ scene, camera, hero, world, audio, dialog, finish 
     dialog.querySelector('button').onclick = null;
     document.body.classList.remove('birthday-film');
     audio.duck(false);
+    crow?.reset();
     set.dispose();
     lights.forEach(([light, base]) => { light.intensity = base; });
     hero.root.visible = startVisible;
@@ -246,7 +249,7 @@ export function startEnding({ scene, camera, hero, world, audio, dialog, finish 
     if (ended || document.hidden) return;
     time += dt;
     if (time >= END_TIME) { stop(); return; }
-    const t = time, shot = shotAt(t);
+    const t = time * 2, shot = shotAt(t);
     const beat = Math.floor(t * 2);
     if (beat !== lastBeat && audio.musicOn) audio.endingNote(beat);
     lastBeat = beat;
@@ -281,10 +284,11 @@ export function startEnding({ scene, camera, hero, world, audio, dialog, finish 
       camera.position.set(...orbitAt(t, portrait));
       camera.lookAt(0, 11.95 + ease(t, 48, 54) * (portrait ? 0.84 : 0.59), -10);
     } else {
-      const k = ease(t, 80, END_TIME);
+      const k = ease(t, 80, SCORE_END);
       camera.position.set(4 + 8 * k, 14 + 10 * k, (portrait ? 32 : 21) + 14 * k);
       camera.lookAt(0, 10, -5);
     }
+    crow?.ending(t, camera);
     const w = innerWidth, h = innerHeight;
     const ratio = Math.min(1.5, devicePixelRatio, 1600 / Math.max(w, h));
     if (canvas.width !== Math.round(w * ratio) || canvas.height !== Math.round(h * ratio)) {
@@ -292,7 +296,7 @@ export function startEnding({ scene, camera, hero, world, audio, dialog, finish 
     }
     c.setTransform(ratio, 0, 0, ratio, 0, 0);
     sky(c, t, w, h, frames);
-    title.style.opacity = pulse(t, 71, END_TIME, 1.5);
+    title.style.opacity = pulse(t, 71, SCORE_END, 1.5);
     veil.style.opacity = veilAt(t);
   }
   update(0);
