@@ -125,7 +125,9 @@ export function createWarmup(renderer, camera, { now = Date.now } = {}) {
   /** Send a texture to the graphics card now (once its picture is there). */
   function* upload(texture) {
     const img = texture.image;
-    const ready = !img || img.width > 0 || img.videoWidth > 0 || (img.data && img.data.length > 0);
+    // a cube's picture is its six faces (the car's sky to reflect): ready once they all are
+    const one = (x) => !!x && (x.width > 0 || x.videoWidth > 0 || (x.data && x.data.length > 0));
+    const ready = !img || (Array.isArray(img) ? img.length > 0 && img.every(one) : one(img));
     if (!ready) { yield; return; }
     try { renderer.initTexture(texture); } catch { /* sent on its first draw instead */ }
     yield FRAME;

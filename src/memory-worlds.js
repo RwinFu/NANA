@@ -6,7 +6,7 @@
 // (the walk controls know no other ground), and everything else -- cliffs, hills, buildings -- rises or falls
 // away beyond the walk area. The trip moves the place's group to TRIP_ORIGIN, far from the castle.
 import * as THREE from 'three';
-import { buildDena } from './dena.js';
+import { denaSteps } from './dena.js';
 
 // ---------- small helpers -------------------------------------------------------------------------------------
 
@@ -1722,8 +1722,10 @@ function* buildPlainSteps() {
     bar.position.set(-9, 6.7, z);
     group.add(pole, bar);
   }
-  // their black Dena, stopped in the middle of the road a few steps ahead of them, its nose turned to them
-  const car = buildDena();
+  yield;
+  // their black Dena, stopped in the middle of the road a few steps ahead of them, its nose turned to them (built
+  // in slices of its own, like the rest of the place)
+  const car = yield* denaSteps();
   car.position.set(PLAIN_CAR.x, 0.012, PLAIN_CAR.z);
   car.rotation.y = PLAIN_CAR.turn;
   group.add(car);
