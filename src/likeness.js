@@ -459,6 +459,14 @@ export function addHerHair(head, L, R) {
         new THREE.Vector3(side * (0.215 + 0.05 * f + jitter), -0.24 - 0.02 * jit(s, 7), 0.1 - 0.1 * f),
         new THREE.Vector3(side * (0.225 + 0.06 * f + jitter), -0.36 - 0.05 * jit(s, 8), 0.07 - 0.1 * f),
       ];
+      if (L.faceLocks) {
+        // Sweep from the off-centre part over the temples and in front of the sleeves.
+        ctrl[2].x -= side * 0.026 * (1 - f);
+        ctrl[2].z += 0.023 * (1 - f);
+        ctrl[3].z += 0.042;
+        ctrl[4].z += 0.117;
+        ctrl[5].set(side * (0.197 + 0.077 * f + jitter), -0.42 - 0.058 * jit(s, 8), 0.219 - 0.07 * f);
+      }
       const radius = 0.0135 - 0.003 * f + 0.002 * jit(s, 9);
       const tube = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(ctrl), 40, radius, 6, false);
       // flatten toward the end, so the strands taper like hair
@@ -516,7 +524,7 @@ export function addHerFace(head, L, R, skinMat) {
     const browPoints = natural
       ? [[0.034, 0.046], [0.062, 0.055], [0.096, 0.056], [0.124, 0.049], [0.148, 0.039]]
       : [[0.034, 0.078], [0.062, 0.086], [0.096, 0.09], [0.124, 0.086], [0.148, 0.074]];
-    brow(head, side, browPoints, R, browMat, natural ? 0.0058 : gothic ? 0.0062 : 0.0052, { taper: natural ? 0.42 : 0.35, flat: natural ? 0.72 : 0.6 });
+    brow(head, side, L.browPoints ?? browPoints, R, browMat, L.browWidth ?? (natural ? 0.0058 : gothic ? 0.0062 : 0.0052), { taper: natural ? 0.42 : 0.35, flat: natural ? 0.72 : 0.6 });
     const cx = side * 0.125;
     const cheek = place(new THREE.Mesh(new THREE.SphereGeometry(0.05, 16, 12), blush), head, cx, -0.072, frontZ(cx, -0.072, R) - 0.004);
     cheek.scale.set(1.0, 0.55, 0.1);
@@ -527,7 +535,7 @@ export function addHerFace(head, L, R, skinMat) {
     place(new THREE.Mesh(new THREE.SphereGeometry(0.0028, 8, 6), physMat({ color: '#5a3426', roughness: 0.7 })), head, mx, my, frontZ(mx, my, R) - 0.0012);
   }
   lips(head, R, -0.094, {
-    size: natural ? 0.9 : 0.86, width: natural ? 1.02 : 0.95, full: natural ? 1.18 : 1.15,
+    size: natural ? 0.9 : 0.86, width: L.smileWidth ?? (natural ? 1.02 : 0.95), full: natural ? 1.18 : 1.15,
     smile: L.smile ?? (natural ? 0.3 : 1.8), lip: lipMat, line: lipLine, gloss: !gothic && !natural,
   });
   if (L.glasses) addRoundGlasses(head, R, L);

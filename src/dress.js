@@ -109,8 +109,8 @@ function embroideryMap() {
 // `embroidery` and `crystals` are the princess's dress: three lace ruffles and four rows of gems. A guest's
 // dress is the same silhouette with none of it -- the caller passes false (see src/guest.js), and the fabric
 // keeps its own weave instead of taking the embroidered map.
-export function createSkirt(dressMat, laceMat, { embroidery = true, crystals = true } = {}) {
-  const geo = new THREE.LatheGeometry(skirtProfile(), LATHE_SEGS);
+export function createSkirt(dressMat, laceMat, { embroidery = true, crystals = true, lightweight = false } = {}) {
+  const geo = new THREE.LatheGeometry(skirtProfile(), lightweight ? 120 : LATHE_SEGS);
   const pos = geo.attributes.position;
   for (let i = 0; i < pos.count; i += 1) {
     const x = pos.getX(i);
@@ -137,7 +137,7 @@ export function createSkirt(dressMat, laceMat, { embroidery = true, crystals = t
       pts.push(new THREE.Vector3(r * Math.sin(th), y, r * Math.cos(th)));
     }
     const curve = new THREE.CatmullRomCurve3(pts, true, 'centripetal');
-    skirt.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 240, 0.013, 6, true), laceMat));
+    skirt.add(new THREE.Mesh(new THREE.TubeGeometry(curve, lightweight ? 144 : 240, 0.013, lightweight ? 4 : 6, true), laceMat));
   });
 
   // Crystals in rows on the skirt, each tilted to match the skirt's slope
@@ -179,7 +179,7 @@ export function createSkirt(dressMat, laceMat, { embroidery = true, crystals = t
 // The front of the bodice: a pink satin panel, lacing and buttons in pearls, a pearl necklace on
 // the neckline, a lace trim along the top edge, and a small bow at the waist.
 // The bodice cylinder is 0.26 wide at the top and 0.31 at the bottom, squashed to 0.8 in depth.
-export function addBodiceDetail(body, mats) {
+export function addBodiceDetail(body, mats, fitted = false) {
   const topY = 1.655;
   const bottomY = 1.105;
   const radiusAt = (y) => 0.26 + 0.05 * ((topY - y) / (topY - bottomY));
@@ -196,9 +196,18 @@ export function addBodiceDetail(body, mats) {
   trim.scale.set(1, 0.8, 1);
 
   // pink satin panel down the front
-  const panelY = 1.36;
-  const panel = place(new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.5, 0.02), mats.satin), body, 0, panelY, frontAt(0, panelY) + 0.002);
-  panel.rotation.x = -0.02;
+  if (fitted) {
+    // Match the tapered torso and leave the centre clear for the pearl buttons.
+    const inset = place(new THREE.Mesh(new THREE.CylinderGeometry(
+      0.267, 0.305, 0.42, 12, 1, true, -0.22, 0.44
+    ), mats.satin), body, 0, 1.422, 0);
+    inset.scale.z = 0.8;
+    inset.name = 'nazanin-satin-inset';
+  } else {
+    const panelY = 1.36;
+    const panel = place(new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.5, 0.02), mats.satin), body, 0, panelY, frontAt(0, panelY) + 0.002);
+    panel.rotation.x = -0.02;
+  }
 
   // pearl buttons down the centre, and eyelets on either side with pearls laced between them
   const pearlGeo = new THREE.SphereGeometry(0.0095, 10, 8);

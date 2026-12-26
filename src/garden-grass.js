@@ -131,12 +131,12 @@ function flowerGeometry() {
   return geo;
 }
 
-export function createGardenGrass(scene, groundMaterial) {
+export function createGardenGrass(scene, groundMaterial, tuftCount = TUFT_COUNT) {
   const texture = groundTexture();
   groundMaterial.color.set('#ffffff');
   groundMaterial.map = texture;
   groundMaterial.needsUpdate = true;
-  const layout = grassLayout();
+  const layout = grassLayout(tuftCount);
   const geometry = tuftGeometry();
   const material = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 1, side: THREE.DoubleSide });
   const mesh = new THREE.InstancedMesh(geometry, material, layout.length);

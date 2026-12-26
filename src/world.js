@@ -43,7 +43,7 @@ export const LAYOUT = {
   // The big envelope standing in front of the heart window at the end of the hall
   envelope: { x: 0, y: 0.6, z: -38.9, w: 3.4, h: 2.2 },
   // The two bedrooms face each other across the hall.
-  privateRooms: [
+  privateRooms: edition.id === 'nazi' ? [] : [
     { id: 'mahshid', name: 'اتاق مهشید', side: -1, x0: -12.0, x1: -4.15, innerX: -4.15, outerX: -12.0, z0: -13.2, z1: -4.8, height: 6.4, door: { z0: -10.55, z1: -7.45, top: 4.9 } },
     { id: 'fatemeh', name: 'اتاق فاطمه', side: 1, x0: 4.15, x1: 12.0, innerX: 4.15, outerX: 12.0, z0: -13.2, z1: -4.8, height: 6.4, door: { z0: -10.55, z1: -7.45, top: 4.9 } },
   ],
@@ -643,7 +643,7 @@ export function buildWorld(scene, camera) {
   grass.rotation.x = -Math.PI / 2;
   grass.position.set(0, 0, -20);
   scene.add(grass);
-  const gardenGrass = createGardenGrass(scene, grass.material);
+  const gardenGrass = createGardenGrass(scene, grass.material, edition.id === 'nazi' ? 480 : undefined);
 
   // Hall floor: inlaid parquet planks with a gold border line on every tile
   const parquetTex = canvasTexture(256, 256, (ctx, w, h) => {
@@ -825,11 +825,11 @@ export function buildWorld(scene, camera) {
     uv.needsUpdate = true;
     return geo;
   };
-  const leftWall = new THREE.Mesh(sideWallGeo(DR ? [DR, privateWest.door] : [privateWest.door]), wallMat);
+  const leftWall = new THREE.Mesh(sideWallGeo([DR, privateWest?.door].filter(Boolean)), wallMat);
   leftWall.rotation.y = Math.PI / 2;
   leftWall.position.set(-LAYOUT.hallHalfWidth - wallThickness, 0, 0);
   scene.add(leftWall);
-  const rightWall = new THREE.Mesh(sideWallGeo([privateEast.door]), wallMat);
+  const rightWall = new THREE.Mesh(sideWallGeo(privateEast ? [privateEast.door] : []), wallMat);
   rightWall.rotation.y = -Math.PI / 2;
   rightWall.scale.x = -1;
   rightWall.position.set(LAYOUT.hallHalfWidth + wallThickness, 0, 0);

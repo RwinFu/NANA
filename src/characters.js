@@ -529,6 +529,7 @@ export function createCouple(dressColor, rooms = []) {
   // A guest is not the princess, so she is not dressed as one: see src/guest.js. The two differences are
   // made here, at the two places that build them, rather than by a setting of colours alone -- a tiara is
   // geometry, not a colour, and so is a bow tie.
+  const nazanin = edition.id === 'nazi';
   const birthdayTattoo = edition.id === 'nocturnal-think';
   const birthdayFatemeh = birthdayTattoo && guest && HER_LIKE?.gothic === true;
   const birthdayMahshid = birthdayTattoo && guest && HIS_LIKE?.feminine === true;
@@ -590,7 +591,7 @@ export function createCouple(dressColor, rooms = []) {
   // A guest's dress is plain: no lace, no pearls, no sash -- those are the princess's trim. The materials are
   // still made (the skirt asks for them), but nothing is added to the dress.
   const dressDet = dressMaterials();
-  const skirt = createSkirt(dressMat, guest ? null : dressDet.lace, { embroidery: !guest, crystals: !guest });
+  const skirt = createSkirt(dressMat, guest ? null : dressDet.lace, { embroidery: !guest, crystals: !guest, lightweight: nazanin });
   skirt.position.y = 0.12;
   body.add(skirt);
 
@@ -666,14 +667,14 @@ export function createCouple(dressColor, rooms = []) {
   }
 
   // The checked bodice meets in front below a sweetheart neckline; only the tattoo's upper tip peeks above its edge.
-  const bodiceMat = birthdayTattoo ? dressMat : skinMat;
+  const bodiceMat = birthdayTattoo || nazanin ? dressMat : skinMat;
   const bodice = part(new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.31, 0.55, 20), bodiceMat), body, 0, 1.38, 0);
   bodice.scale.z = 0.8;
   if (birthdayTattoo) {
     addFatemehGridBodice(body, dressMat, skinMat);
     addFatemehTattoo(body);
   }
-  if (!guest) addBodiceDetail(body, dressDet);
+  if (!guest) addBodiceDetail(body, dressDet, nazanin);
   part(new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.13, 0.12, 12), skinMat), body, 0, 1.72, 0);
   // A gold choker with a pink pendant: hers, not the guest's (the guest's only jewellery is the earrings,
   // which are part of the face rather than the dress).
@@ -726,6 +727,7 @@ export function createCouple(dressColor, rooms = []) {
 
   const head = part(new THREE.Mesh(new THREE.SphereGeometry(0.22, 40, 28), skinMat), body, 0, 2.0, 0);
   let princessBlinks;
+  if (nazanin) head.scale.set(0.96, 1.055, 1);
   if (HER_LIKE) {
     // her own hair and face, after the photographs (src/likeness.js)
     addHerHair(head, HER_LIKE, 0.22);

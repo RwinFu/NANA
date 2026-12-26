@@ -63,9 +63,11 @@ export const edition = {
     her: {
       // long straight hair past the shoulders, parted near the middle: dark-brown roots, warm brown lengths
       // and lighter honey ends, framing her face
-      hairRoot: '#3b281e', hairMid: '#6f5141', hairEnds: '#a9875f', highlight: '#c8a97c', sheen: '#e9d4b4',
-      part: 0.012, length: 0.46,
-      brow: '#36251d', iris: '#4a2a18', lip: '#c47079', skinShade: '#e7b493', lid: '#c39080',
+      hairRoot: '#30201e', hairMid: '#634537', hairEnds: '#b8956f', highlight: '#dfbf91', sheen: '#e9d4b4',
+      part: 0.034, length: 0.52, natural: true, smile: 1.85, smileWidth: 1.35,
+      browPoints: [[0.029, 0.052], [0.062, 0.062], [0.095, 0.068], [0.124, 0.062], [0.151, 0.045]],
+      browWidth: 0.008, faceLocks: true,
+      brow: '#36251d', iris: '#43271c', lip: '#b4626b', skinShade: '#e7b493', lid: '#c39080',
       mole: [0.021, -0.05], earring: '#d6dae0',
       // her height next to his: a little shorter than him, as in the photos (the storybook princess is 0.68)
       scale: 0.8,
